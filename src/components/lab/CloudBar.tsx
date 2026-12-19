@@ -4,6 +4,7 @@ import {cloudJSON,peerSocket} from './cloudRuntime';
 import {peerReport,peerStatusEvent,startPeerSession} from './peerRepository';
 import type {CloudStatus} from './cloudProjects';
 import CloudReview from './CloudReview';
+import {WorkspaceIcon} from './WorkspaceChrome';
 export default function CloudBar({id}:{id:string}) {
   const {t}=useTranslation();const [status,setStatus]=useState<CloudStatus>(()=>peerReport(id).status());const [notices,setNotices]=useState(false);const [peers,setPeers]=useState(0);const [error,setError]=useState('');const [review,setReview]=useState(false);const [busy,setBusy]=useState(false);
   useEffect(()=>{
@@ -29,15 +30,17 @@ export default function CloudBar({id}:{id:string}) {
   },[id,t]);
   async function backup(){setBusy(true);try{setStatus(await cloudJSON(`/projects/${id}/backup`,{}));setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   return <><section className='lab-cloud-status' aria-label={t('Cloud backup status')}>
-    <span>{peers?t('{{count}} collaborators connected',{count:peers}):t('No other browser connected. Edits stay local until a peer connects or Git backup succeeds.')}</span>
-    {!notices&&<span>{t('GitHub notifications disconnected. Backup still checks the latest GitHub version.')}</span>}
-    <strong role='status'>{status.saving?t('Saving to GitHub…'):status.pending?t('Saved locally · GitHub backup pending'):t('Backed up to GitHub at {{time}}',{time:status.savedAt?new Date(status.savedAt).toLocaleTimeString():''})}</strong>
+    <span className='az-connection' title={peers?'':t('No other browser connected. Edits stay local until a peer connects or Git backup succeeds.')}><i className={peers?'is-connected':''}/>{peers?t('{{count}} collaborators connected',{count:peers}):t('Only this browser')}</span>
+    <strong className={`az-backup-state ${status.pending?'is-pending':''}`} role='status'><WorkspaceIcon name={status.pending?'refresh':'check'}/>{status.saving?t('Saving to GitHub…'):status.pending||!status.savedAt?t('Saved locally · GitHub backup pending'):t('Backed up to GitHub at {{time}}',{time:new Date(status.savedAt).toLocaleTimeString()})}</strong>
     {status.head&&!status.pending&&<a href={`https://github.com/${status.repo.full_name}/commit/${status.head}`} target='_blank' rel='noreferrer'>{status.head.slice(0,7)}</a>}
-    <button className='button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
-    <a href={`https://github.com/${status.repo.full_name}`} target='_blank' rel='noreferrer'>{t('Open private repository')}</a>
-    <a href={`https://github.com/${status.repo.full_name}/settings/access`} target='_blank' rel='noreferrer'>{t('Invite collaborators on GitHub')}</a>
-    <button className='button' onClick={()=>navigator.clipboard.writeText(`${location.origin}${location.pathname}#report:${status.repo.full_name}`).then(()=>setError(t('Invitation link copied. Repository permission is still required.'))).catch(()=>setError(t('Could not copy the invitation link')))}>{t('Copy invitation link')}</button>
+    <div className='az-backup-actions'><button className='az-button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
+    <details className='az-project-menu'><summary className='az-button'><WorkspaceIcon name='github'/>{t('Share and history')}</summary><div>
+      <a href={`https://github.com/${status.repo.full_name}`} target='_blank' rel='noreferrer'>{t('Open private repository')}</a>
+      <a href={`https://github.com/${status.repo.full_name}/settings/access`} target='_blank' rel='noreferrer'>{t('Invite collaborators on GitHub')}</a>
+      <button onClick={()=>navigator.clipboard.writeText(`${location.origin}${location.pathname}#report:${status.repo.full_name}`).then(()=>setError(t('Invitation link copied. Repository permission is still required.'))).catch(()=>setError(t('Could not copy the invitation link')))}>{t('Copy invitation link')}</button>
+    </div></details></div>
     {status.conflict&&<button className='button primary' onClick={()=>setReview(true)}>{t('Review GitHub changes')}</button>}
+    {!notices&&<p className='az-notification-warning'>{t('GitHub notifications disconnected. Backup still checks the latest GitHub version.')}</p>}
     {(error||status.error)&&<p role='alert'>{t(error||status.error||'')}</p>}
   </section>{review&&<CloudReview id={id} onClose={()=>setReview(false)}/>}</>;
 }

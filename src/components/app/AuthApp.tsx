@@ -42,7 +42,7 @@ const AuthApp: React.FC<AuthContainerProps> = ({ onAuthSuccess }) => {
 		<div className={`auth-container ${currentThemePlugin?.id || 'default'}`}>
 			<div className='lab-auth-intro'>
 				<a className='lab-brand' href={`${__BASE_PATH__}/`}>Aztex</a>
-				<h1>{t('Less setup. More writing.')}</h1>
+				<h1>{t('Sign in to Aztex')}</h1>
 				<p>{t('A shared desk for your LaTeX reports. Everyone edits together and compiles on their own computer.')}</p>
 			</div>
 			<div

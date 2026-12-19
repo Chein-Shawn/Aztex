@@ -34,8 +34,8 @@ export default {
         return json({ok:true});
       }
       if(!env.GITHUB_CLIENT_ID||!env.SESSION_KEY)throw new HttpError(503,'GitHub sign-in is not configured yet');
-      if(path==='/auth/start')return begin(env);
-      if(path==='/auth/callback')return finish(env,request);
+      if(path==='/auth/start')return await begin(env);
+      if(path==='/auth/callback')return await finish(env,request);
       if(!allowed)throw new HttpError(403,'Origin not allowed');
       if(path==='/auth/logout'&&request.method==='POST')return wrap(end());
       // Refresh only over HTTP so rotated refresh-token cookies reach the browser.

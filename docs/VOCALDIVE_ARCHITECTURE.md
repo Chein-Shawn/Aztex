@@ -54,7 +54,7 @@ GitHub push webhook 主動通知在線瀏覽器；備份前的檢查仍會執行
 | 步驟 | 發起人／合作者操作 | 前後台分工 |
 |---|---|---|
 | 1 | 開網站，以 GitHub 登入 | Pages 傳送介面；CF 驗證 OAuth；登入 cookie 在本人瀏覽器 |
-| 2 | 發起人建立專用 Private 儲存庫，安裝 App 到該儲存庫 | GitHub 保存權限；網站列出本人可寫入的私人專案 |
+| 2 | 在 Aztex 輸入報告名稱建立私人報告，或從清單連接既有專案 | 瀏覽器直接呼叫 GitHub 建立私人儲存庫；須先啟用 Repository creation write。新增既有儲存庫的 App 存取仍在 GitHub 確認，返回後接續原步驟 |
 | 3 | 發起人開啟報告；空白專案使用物理實驗模板 | 瀏覽器取得初始化鎖、下載模板並直接提交 GitHub；既有 LaTeX 專案使用原有檔案 |
 | 4 | 發起人在 GitHub 邀請兩位同學，分享報告連結 | 同學接受 GitHub 邀請後登入網站；連結本身不授權私人檔案 |
 | 5 | 同學開啟同一份報告 | 直接從 GitHub 下載檔案與復原狀態，保存自己的本機副本；發起人不必在線 |
@@ -83,10 +83,32 @@ Claude Code 第一版保留官方工具配合本機資料夾／匯入審閱方�
 
 ## 驗證範圍與 C4 review
 
-- 前端：TypeScript 檢查、44 個相關測試通過，包含 Git race、外部比較、過期 AI、純刪除編輯。
-- 後端：新版 thin service、通知、來源驗證、儲存庫權限、Git 比較與二進位串流共 10 個測試通過；測試只綁定 SIGNALS，沒有 AUTH／REPORTS。
+- 前端：本輪 TypeScript 檢查、42 個相關測試通過，包含 Git race、外部比較、過期 AI、純刪除編輯。
+- 後端：本輪含新版 thin service、OAuth 返回／失效 state、通知、來源驗證、儲存庫權限、Git 比較、二進位串流與舊模式迴歸共 25 個測試通過；測試只綁定 SIGNALS，沒有 AUTH／REPORTS。
 - 三個不同本機來源的瀏覽器頁面確實互傳 A／B／C 輸入；這些頁面不共用 IndexedDB 或 BroadcastChannel。關閉其中兩頁後，最後一頁自動接手備份；有未備份內容時返回清單會警告。Git 服務為虛構資料 fixture，不能當成正式 GitHub OAuth／線上驗證。
 - 使用者的去識別化報告已在瀏覽器 WASM XeTeX 編譯為 26 頁 PDF；遮臉封面保留。這不驗證科學內容，原稿仍有部分缺失引用與重複標籤。
 - 本機官方 Codex 的 ChatGPT 帳號已用虛構 TeX 完成一次修復建議；未送出真實私人報告。
 - C4：容器分為靜態前端、CF 登入／連線服務、使用者 GitHub、使用者本機 AI helper；資料流如上，不包含中央報告儲存容器。
 - 本地化：Aztex 新增流程提供繁中與英文；上游進階介面仍含既有翻譯，尚未全面重寫。原 VocalDive 原生 App 的語系與畫面未修改。
+
+## 登入權限與授權返回（2026-12-20）
+
+| GitHub 顯示的授權項目 | Aztex 流程 | 運算／資料所在 |
+|---|---|---|
+| Verify your GitHub identity | OAuth 後取得 GitHub ID 與使用者名稱，辨識登入者 | CF 交換權杖並查 `/user`；加密登入 cookie 在本人瀏覽器，沒有中央帳號資料表 |
+| Know which resources you can access | 列出 App 與本人均可存取的私人儲存庫，確認共編者寫入權限 | 清單由瀏覽器直接查 GitHub；CF 也在加入連線及定期檢查時查權限 |
+| Act on your behalf | 讀取原始碼／附件、提交 Git 備份；新建報告需額外建立權限 | 瀏覽器使用短效 user token 直連 GitHub；GitHub 保存檔案與版本 |
+
+以上是 GitHub App 登入的標準說明，不表示取得整個帳戶的所有操作權。實際權限受使用者權限、App 權限與安裝儲存庫範圍限制；Contents write 仍能修改已授權儲存庫的檔案，不只是新增備份。營運者控制登入服務與 App 憑證，資料未集中保存不等於營運者無法存取指定儲存庫。
+
+前端的 RepositoryService 透過短效 user token 執行清單／建立 API，CF 不新增報告建立端點或儲存。建立請求固定 `private:true`、`auto_init:false`，以獨立儲存庫存放模板；驗證私人回應後才初始化。建立成功但開啟失敗會保留已建立的儲存庫，重試不重複建立。
+
+WorkspaceFlow 僅把報告名稱、選擇的儲存庫和下一步保存在本機分頁 sessionStorage（30 分鐘期限），不保存 access token。官方授權採同分頁導向，OAuth callback 返回固定 `/latex/?auth=complete`；安裝／更新返回時還是重新向 GitHub 驗證可用儲存庫，絕不把 URL 的 installation_id 當成授權證明。未授權邀請會引導至連接專案，而不顯示私人報告快取。
+
+目前 App 的 metadata-read／contents-write 足以開啟、備份與共編既有報告，未啟用建立儲存庫權限。管理員需在官方 App 設定啟用狹義 Repository creation write，現有安裝／使用者依 GitHub 要求接受更新。若帳戶只提供較廣的 Administration write，不能自動替使用者擴權；應先討論範圍。未啟用時新建按鈕會明確顯示限制，既有專案仍可使用。
+
+安裝 Setup URL 須為 `https://www.vocaldive.com/latex/`，並啟用 **Redirect on update**；此設定無法由目前部署 API 代替 App 擁有者修改。未勾選時 GitHub 更新安裝不保證自動返回。首次授權和改權限仍保留 GitHub 官方確認頁。
+
+本輪新增流程提供繁中與英文，授權按鈕旁提供小型說明入口，點開顯示三項權限用途、權限交集與 A／B 私人儲存庫例子；登入／報告清單共用側邊導覽與同一組視覺元件；編輯器持續顯示本機／GitHub 備份狀態，分享與版本入口整合為選單，AI／設定仍可直接使用。移除歡迎標語。新增介面已通過元件測試與正式建置，因目前沒有可用的瀏覽器操作工具，未宣稱完成這一版的視覺截圖或真實使用者 OAuth 測試。
+
+依據：[GitHub App 授權](https://docs.github.com/en/apps/using-github-apps/authorizing-github-apps)、[建立儲存庫](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user)、[Setup URL 與 Redirect on update](https://docs.github.com/en/apps/maintaining-github-apps/modifying-a-github-app-registration)。

@@ -10,9 +10,10 @@ import type {CloudFile,CloudStatus} from './cloudProjects';
 import {seedReport} from './reportStarter';
 import {CloudError,cloudRuntime,repositoryKey,setProjectTransport} from './cloudRuntime';
 import {github,bytes64,from64,digest} from './githubClient';
+import {reportTitle} from './repositoryService';
 import {isReportPath,projectId,remoteChanges,assertReviewFresh,type Tree} from './gitProtocol';
 
-interface Repo{id:number;full_name:string;default_branch:string;private:boolean;permissions?:{push?:boolean};}
+interface Repo{id:number;full_name:string;name?:string;description?:string|null;default_branch:string;private:boolean;permissions?:{push?:boolean};}
 interface Entry extends CloudFile{sourceHash:string;}
 interface Manifest{schema:2;savedAt:number;fingerprint:string;files:Entry[];states:Record<string,string>;}
 interface Snapshot{files:Entry[];fingerprint:string;}
@@ -130,7 +131,7 @@ export class PeerReport{
       try{await db.whenSynced;Y.applyUpdate(this.metadata,Y.encodeStateAsUpdate(persisted));}finally{await db.destroy();persisted.destroy();}
       const main=(await fileStoreService.getAllFiles(false,false,true)).find(f=>f.path==='/main.tex')||(await fileStoreService.getAllFiles(false,false,true)).find(f=>f.path.endsWith('.tex'));
       if(!main)throw new Error('The repository needs a .tex file.');
-      this.metadata.getMap('data').set('projectMetadata',{name:this.repo.full_name.split('/')[1],type:'latex',mainFile:main.path,latexEngine:'busytex-xetex'});
+      this.metadata.getMap('data').set('projectMetadata',{name:reportTitle(this.repo),type:'latex',mainFile:main.path,latexEngine:'busytex-xetex'});
       await this.scanFiles();
       await this.link(main.path.replace(/^\//,''));
       // Verify the initializer still owns the claim before its first commit.
@@ -303,7 +304,7 @@ export async function openPeerProject(fullName:string):Promise<CloudStatus>{
   localStorage.setItem(repositoryKey(id),repo.full_name);cloudRuntime.projects.add(id);
   await fileStoreService.initialize(`yjs:${id}`);
   const report=new PeerReport(repo);sessions.set(id,report);
-  try{await report.initialize();await authService.createProject({name:repo.full_name.split('/')[1],description:repo.full_name,type:'latex',tags:[],isFavorite:false,docUrl:`yjs:${id}`});return report.status();}catch(e){report.close();cloudRuntime.projects.delete(id);throw e;}
+  try{await report.initialize();await authService.createProject({name:reportTitle(repo),description:repo.full_name,type:'latex',tags:[],isFavorite:false,docUrl:`yjs:${id}`});return report.status();}catch(e){report.close();cloudRuntime.projects.delete(id);throw e;}
 }
 export function startPeerSession(id:string){
   const report=peerReport(id);let stopped=false,scanning=false,retry=false,timer:ReturnType<typeof setTimeout>|undefined,lastBackup=0;

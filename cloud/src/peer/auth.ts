@@ -30,7 +30,8 @@ export async function finish(env:PeerEnv,request:Request):Promise<Response> {
   const code=url.searchParams.get('code');if(!code||code.length>256)throw new HttpError(400,'Missing authorization code');
   const tokens=await oauth(env,{code,redirect_uri:`${env.API_ORIGIN}/auth/callback`}),user=await gh(tokens.access_token,'/user'),now=Date.now();
   const login:Login={id:String(user.id),login:user.login,token:tokens.access_token,refresh:tokens.refresh_token,tokenExpires:tokens.expires_in?now+tokens.expires_in*1000:now+7*86400000,refreshExpires:tokens.refresh_token_expires_in?now+tokens.refresh_token_expires_in*1000:now+7*86400000,expires:now+7*86400000};
-  const headers=new Headers({Location:`${env.APP_ORIGIN}${env.APP_PATH}`,'Cache-Control':'no-store'});
+  const destination=new URL(env.APP_PATH,env.APP_ORIGIN);destination.searchParams.set('auth','complete');
+  const headers=new Headers({Location:destination.href,'Cache-Control':'no-store'});
   headers.append('Set-Cookie',cookieValue(LOGIN,await seal(env,login,login.expires)));headers.append('Set-Cookie',cookieValue(STATE,'',0));
   return new Response(null,{status:302,headers});
 }

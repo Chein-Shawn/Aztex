@@ -1,36 +1,110 @@
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {cloudJSON,cloudRuntime} from './cloudRuntime';
+import {cloudRuntime,LAB_API} from './cloudRuntime';
 import {openCloudProject} from './cloudProjects';
-import AboutAztex from './AboutAztex';
+import {createReportRepository,listReportRepositories,listSelectableRepositories,reportTitle,repositoryCapabilities,type RepositoryCapabilities,type WorkspaceRepository} from './repositoryService';
+import {saveWorkspaceIntent,readWorkspaceIntent,clearWorkspaceIntent,consumeGithubReturn,githubInstallationUrl,safeRepository} from './workspaceFlow';
+import WorkspaceChrome,{WorkspaceIcon} from './WorkspaceChrome';
+import Modal from '../common/Modal';
+import GitHubPermissionHelp from './GitHubPermissionHelp';
 interface Props {onOpenProject:(url:string,name?:string,description?:string,type?:string,group?:string,id?:string)=>void;onLogout:()=>void;}
-export default function CloudHome({onOpenProject,onLogout}:Props) {
+const recentKey=()=>`aztex-recent:${cloudRuntime.user?.id}`;
+const recentReports=():Record<string,number>=>{try{return JSON.parse(localStorage.getItem(recentKey())||'{}');}catch{return {};}};
+
+export default function CloudHome({onOpenProject,onLogout}:Props){
   const {t}=useTranslation();
-  const [repos,setRepos]=useState<{id:number;full_name:string}[]>([]);
-  const [name,setName]=useState('');const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');
-  async function refresh() {setBusy(true);try{setRepos((await cloudJSON('/repositories')).repositories);setMessage('');}catch(e){setMessage((e as Error).message);}finally{setBusy(false);}}
-  useEffect(()=>{void refresh();},[]);
-  async function open(fullName:string) {
-    setBusy(true);setMessage(t('Preparing files and fonts. The first opening may take a little while.'));
-    try{const status=await openCloudProject(fullName.trim());onOpenProject(`yjs:${status.id}`,fullName.split('/')[1],fullName,'latex',undefined,status.id);}catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
+  const [repos,setRepos]=useState<WorkspaceRepository[]>([]),[selectable,setSelectable]=useState<WorkspaceRepository[]>([]);
+  const [loading,setLoading]=useState(true),[opening,setOpening]=useState(''),[creating,setCreating]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [dialog,setDialog]=useState<'create'|'connect'|null>(null),[title,setTitle]=useState(''),[repository,setRepository]=useState(''),[selectionSearch,setSelectionSearch]=useState('');
+  const [search,setSearch]=useState(''),[filter,setFilter]=useState<'all'|'recent'>('all'),[sort,setSort]=useState('updated');
+  const [capability,setCapability]=useState<RepositoryCapabilities|null>(null),[permissionError,setPermissionError]=useState(false);
+  const [installationCount,setInstallationCount]=useState(0);
+  const restored=useRef(false),busy=loading||creating||Boolean(opening);
+
+  async function open(repo:WorkspaceRepository|string){
+    const fullName=typeof repo==='string'?repo:repo.full_name;
+    setOpening(fullName);setError('');
+    try{
+      const status=await openCloudProject(fullName);
+      localStorage.setItem(recentKey(),JSON.stringify({...recentReports(),[fullName]:Date.now()}));
+      clearWorkspaceIntent();
+      onOpenProject(`yjs:${status.id}`,typeof repo==='string'?fullName.split('/')[1]:reportTitle(repo),fullName,'latex',undefined,status.id);
+    }catch(error){setError((error as Error).message);}finally{setOpening('');}
   }
-  return <main className='lab-cloud-home'>
-    <header><a className='lab-brand' href={`${__BASE_PATH__}/`}>Aztex</a><span>@{cloudRuntime.user?.login}</span><AboutAztex/><button className='button' onClick={onLogout}>{t('Sign out')}</button></header>
-    <h1>{t('Your shared reports')}</h1>
-    <p>{t('Each report uses one private repository. Invite classmates as repository collaborators to write together.')}</p>
-    <div className='lab-actions'>
-      <a className='button primary' href='https://github.com/new' target='_blank' rel='noreferrer'>{t('Create a private repository')}</a>
-      <a className='button' href={`https://github.com/apps/${cloudRuntime.user?.appSlug}/installations/new`} target='_blank' rel='noreferrer'>{t('Choose repositories for Aztex')}</a>
-      <button className='button' disabled={busy} onClick={()=>void refresh()}>{t('Refresh list')}</button>
+  const refresh=useCallback(async()=>{
+    setLoading(true);
+    try{
+      const [catalog,cap]=await Promise.all([listReportRepositories(),repositoryCapabilities(cloudRuntime.user!.appSlug).catch(()=>null)]);
+      setRepos(catalog.repositories);setInstallationCount(catalog.installationCount);setCapability(cap);setError('');
+      if(!restored.current){
+        restored.current=true;const returned=consumeGithubReturn(),intent=readWorkspaceIntent();
+        if(returned)setNotice('GitHub access updated. Continue with your report below.');
+        if(intent?.createdRepository){const found=catalog.repositories.find(r=>r.full_name===intent.createdRepository);if(found){void open(found);return;}}
+        if(intent?.kind==='connect'&&intent.repository){const found=catalog.repositories.find(r=>r.full_name===intent.repository);if(found){void open(found);return;}}
+        if(intent){setDialog(intent.kind);setTitle(intent.title||'');setRepository(intent.repository||'');}
+      }
+    }catch(error){setError((error as Error).message);}finally{setLoading(false);}
+  },[]);
+  useEffect(()=>{void refresh();const focus=()=>void refresh();window.addEventListener('focus',focus);return()=>window.removeEventListener('focus',focus);},[refresh]);
+  useEffect(()=>{if(dialog!=='connect')return;let active=true;void listSelectableRepositories().then(repos=>{if(active)setSelectable(repos);}).catch(()=>{if(active)setSelectable(repos);});return()=>{active=false;};},[dialog]);
+  function authorize(kind:'create'|'connect'){
+    saveWorkspaceIntent({kind,title,repository});
+    location.assign(githubInstallationUrl(cloudRuntime.user!.appSlug));
+  }
+  async function create(){
+    if(!title.trim()||creating)return;
+    if(!installationCount){authorize('create');return;}
+    setCreating(true);setError('');setPermissionError(false);
+    const pending=readWorkspaceIntent();if(!pending?.createdRepository)saveWorkspaceIntent({kind:'create',title});
+    try{if(pending?.createdRepository){await open(pending.createdRepository);return;}const repo=await createReportRepository(title);saveWorkspaceIntent({kind:'create',title,createdRepository:repo.full_name});await open(repo);}
+    catch(error){setPermissionError((error as {status?:number}).status===403);setError((error as Error).message);}finally{setCreating(false);}
+  }
+  async function connect(){
+    try{const name=safeRepository(repository);const found=repos.find(r=>r.full_name.toLowerCase()===name.toLowerCase());if(found){await open(found);return;}setRepository(name);saveWorkspaceIntent({kind:'connect',repository:name});location.assign(githubInstallationUrl(cloudRuntime.user!.appSlug));}
+    catch(error){setError((error as Error).message);}
+  }
+  const recent=recentReports();
+  const createdRepository=readWorkspaceIntent()?.createdRepository;
+  const displayed=repos.filter(repo=>(filter==='all'||recent[repo.full_name])&&`${reportTitle(repo)} ${repo.full_name}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>sort==='name'?reportTitle(a).localeCompare(reportTitle(b)):filter==='recent'?(recent[b.full_name]||0)-(recent[a.full_name]||0):0);
+  const choices=(selectable.length?selectable:repos).filter(repo=>`${reportTitle(repo)} ${repo.full_name}`.toLowerCase().includes(selectionSearch.toLowerCase()));
+  return <WorkspaceChrome onLogout={onLogout}>
+    <header className='az-page-header'><div><span className='az-breadcrumb'>Aztex / {t('Workspace')}</span><h1>{t('Reports')}</h1></div><div className='az-header-actions'><button className='az-button' onClick={()=>{setDialog('connect');setError('');}}><WorkspaceIcon name='github'/>{t('Connect an existing project')}</button><button className='az-button az-primary' onClick={()=>{setDialog('create');setError('');}}><WorkspaceIcon name='plus'/>{t('New report')}</button></div></header>
+    <div className='az-page-content'>
+      {notice&&<div className='az-notice' role='status'><WorkspaceIcon name='check'/>{t(notice)}<button aria-label={t('Dismiss')} onClick={()=>setNotice('')}>×</button></div>}
+      {error&&!dialog&&<div className='az-error' role='alert'>{t(error)}</div>}
+      <div className='az-summary'><span><WorkspaceIcon name='report'/>{t('{{count}} linked reports',{count:repos.length})}</span><span><WorkspaceIcon name='lock'/>{t('Private on your GitHub')}</span><span className='az-muted'>{t('Compilation on this device')}</span></div>
+      <section className='az-report-panel' aria-label={t('Your reports')}>
+        <div className='az-list-toolbar'><div className='az-tabs'><button className={filter==='all'?'is-active':''} onClick={()=>setFilter('all')}>{t('All reports')}</button><button className={filter==='recent'?'is-active':''} onClick={()=>setFilter('recent')}>{t('Recently opened')}</button></div><div className='az-list-tools'><label className='az-search'><WorkspaceIcon name='search'/><input aria-label={t('Search reports')} placeholder={t('Search reports')} value={search} onChange={e=>setSearch(e.target.value)}/></label><select aria-label={t('Sort reports')} value={sort} onChange={e=>setSort(e.target.value)}><option value='updated'>{t('Last updated')}</option><option value='name'>{t('Report name')}</option></select><button className='az-icon-button' aria-label={t('Refresh list')} disabled={loading} onClick={()=>void refresh()}><WorkspaceIcon name='refresh'/></button></div></div>
+        {loading&&!repos.length?<div className='az-empty' role='status'><span className='az-spinner'/><p>{t('Loading your reports…')}</p></div>:displayed.length?<div className='az-report-list'>
+          <div className='az-report-columns'><span>{t('Report name')}</span><span>{t('Storage')}</span><span>{t('Last updated')}</span><span/></div>
+          {displayed.map(repo=><article className='az-report-row' key={repo.id}><div className='az-report-title'><span className='az-file-icon'><WorkspaceIcon name='report'/></span><div><button disabled={busy} onClick={()=>void open(repo)}>{reportTitle(repo)}</button><span>{repo.full_name}</span></div></div><span className='az-private'><WorkspaceIcon name='lock'/>{t('Private')}</span><time>{repo.pushed_at||repo.updated_at?new Date(repo.pushed_at||repo.updated_at!).toLocaleDateString():t('New')}</time><button className='az-button az-open-button' disabled={busy} onClick={()=>void open(repo)}>{t('Open')}<WorkspaceIcon name='arrow'/></button></article>)}
+        </div>:<div className='az-empty'><span className='az-empty-icon'><WorkspaceIcon name='report'/></span><h2>{t(search?'No matching reports':'No reports yet')}</h2><p>{t(search?'Try another report name.':'Create a private report, or connect an existing LaTeX project.')}</p>{!search&&<button className='az-button az-primary' onClick={()=>setDialog('create')}><WorkspaceIcon name='plus'/>{t('New report')}</button>}</div>}
+      </section>
+      <p className='az-storage-note'>{t('Report files and version history are stored in your GitHub account.')}</p>
     </div>
-    <p className='lab-note'>{t('Create the repository as Private, install the app only on that report repository, then refresh this list. An empty repository starts with the physics report template.')}</p>
-    <form onSubmit={e=>{e.preventDefault();void open(name);}} className='lab-actions'>
-      <label>{t('Open an invited report')}<input value={name} onChange={e=>setName(e.target.value)} placeholder='owner/report-repository' pattern='[\w.-]+/[\w.-]+' required disabled={busy}/></label>
-      <button className='button' disabled={busy}>{t('Open report')}</button>
-    </form>
-    {message&&<p role={busy?'status':'alert'}>{t(message)}</p>}
-    <div className='lab-repo-grid'>{repos.map(repo=><article key={repo.id} className='lab-cloud-card'><span>{t('Private')}</span><h2>{repo.full_name}</h2><button className='button' disabled={busy} onClick={()=>void open(repo.full_name)}>{t('Open report')}</button></article>)}</div>
-    {!busy&&!repos.length&&<p>{t('No authorized report repositories yet. Choose a private repository above.')}</p>}
-    <p>{t('Changes are pushed live to collaborators. GitHub backups happen automatically; the status bar shows the last successful backup.')}</p>
-  </main>;
+    <Modal isOpen={dialog!==null&&!opening} onClose={()=>{if(!creating){setDialog(null);setError('');clearWorkspaceIntent();}}} title={t(dialog==='create'?'New report':'Connect an existing project')} size='medium'>
+      <div className='az-dialog'><ol className='az-steps'><li className='is-done'><span>1</span>{t('GitHub sign-in')}</li><li className='is-current'><span>2</span>{t(dialog==='create'?'Create report':'Choose project')}</li><li><span>3</span>{t('Open editor')}</li></ol>
+      {notice&&<p className='az-notice'>{t(notice)}</p>}
+      {dialog==='create'?<form onSubmit={e=>{e.preventDefault();void create();}}>
+        <label className='az-field'>{t('Report name')}<input autoFocus value={title} onChange={e=>setTitle(e.target.value)} placeholder={t('For example: Physics lab report')} maxLength={100} required disabled={creating||Boolean(createdRepository)}/></label>
+        <div className='az-option-card'><WorkspaceIcon name='lock'/><div><strong>{t('Private report')}</strong><p>{t('Only you and invited collaborators can access it.')}</p><small>{t('Saved in your GitHub account. Aztex creates the repository for you.')}</small></div></div>
+        <div className='az-option-card'><WorkspaceIcon name='report'/><div><strong>{t('Physics report template')}</strong><p>{t('Includes LaTeX source, example figures and Chinese fonts. You can replace them in the editor.')}</p></div></div>
+        {capability?.canCreate===false&&<div className='az-notice' role='status'>{t('In-app repository creation has not been enabled by the site administrator yet. You can still connect an existing private project.')}{capability.owner===cloudRuntime.user?.login&&<a href={`https://github.com/settings/apps/${cloudRuntime.user?.appSlug}/permissions`}>{t('Review app creation permission')}</a>}</div>}
+        {error&&<div className='az-error' role='alert'>{t(error)}</div>}
+        {permissionError&&<button type='button' className='az-button' onClick={()=>{saveWorkspaceIntent({kind:'create',title});location.assign(`${LAB_API}/auth/start`);}}>{t('Review GitHub authorization')}</button>}
+        <div className='az-dialog-actions'><button type='button' className='az-button' disabled={creating} onClick={()=>setDialog('connect')}>{t('Use an existing project')}</button><button className='az-button az-primary' disabled={creating||!title.trim()||(capability?.canCreate===false&&!createdRepository)}>{creating?<span className='az-spinner'/>:<WorkspaceIcon name='plus'/>}{t(creating?'Creating report…':createdRepository?'Open created report':'Create private report')}</button></div>
+      </form>:<div>
+        <p className='az-dialog-intro'>{t('Choose a private LaTeX project from your GitHub account.')}</p>
+        <label className='az-search az-search-wide'><WorkspaceIcon name='search'/><input aria-label={t('Search GitHub projects')} placeholder={t('Search GitHub projects')} value={selectionSearch} onChange={e=>setSelectionSearch(e.target.value)}/></label>
+        <div className='az-repository-picker' role='listbox' aria-label={t('GitHub projects')}>{choices.map(repo=><button role='option' aria-selected={repository===repo.full_name} key={repo.id} onClick={()=>setRepository(repo.full_name)}><WorkspaceIcon name='report'/><div><strong>{reportTitle(repo)}</strong><span>{repo.full_name}</span></div><WorkspaceIcon name={repository===repo.full_name?'check':'lock'}/></button>)}{!choices.length&&<p>{t('No authorized private projects found. Add GitHub access below, then you will return here.')}</p>}</div>
+        <details className='az-advanced'><summary>{t('Paste a project link')}</summary><label className='az-field'>{t('GitHub project URL')}<input value={repository} onChange={e=>setRepository(e.target.value)} placeholder='https://github.com/owner/report'/></label></details>
+        {error&&<div className='az-error' role='alert'>{t(error)}</div>}
+        <div className='az-dialog-actions'><button className='az-button' onClick={()=>authorize('connect')}><WorkspaceIcon name='github'/>{t('Authorize another project')}</button><button className='az-button az-primary' disabled={!repository||busy} onClick={()=>void connect()}>{t('Connect and open')}<WorkspaceIcon name='arrow'/></button></div>
+        <p className='az-fine-print'>{t('If GitHub asks for access, confirm the selected private repository. Aztex will resume this step when you return.')}</p>
+      </div>}
+      <div className='az-dialog-help'><GitHubPermissionHelp/></div>
+      </div>
+    </Modal>
+    <Modal isOpen={Boolean(opening)} onClose={()=>{}} showCloseButton={false} closeOnClickOutside={false} title={t('Opening report')} size='small'><div className='az-opening' role='status'><span className='az-spinner'/><strong>{opening}</strong><p>{t('Preparing files and fonts. Keep this page open until the editor is ready.')}</p></div></Modal>
+  </WorkspaceChrome>;
 }

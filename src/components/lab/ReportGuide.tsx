@@ -15,7 +15,7 @@ export default function ReportGuide({onCreate, onImport, onShare, editor = false
     <div className="lab-guide-heading">
       <div>
         <span className="lab-eyebrow">AZTEX</span>
-        <h2>{t(editor ? 'A little help, when you need it.' : 'Your next report starts here.')}</h2>
+        <h2>{t(editor ? 'Report tools' : 'Reports')}</h2>
         {!editor && <p>{t('Open your LaTeX project, invite your group, and write side by side.')}</p>}
       </div>
       <div className="lab-actions">

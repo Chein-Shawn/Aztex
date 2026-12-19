@@ -10,6 +10,8 @@ test('thin service authenticates peers and forwards notifications without a repo
   let canWrite=true;
   const outbound=async(request:Request)=>{
     const path=new URL(request.url).pathname;
+    if(path==='/login/oauth/access_token')return Response.json({access_token:'user-token',expires_in:3600,refresh_token:'refresh-test',refresh_token_expires_in:86400});
+    if(path==='/user')return Response.json({id:7,login:'student'});
     if(path==='/repos/student/report')return Response.json({...repo,permissions:{push:canWrite}});
     if(path==='/user/installations')return Response.json({installations:[{id:1}]});
     if(path==='/user/installations/1/repositories')return Response.json({repositories:[repo]});
@@ -22,6 +24,18 @@ test('thin service authenticates peers and forwards notifications without a repo
   const request=(path:string,init:any={})=>mf.dispatchFetch(`https://lab-api.vocaldive.com${path}`,{...init,headers:{...headers,...init.headers}});
   const id='00000000-0000-4000-8000-00000000002a',sockets:any[]=[];
   try{
+    await t.test('OAuth callback returns to the fixed Aztex path with a completion marker',async()=>{
+      const begin=await mf.dispatchFetch('https://lab-api.vocaldive.com/auth/start',{redirect:'manual'});
+      assert.equal(begin.status,302);
+      const state=new URL(begin.headers.get('Location')!).searchParams.get('state')!;
+      const stateCookie=begin.headers.get('Set-Cookie')!.split(';')[0];
+      const finish=await mf.dispatchFetch(`https://lab-api.vocaldive.com/auth/callback?state=${encodeURIComponent(state)}&code=synthetic-code&redirect=https://evil.test`,{redirect:'manual',headers:{Cookie:stateCookie}});
+      assert.equal(finish.status,302);assert.equal(finish.headers.get('Location'),'https://www.vocaldive.com/latex/?auth=complete');
+      assert.match(finish.headers.get('Set-Cookie')! ,/HttpOnly/);
+    });
+    await t.test('OAuth callback rejects missing or forged state',async()=>{
+      assert.equal((await mf.dispatchFetch('https://lab-api.vocaldive.com/auth/callback?state=forged&code=synthetic')).status,400);
+    });
     await t.test('declares peer mode and has only a signaling binding',async()=>{
       const health=await (await request('/health')).json() as any;assert.equal(health.mode,'peer');assert.equal(health.storesReports,false);assert.equal(health.storesUsers,false);
       assert.equal((await request('/projects/open',{method:'POST'})).status,404);
