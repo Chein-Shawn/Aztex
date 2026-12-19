@@ -812,7 +812,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 	return (
 		<div className='app-container'>
 			{isOfflineMode && !hideOfflineBanner && <OfflineBanner />}
-			<ServiceStatusBanner />
+			{!cloudProject(docUrl) && <ServiceStatusBanner />}
 			<QuotaBanner />
 			{isGuest && (
 				<GuestUpgradeBanner

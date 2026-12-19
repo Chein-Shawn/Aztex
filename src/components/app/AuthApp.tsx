@@ -3,7 +3,7 @@ import type React from 'react';
 import { useState } from 'react';
 
 import { t } from '@/i18n';
-import texlyreLogo from '../../assets/images/TeXlyre_notext.png';
+import aztexLogo from '../../assets/images/aztex-mark.svg';
 import { useTheme } from '../../hooks/useTheme';
 import { pushHash } from '../../utils/urlUtils';
 import ImportAccount from '../auth/ImportAccount';
@@ -41,7 +41,7 @@ const AuthApp: React.FC<AuthContainerProps> = ({ onAuthSuccess }) => {
 	return (
 		<div className={`auth-container ${currentThemePlugin?.id || 'default'}`}>
 			<div className='lab-auth-intro'>
-				<a className='lab-brand' href='https://www.vocaldive.com/'>VocalDive <span>Lab</span></a>
+				<a className='lab-brand' href={`${__BASE_PATH__}/`}>Aztex</a>
 				<h1>{t('Less setup. More writing.')}</h1>
 				<p>{t('A shared desk for your LaTeX reports. Everyone edits together and compiles on their own computer.')}</p>
 			</div>
@@ -53,12 +53,12 @@ const AuthApp: React.FC<AuthContainerProps> = ({ onAuthSuccess }) => {
 				<div className='auth-header'>
 					<div className='auth-logo-wrapper'>
 						<img
-							src={texlyreLogo}
+							src={aztexLogo}
 							className='auth-logo'
-							alt={t('TeXlyre logo')}
+							alt='Aztex'
 						/>
 					</div>
-					<h1>VocalDive Lab</h1>
+					<h1>Aztex</h1>
 					<div className='auth-header-controls ui-actions'>
 						<LanguageToggleButton className='auth-language-toggle' />
 						<ThemeToggleButton className='auth-theme-toggle' />

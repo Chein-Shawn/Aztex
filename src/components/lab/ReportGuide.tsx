@@ -14,7 +14,7 @@ export default function ReportGuide({onCreate, onImport, onShare, editor = false
   return <section className={`lab-guide ${editor ? 'lab-guide-editor' : ''}`} aria-label={t('Report workspace guide')}>
     <div className="lab-guide-heading">
       <div>
-        <span className="lab-eyebrow">VOCALDIVE LAB</span>
+        <span className="lab-eyebrow">AZTEX</span>
         <h2>{t(editor ? 'A little help, when you need it.' : 'Your next report starts here.')}</h2>
         {!editor && <p>{t('Open your LaTeX project, invite your group, and write side by side.')}</p>}
       </div>

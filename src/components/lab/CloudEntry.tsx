@@ -4,6 +4,7 @@ import i18next from '@/i18n';
 import {authService} from '../../services/AuthService';
 import {LAB_API,cloudJSON,cloudRuntime,CloudError,repositoryName} from './cloudRuntime';
 import {enablePeerRepositories} from './peerRepository';
+import AboutAztex from './AboutAztex';
 import {openCloudProject} from './cloudProjects';
 import '../../styles/vocaldive-lab.css';
 
@@ -47,7 +48,7 @@ export default function CloudEntry() {
   if(import.meta.env.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<p>Loading…</p>}><App/></Suspense>;
   if(state==='ready')return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><App/></Suspense>;
   return <main className='lab-cloud-welcome'>
-    <a className='lab-brand' href='https://www.vocaldive.com/'>VocalDive <span>Lab</span></a>
+    <a className='lab-brand' href={`${__BASE_PATH__}/`}>Aztex</a>
     <h1>{t('Write your report. Together.')}</h1>
     <p>{t('Private GitHub reports, live collaboration, and LaTeX compilation on your own computer.')}</p>
     <section className='lab-cloud-card'>
@@ -55,10 +56,10 @@ export default function CloudEntry() {
         {message&&<p role='alert'>{t(message)}</p>}
         {state==='login'&&<a className={`button primary ${!configured?'disabled':''}`} aria-disabled={!configured} href={configured?`${LAB_API}/auth/start`:undefined}>{t('Continue with GitHub')}</a>}
         {state==='error'&&<button className='button' onClick={()=>location.reload()}>{t('Try again')}</button>}
-        <p>{t('You choose which private report repositories the app can access. Your GitHub password never goes to VocalDive.')}</p>
+        <p>{t('You choose which private report repositories the app can access. Your GitHub password never goes to Aztex.')}</p>
       </>}
     </section>
     <p>{t('Report text travels between collaborators’ browsers. Files and version history go directly to your private GitHub repository.')}</p>
-    <a href='./source.zip'>{t('Source Code')}</a>
+    <AboutAztex/>
   </main>;
 }

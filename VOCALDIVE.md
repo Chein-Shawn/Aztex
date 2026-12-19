@@ -1,4 +1,4 @@
-# Aztex / VocalDive Lab
+# Aztex
 
 Report-focused TeXlyre fork, AGPL-3.0-or-later. Upstream notices and LICENSE remain intact.
 

@@ -41,7 +41,7 @@ const createTeXlyreMobileTheme = (): ThemePlugin => {
 
 	const layout: ThemeLayout = {
 		id: 'texlyre-mobile',
-		name: 'TeXlyre Mobile Theme',
+		name: 'Aztex Mobile Theme',
 		containerClass: 'texlyre-mobile',
 		defaultFileExplorerWidth: 100,
 		minFileExplorerWidth: 100,
@@ -312,7 +312,7 @@ const createTeXlyreMobileTheme = (): ThemePlugin => {
 
 	return {
 		id: 'texlyre-mobile-theme',
-		name: 'TeXlyre Mobile Theme',
+		name: 'Aztex Mobile Theme',
 		version: '1.0.0',
 		type: 'theme',
 		themes: [

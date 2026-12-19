@@ -1,4 +1,4 @@
-# Aztex / VocalDive Lab
+# Aztex
 
 A report-focused TeXlyre fork. See [VocalDive setup](VOCALDIVE.md) and [architecture / resource ownership](docs/VOCALDIVE_ARCHITECTURE.md). Production deployment is not yet complete. The upstream project documentation is preserved below; not every upstream integration is enabled in this fork.
 

@@ -11,29 +11,32 @@ import esTranslations from '../translations/locales/es.json';
 import arTranslations from '../translations/locales/ar.json';
 import zhCNTranslations from '../translations/locales/zh-CN.json';
 
+// Brand only static translation resources, never interpolated user names or report text.
+const aztexCopy=(copy:Record<string,string>)=>Object.fromEntries(Object.entries(copy).map(([key,value])=>[key,value.replace(/\bTeXlyre\b/g,'Aztex').replace(/\bVocalDive(?: Lab)?\b/g,'Aztex')]));
+
 i18next.use(initReactI18next).init({
 	resources: {
-		'zh-Hant': { translation: {...zhHantTranslations,...labZhHantTranslations} },
+		'zh-Hant': { translation: aztexCopy({...zhHantTranslations,...labZhHantTranslations}) },
 		en: {
-			translation: enTranslations,
+			translation: aztexCopy(enTranslations),
 		},
 		de: {
-			translation: deTranslations,
+			translation: aztexCopy(deTranslations),
 		},
 		it: {
-			translation: itTranslations,
+			translation: aztexCopy(itTranslations),
 		},
 		es: {
-			translation: esTranslations,
+			translation: aztexCopy(esTranslations),
 		},
 		ar: {
-			translation: arTranslations,
+			translation: aztexCopy(arTranslations),
 		},
 		// 'zh-CN': {
 		//     translation: zhCNTranslations,
 		// },
 		zh: {
-			translation: zhCNTranslations,
+			translation: aztexCopy(zhCNTranslations),
 		},
 	},
 	lng: 'en',

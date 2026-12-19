@@ -12,7 +12,7 @@ const createTeXlyreWideTheme = (): ThemePlugin => {
 
 	const layout: ThemeLayout = {
 		id: 'texlyre-wide',
-		name: 'TeXlyre Wide Theme',
+		name: 'Aztex Wide Theme',
 		containerClass: 'texlyre-wide',
 		defaultFileExplorerWidth: 400,
 		minFileExplorerWidth: 250,
@@ -36,7 +36,7 @@ const createTeXlyreWideTheme = (): ThemePlugin => {
 
 	return {
 		id: 'texlyre-wide-theme',
-		name: 'TeXlyre Wide Theme',
+		name: 'Aztex Wide Theme',
 		version: '2.0.0',
 		type: 'theme',
 		themes: [

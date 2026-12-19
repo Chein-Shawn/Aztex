@@ -42,7 +42,7 @@ export const DEFAULT_ACP_CWD = '/texlyre';
 // HTTP MCP client to the project tools served here.
 export const TEXLYRE_MCP_METHOD = '_texlyre/mcp';
 
-const CLIENT_INFO = { name: 'texlyre', title: 'TeXlyre', version: '1' };
+const CLIENT_INFO = { name: 'texlyre', title: 'Aztex', version: '1' };
 
 const CLIENT_CAPABILITIES: ACPClientCapabilities = {
 	fs: { readTextFile: true, writeTextFile: true },

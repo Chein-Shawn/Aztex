@@ -12,7 +12,7 @@ const createTeXlyreSlimTheme = (): ThemePlugin => {
 
 	const layout: ThemeLayout = {
 		id: 'texlyre-slim',
-		name: 'TeXlyre Slim Theme',
+		name: 'Aztex Slim Theme',
 		containerClass: 'texlyre-slim',
 		defaultFileExplorerWidth: 250,
 		minFileExplorerWidth: 150,
@@ -36,7 +36,7 @@ const createTeXlyreSlimTheme = (): ThemePlugin => {
 
 	return {
 		id: 'texlyre-slim-theme',
-		name: 'TeXlyre Slim Theme',
+		name: 'Aztex Slim Theme',
 		version: '2.0.0',
 		type: 'theme',
 		themes: [

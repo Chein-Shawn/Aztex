@@ -2,13 +2,13 @@
 import type { TexlyreConfig } from '@/types/texlyre';
 
 const config: TexlyreConfig = {
-    title: 'VocalDive Lab',
+    title: 'Aztex',
     tagline: 'Write together. Compile on your own computer.',
     url: 'https://www.vocaldive.com',
     baseUrl: '/latex/',
-    organizationName: 'texlyre',
-    projectName: 'texlyre',
-    favicon: '/favicon.ico',
+    organizationName: 'Chein-Shawn',
+    projectName: 'Aztex',
+    favicon: './aztex-mark.svg',
 
 
     airgap: {
@@ -42,17 +42,17 @@ const config: TexlyreConfig = {
         },
         icons: [
             {
-                src: './assets/images/TeXlyre_notext_192.png',
-                sizes: '192x192',
-                type: 'image/png',
+                src: './aztex-mark.svg',
+                sizes: 'any',
+                type: 'image/svg+xml',
                 purpose: 'any maskable',
             },
         ],
         display: 'standalone',
         // All of these are OPTIONAL; if omitted, the script will fall back
         // to title & tagline.
-        // name: 'TeXlyre',
-        // shortName: 'TeXlyre',
+        name: 'Aztex',
+        shortName: 'Aztex',
         // description: 'A local-first LaTeX & Typst collaborative web editor',
     },
 

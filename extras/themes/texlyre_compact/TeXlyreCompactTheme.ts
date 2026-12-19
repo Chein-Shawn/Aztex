@@ -244,7 +244,7 @@ const createTeXlyreCompactTheme = (): ThemePlugin => {
 
 	const layout: ThemeLayout = {
 		id: 'texlyre-compact',
-		name: 'TeXlyre Compact Theme',
+		name: 'Aztex Compact Theme',
 		containerClass: 'texlyre-compact',
 		defaultFileExplorerWidth: 240,
 		minFileExplorerWidth: 180,
@@ -282,7 +282,7 @@ const createTeXlyreCompactTheme = (): ThemePlugin => {
 
 	return {
 		id: 'texlyre-compact-theme',
-		name: 'TeXlyre Compact Theme',
+		name: 'Aztex Compact Theme',
 		version: '1.0.15',
 		type: 'theme',
 		themes: variants,

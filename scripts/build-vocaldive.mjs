@@ -38,4 +38,4 @@ for (const name of tracked.stdout.split('\0').filter(Boolean)) {
   if ((await fs.stat(full)).isFile()) zip.file(name,await fs.readFile(full));
 }
 await fs.writeFile(path.join(root,'dist','source.zip'), await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'}));
-console.log('VocalDive Lab ready in dist/ (corresponding source included).');
+console.log('Aztex ready in dist/ (corresponding source included).');

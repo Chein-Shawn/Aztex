@@ -14,7 +14,7 @@ const SUPPORTED_PROTOCOL_VERSIONS = [
 	'2024-11-05',
 ];
 
-const SERVER_INFO = { name: 'texlyre', title: 'TeXlyre project', version: '1' };
+const SERVER_INFO = { name: 'texlyre', title: 'Aztex project', version: '1' };
 
 const INSTRUCTIONS =
 	'These tools are the only way to reach the TeXlyre project the user has open. ' +

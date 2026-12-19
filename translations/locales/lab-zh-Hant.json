@@ -78,5 +78,15 @@
   "Saving to GitHub…": "正在備份至 GitHub…",
   "Saved locally · GitHub backup pending": "已存本機・尚待 GitHub 備份",
   "Backed up to GitHub at {{time}}": "已備份至 GitHub：{{time}}",
-  "Repository access could not be confirmed. Collaboration stopped; your local copy remains.": "無法確認儲存庫權限，共編已暫停；本機副本仍保留。"
+  "Repository access could not be confirmed. Collaboration stopped; your local copy remains.": "無法確認儲存庫權限，共編已暫停；本機副本仍保留。",
+  "About Aztex": "關於 Aztex",
+  "Aztex is based on the open-source project": "Aztex 修改自開源專案",
+  ", modified for collaborative LaTeX reports. The modified application is licensed under AGPL-3.0-or-later.": "，針對 LaTeX 報告共編調整，修改版以 AGPL-3.0-or-later 授權。",
+  "Upstream copyright and license notices are preserved in the corresponding source.": "對應原始碼保留上游著作權與授權聲明。",
+  "Download corresponding source": "下載對應原始碼",
+  "Project and support": "專案與支援",
+  "License": "授權條款",
+  "Upstream documentation": "上游使用文件",
+  "You choose which private report repositories the app can access. Your GitHub password never goes to Aztex.": "由你選擇允許存取的私人報告儲存庫。Aztex 不會取得你的 GitHub 密碼。",
+  "Choose repositories for Aztex": "選擇 Aztex 可存取的儲存庫"
 }

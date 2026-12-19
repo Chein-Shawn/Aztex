@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '@/i18n';
 import { createNamedLogger } from '@/logging';
 import { typesetterRegistryService } from '../../services/TypesetterRegistryService';
-import texlyreLogo from '../../assets/images/TeXlyre_notext.png';
+import aztexLogo from '../../assets/images/aztex-mark.svg';
 import { useAuth } from '../../hooks/useAuth';
 import { useProperties } from '../../hooks/useProperties';
 import { useWheelScroll } from '../../hooks/useWheelScroll';
@@ -1121,12 +1121,12 @@ const ProjectApp: React.FC<ProjectManagerProps> = ({
 			<QuotaBanner />
 			<header data-role='projects'>
 				<div className='header-left ui-actions'>
-					<h1 className='lab-brand'>VocalDive <span>Lab</span></h1>
+					<h1 className='lab-brand'>Aztex</h1>
 				</div>
 
 				<div className='header-center'>
-					<a href='https://texlyre.org' target='_blank' rel='noreferrer'>
-						<img src={texlyreLogo} className='logo' alt={t('TeXlyre logo')} />
+					<a href={`${__BASE_PATH__}/`}>
+						<img src={aztexLogo} className='logo' alt='Aztex' />
 					</a>
 					<CollaboratorAvatars accountUserId={user?.id} maxVisible={2} />
 				</div>
