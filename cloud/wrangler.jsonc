@@ -4,7 +4,8 @@
   "account_id": "a6d2e32cf23669922ba2aa7c65ecb47d",
   "main": "src/peer/index.ts",
   "compatibility_date": "2026-12-19",
-  "workers_dev": true,
+  "workers_dev": false,
+  "preview_urls": false,
   "routes": [{"pattern":"lab-api.vocaldive.com","custom_domain":true}],
   "vars": {
     "APP_ORIGIN":"https://www.vocaldive.com",
