@@ -2,6 +2,8 @@
 
 Local validation completed; no production deployment or real GitHub OAuth roundtrip is claimed yet.
 
+The owner approved publication of the program and sanitized template, including the covered cover photo. Source is now public at `Chein-Shawn/Aztex`; the separate `aztex-report-demo` repository is private. GitHub App creation was verified, with installation/deployment still pending. Aztex branding and the About attribution view were verified in the browser; all 44 relevant frontend tests passed after the change. App credentials were checked against tracked source and the source archive with no matches.
+
 | Check | Result | Boundary |
 |---|---|---|
 | Frontend TypeScript | Passed | Static checking only |
