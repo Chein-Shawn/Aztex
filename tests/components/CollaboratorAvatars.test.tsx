@@ -98,10 +98,10 @@ describe('CollaboratorAvatars', () => {
 		expect(
 			document.querySelectorAll('.collab-avatar[data-peer-kind="chelys"] > svg'),
 		).toHaveLength(1);
-		expect(screen.getByTitle('Bob · TeXlyre')).toBeInTheDocument();
+		expect(screen.getByTitle('Bob · Aztex')).toBeInTheDocument();
 	});
 
-	it('shows an email action only for TeXlyre collaborators with an address', () => {
+	it('shows an email action only for Aztex collaborators with an address', () => {
 		const project = createAwareness([
 			[
 				2,
@@ -126,7 +126,7 @@ describe('CollaboratorAvatars', () => {
 			</div>,
 		);
 		expect(screen.queryByRole('link')).not.toBeInTheDocument();
-		fireEvent.click(screen.getByTitle('Alice · TeXlyre'));
+		fireEvent.click(screen.getByTitle('Alice · Aztex'));
 		const link = screen.getByRole('link', {
 			name: 'Email: alice+lab@example.org',
 		});
@@ -176,7 +176,7 @@ describe('CollaboratorAvatars', () => {
 				<CollaboratorAvatars awareness={documentRoom.awareness} />
 			</CollabContext.Provider>,
 		);
-		fireEvent.click(screen.getByTitle('Alice · TeXlyre'));
+		fireEvent.click(screen.getByTitle('Alice · Aztex'));
 		expect(
 			screen.getByRole('link', { name: 'Email: alice@example.org' }),
 		).toHaveAttribute('href', 'mailto:alice@example.org');

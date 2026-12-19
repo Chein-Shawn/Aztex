@@ -3,7 +3,7 @@ import type React from 'react';
 import { useEffect, useState } from 'react';
 
 import { t } from '@/i18n';
-import aztexLogo from '../../assets/images/aztex-mark.svg';
+import aztexLogo from '../../assets/images/aztex-icon-192.png';
 
 interface SplashScreenProps {
 	isVisible: boolean;

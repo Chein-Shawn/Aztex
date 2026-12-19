@@ -112,3 +112,13 @@ WorkspaceFlow 僅把報告名稱、選擇的儲存庫和下一步保存在本機
 本輪新增流程提供繁中與英文，授權按鈕旁提供小型說明入口，點開顯示三項權限用途、權限交集與 A／B 私人儲存庫例子；登入／報告清單共用側邊導覽與同一組視覺元件；編輯器持續顯示本機／GitHub 備份狀態，分享與版本入口整合為選單，AI／設定仍可直接使用。移除歡迎標語。新增介面已通過元件測試與正式建置，因目前沒有可用的瀏覽器操作工具，未宣稱完成這一版的視覺截圖或真實使用者 OAuth 測試。
 
 依據：[GitHub App 授權](https://docs.github.com/en/apps/using-github-apps/authorizing-github-apps)、[建立儲存庫](https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user)、[Setup URL 與 Redirect on update](https://docs.github.com/en/apps/maintaining-github-apps/modifying-a-github-app-registration)。
+
+## 初始化進度與失敗復原（2026-12-20）
+
+使用者回報首次準備長時間沒有進度，重試又遇到初始化鎖。唯讀核對私人示範儲存庫顯示只有 reserve 提交、沒有第一份報告備份；舊版沒有保存原始失敗階段，因此無法事後判定最初是哪個請求失敗。模板實際 35 檔、80.03 MiB（含約 55 MiB 中文字型），首次下載與 GitHub 上傳確實有成本。
+
+ReportProgress 現在分別呈現驗權、讀取儲存庫、下載模板實際位元組、解壓縮、本機檔案數、上傳檔名／數量與建立備份。未知長度只顯示不定進度，不捏造整體百分比。GitHub 請求設有三分鐘超時；模板下載以一分鐘沒有新資料判斷停滯，本機 IndexedDB 初始化有三十秒等待上限。
+
+準備失敗會比較 SHA 後僅釋放本次建立的鎖，保留其他分頁的有效鎖；錯誤顯示階段、檔名、GitHub 原因或可重試時間。相同分頁同時開啟同一專案會等待同一個 Promise。中斷解壓縮可繼續補檔，不重複插入主文件文字。測試驗證失敗釋鎖、保留他人的鎖、同時開啟等待、進度和部分模板復原；不是新一輪真實瀏覽器視覺／登入驗證。
+
+首頁頁首明確限制在主欄寬度，消除上游全域 header 負邊距；安裝、頁首與分頁圖示改成以太陽石為靈感的 Aztex 圓形浮雕圖示，原圖與說明保存在 design/。新增流程提供英文與繁中，沒有增加營運者的資料庫或報告編譯服務。

@@ -9,7 +9,7 @@ export function WorkspaceIcon({name}:{name:'report'|'plus'|'search'|'arrow'|'loc
 export default function WorkspaceChrome({children,onLogout,login=false}:{children:ReactNode;onLogout?:()=>void;login?:boolean}){
   const {t}=useTranslation();
   return <div className='az-workspace'><aside className='az-rail'>
-    <a className='az-wordmark' href={`${__BASE_PATH__}/`}><img src={`${__BASE_PATH__}/aztex-mark.svg`} alt=''/>Aztex</a>
+    <a className='az-wordmark' href={`${__BASE_PATH__}/`}><img src={`${__BASE_PATH__}/aztex-icon-192.png`} alt=''/>Aztex</a>
     <div className='az-rail-section'><span className='az-section-label'>{t('Workspace')}</span><div className='az-nav-item' aria-current='page'><WorkspaceIcon name='report'/>{t(login?'Sign in':'Reports')}</div></div>
     <div className='az-rail-bottom'><AboutAztex/>{cloudRuntime.user&&<div className='az-account'><span className='az-avatar'>{cloudRuntime.user.login.slice(0,1).toUpperCase()}</span><div><strong>{cloudRuntime.user.login}</strong><span>GitHub</span></div>{onLogout&&<button className='az-text-button' onClick={onLogout}>{t('Sign out')}</button>}</div>}</div>
   </aside><div className='az-main'>{children}</div></div>;

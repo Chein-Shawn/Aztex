@@ -821,7 +821,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 			)}
 			<header data-role='editor'>
 				<div className='header-left ui-actions'>
-					{cloudProject(docUrl) && <a className='az-editor-brand' href={`${__BASE_PATH__}/`} onClick={e=>{e.preventDefault();onBackToProjects();}}><img src={`${__BASE_PATH__}/aztex-mark.svg`} alt=''/>Aztex</a>}
+					{cloudProject(docUrl) && <a className='az-editor-brand' href={`${__BASE_PATH__}/`} onClick={e=>{e.preventDefault();onBackToProjects();}}><img src={`${__BASE_PATH__}/aztex-icon-192.png`} alt=''/>Aztex</a>}
 					<button type='button' className='button' onClick={onBackToProjects}>
 						<ProjectsIcon />
 						{t(cloudProject(docUrl)?'Reports':'Projects')}

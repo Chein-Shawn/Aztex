@@ -20,7 +20,7 @@ beforeEach(()=>{
 test('verified authorization return automatically opens the chosen report once',async()=>{
   saveWorkspaceIntent({kind:'connect',repository:repo.full_name});history.replaceState(null,'','/?installation_id=1');const open=jest.fn();
   render(<CloudHome onOpenProject={open} onLogout={()=>{}}/>);
-  await waitFor(()=>expect(open).toHaveBeenCalledTimes(1));expect(openCloudProject).toHaveBeenCalledWith(repo.full_name);expect(readWorkspaceIntent()).toBeNull();
+  await waitFor(()=>expect(open).toHaveBeenCalledTimes(1));expect(openCloudProject).toHaveBeenCalledWith(repo.full_name,expect.any(Function));expect(readWorkspaceIntent()).toBeNull();
 });
 test('return parameters cannot open an unauthorized report',async()=>{
   saveWorkspaceIntent({kind:'connect',repository:'other/private'});history.replaceState(null,'','/?installation_id=1');

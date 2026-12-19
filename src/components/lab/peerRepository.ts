@@ -11,6 +11,7 @@ import {seedReport} from './reportStarter';
 import {CloudError,cloudRuntime,repositoryKey,setProjectTransport} from './cloudRuntime';
 import {github,bytes64,from64,digest} from './githubClient';
 import {reportTitle} from './repositoryService';
+import {ReportSetupError,waitForLocalStorage,type ReportProgress,type ReportProgressListener} from './reportProgress';
 import {isReportPath,projectId,remoteChanges,assertReviewFresh,type Tree} from './gitProtocol';
 
 interface Repo{id:number;full_name:string;name?:string;description?:string|null;default_branch:string;private:boolean;permissions?:{push?:boolean};}
@@ -25,6 +26,7 @@ const bytes=(f:FileNode)=>typeof f.content==='string'?new TextEncoder().encode(f
 const encode=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value));
 const stable=(value:any):any=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value;
 const sessions=new Map<string,PeerReport>();
+const openingTasks=new Map<string,Promise<CloudStatus>>();
 export const peerReport=(id:string)=>{const report=sessions.get(id);if(!report)throw new Error('Open the repository from your report list first.');return report;};
 export const peerStatusEvent='aztex-peer-status';
 
@@ -51,7 +53,9 @@ export class PeerReport{
   private initialized=false;
   private checking?:Promise<string[]>;
   private onMutation=()=>{this.generation++;this.pending=true;this.emit();};
-  constructor(readonly repo:Repo){this.id=projectId(repo.id);}
+  progressState:ReportProgress={stage:'inspect'};
+  constructor(readonly repo:Repo,private onProgress?:ReportProgressListener){this.id=projectId(repo.id);}
+  progress=(value:ReportProgress)=>{this.progressState=value;this.onProgress?.(value);};
   get base(){return `/repos/${this.repo.full_name}`;}
   get files(){return this.metadata.getMap<Entry>('cloudFiles');}
   get metadata(){return this.docs.get('yjs_metadata')!.doc;}
@@ -67,7 +71,7 @@ export class PeerReport{
   private async loadDoc(name:string){
     const {doc}=collabService.connect(this.id,name);
     const persistence=collabService.getDocContainer(this.id,name)?.persistence;
-    if(persistence)await persistence.whenSynced;
+    if(persistence){try{await waitForLocalStorage(persistence.whenSynced);}catch(error){collabService.disconnect(this.id,name);throw error;}}
     if(this.closed){collabService.disconnect(this.id,name);throw new Error('Report closed');}
     doc.on('update',this.onMutation);
     this.docs.set(name,{doc,release:()=>{doc.off('update',this.onMutation);collabService.disconnect(this.id,name);}});
@@ -109,40 +113,50 @@ export class PeerReport{
     this.manifest=manifest;
   }
   async initialize(){
+    this.progress({stage:'inspect'});
     this.head=await this.currentHead();this.tree=await this.remoteTree(this.head);
     const manifest=await this.readManifest(this.tree);
     await this.doc('yjs_metadata');
-    if(manifest){await this.hydrate(manifest);await this.downloadFiles();this.initialized=true;}
+    if(manifest){this.progress({stage:'restore'});await this.hydrate(manifest);await this.downloadFiles();this.initialized=true;}
     else{
+      this.progress({stage:'lock'});
       // A GitHub compare-and-create lock prevents two browsers seeding different Yjs documents.
       let old:any;try{old=await github(`${this.base}/contents/${LOCK}`);}catch(e){if(!(e instanceof CloudError&&e.status===404))throw e;}
-      if(old){const value=JSON.parse(new TextDecoder().decode(from64(old.content)));if(value.expires>Date.now())throw new Error('Another browser is preparing this report. Retry after its first GitHub backup.');}
+      if(old){const value=JSON.parse(new TextDecoder().decode(from64(old.content)));if(value.expires>Date.now())throw new ReportSetupError('Report setup is reserved by another tab or an interrupted attempt.',this.progressState,value.expires,409);}
       const claim=await github(`${this.base}/contents/${LOCK}`,{message:'Aztex: reserve report initialization',content:bytes64(encode({owner:crypto.randomUUID(),expires:Date.now()+10*60000})),...(old?{sha:old.sha}:{})},'PUT');
       const claimSha=claim.content.sha;
+      try{
       this.head=await this.currentHead();this.tree=await this.remoteTree(this.head);
       // Import an existing LaTeX repository; only an empty report uses the sample template.
       const existing=Object.keys(this.tree).filter(isReportPath);
       if(existing.length){
         if(existing.length>500)throw new Error('Report limit: 500 files.');
-        for(const path of existing){const content=await this.blob(this.tree[path]);await this.store(path,content);}
-      }else await seedReport(`yjs:${this.id}`);
+        let completed=0;for(const path of existing){this.progress({stage:'download',file:path,completed,total:existing.length});const content=await this.blob(this.tree[path]);await this.store(path,content);this.progress({stage:'download',file:path,completed:++completed,total:existing.length});}
+      }else await seedReport(`yjs:${this.id}`,this.progress);
       // seedReport writes through another IndexedDB handle; wait for its persisted metadata.
       const persisted=new Y.Doc(),db=new IndexeddbPersistence(`texlyre-project-${this.id}-yjs_metadata`,persisted);
-      try{await db.whenSynced;Y.applyUpdate(this.metadata,Y.encodeStateAsUpdate(persisted));}finally{await db.destroy();persisted.destroy();}
+      try{await waitForLocalStorage(db.whenSynced);Y.applyUpdate(this.metadata,Y.encodeStateAsUpdate(persisted));}finally{await db.destroy();persisted.destroy();}
       const main=(await fileStoreService.getAllFiles(false,false,true)).find(f=>f.path==='/main.tex')||(await fileStoreService.getAllFiles(false,false,true)).find(f=>f.path.endsWith('.tex'));
       if(!main)throw new Error('The repository needs a .tex file.');
       this.metadata.getMap('data').set('projectMetadata',{name:reportTitle(this.repo),type:'latex',mainFile:main.path,latexEngine:'busytex-xetex'});
-      await this.scanFiles();
+      await this.scanFiles(true);
       await this.link(main.path.replace(/^\//,''));
       // Verify the initializer still owns the claim before its first commit.
       const lock=await github(`${this.base}/contents/${LOCK}`);if(lock.sha!==claimSha)throw new Error('Initialization ownership changed. Reopen the report.');
       this.initialized=true;
+      this.progress({stage:'backup'});
       await this.backup(true);
+      }catch(error){
+        // Release only our own unchanged claim. Never erase another browser's reservation.
+        try{const current=await github(`${this.base}/contents/${LOCK}`);if(current.sha===claimSha)await github(`${this.base}/contents/${LOCK}`,{message:'Aztex: release failed report setup',sha:claimSha},'DELETE');}catch{}
+        throw error;
+      }
     }
     this.provider?.awareness.setLocalStateField('aztexBackup',this.id);
     this.metadata.getMap('cloudCheckpoint').observe(()=>void this.verifyCheckpoint());
     await this.checkRemote();
     await this.refreshPending();
+    this.progress({stage:'finish'});this.onProgress=undefined;
   }
   async store(path:string,content:Uint8Array,entry?:Entry){
     if(!isReportPath(path))throw new Error('Invalid report file path');
@@ -153,22 +167,26 @@ export class PeerReport{
   async downloadFiles(){
     this.syncing=true;
     try{
-      for(const entry of this.files.values()){
+      let completed=0;const entries=[...this.files.values()];
+      for(const entry of entries){
+        if(!this.initialized)this.progress({stage:'download',file:entry.path,completed:++completed,total:entries.length});
         const local=await fileStoreService.getFileByPath(`/${entry.path}`,true);
         if(entry.deleted){if(local&&!local.isDeleted)await fileStoreService.deleteFile(local.id);continue;}
-        if(entry.documentId){await this.recoverDocument(entry);if(local?.documentId===entry.documentId)continue;}
+        if(entry.documentId){await this.recoverDocument(entry);if(local?.documentId===entry.documentId&&!local.isDeleted)continue;}
         const content=await this.blob(entry.sha);if(local&&!local.isDeleted&&!entry.documentId&&await digest(bytes(local))===entry.sourceHash)continue;
         await this.store(entry.path,content,entry);
       }
     }finally{this.syncing=false;}
   }
-  async scanFiles(){
+  async scanFiles(showProgress=false){
     if(this.syncing)return;
     if(this.scanTask)return this.scanTask;
     this.scanTask=(async()=>{
       const files=(await fileStoreService.getAllFiles(true,true,true)).filter(f=>f.type==='file'&&isReportPath(f.path.replace(/^\//,'')));
       if(files.length>500||files.reduce((sum,f)=>sum+bytes(f).length,0)>100*1024*1024)throw new Error('Report limit: 500 files and 100 MiB.');
+      let completed=0;
       for(const file of files){
+        if(showProgress)this.progress({stage:'upload',file:file.path,completed:completed++,total:files.length});
         const path=file.path.replace(/^\//,''),old=this.files.get(path);
         if(file.isDeleted){if(old&&!old.deleted)this.files.set(path,{...old,deleted:true});continue;}
         if(old&&old.documentId===file.documentId&&file.documentId&&!old.deleted){await this.doc(`yjs_${file.documentId}`);continue;}
@@ -177,7 +195,9 @@ export class PeerReport{
         const {sha}=await this.putBlob(content);
         const recoverySha=file.documentId?(await this.putBlob(Y.encodeStateAsUpdate(await this.doc(`yjs_${file.documentId}`)))).sha:undefined;
         this.files.set(path,{path,sha,sourceHash:hash,size:content.length,documentId:file.documentId,recoverySha,mimeType:file.mimeType,lastModified:file.lastModified});
+        if(showProgress)this.progress({stage:'upload',file:file.path,completed,total:files.length});
       }
+      if(showProgress)this.progress({stage:'upload',completed:files.length,total:files.length});
     })().finally(()=>{this.scanTask=undefined;});
     return this.scanTask;
   }
@@ -294,8 +314,14 @@ export class PeerReport{
   close(){this.closed=true;this.provider?.awareness.setLocalStateField('aztexBackup',null);for(const {release}of this.docs.values())release();this.docs.clear();sessions.delete(this.id);}
 }
 
-export async function openPeerProject(fullName:string):Promise<CloudStatus>{
+export function openPeerProject(fullName:string,onProgress?:ReportProgressListener):Promise<CloudStatus>{
+  const existing=openingTasks.get(fullName);if(existing)return existing;
+  let progress:ReportProgress={stage:'verify'};
+  const task=preparePeerProject(fullName,value=>{progress=value;onProgress?.(value);}).catch(error=>{if(error instanceof ReportSetupError)throw error;throw new ReportSetupError((error as Error).message,progress,undefined,error instanceof CloudError?error.status:0);}).finally(()=>openingTasks.delete(fullName));openingTasks.set(fullName,task);return task;
+}
+async function preparePeerProject(fullName:string,onProgress?:ReportProgressListener):Promise<CloudStatus>{
   if(!/^[\w.-]+\/[\w.-]+$/.test(fullName))throw new Error('Use owner/repository.');
+  onProgress?.({stage:'verify'});
   const repo=await github<Repo>(`/repos/${fullName}`);
   if(!repo.private||!repo.permissions?.push)throw new Error('A private repository with write access is required.');
   const id=projectId(repo.id);
@@ -303,8 +329,8 @@ export async function openPeerProject(fullName:string):Promise<CloudStatus>{
   for(const report of sessions.values())report.close();
   localStorage.setItem(repositoryKey(id),repo.full_name);cloudRuntime.projects.add(id);
   await fileStoreService.initialize(`yjs:${id}`);
-  const report=new PeerReport(repo);sessions.set(id,report);
-  try{await report.initialize();await authService.createProject({name:reportTitle(repo),description:repo.full_name,type:'latex',tags:[],isFavorite:false,docUrl:`yjs:${id}`});return report.status();}catch(e){report.close();cloudRuntime.projects.delete(id);throw e;}
+  const report=new PeerReport(repo,onProgress);sessions.set(id,report);
+  try{await report.initialize();await authService.createProject({name:reportTitle(repo),description:repo.full_name,type:'latex',tags:[],isFavorite:false,docUrl:`yjs:${id}`});return report.status();}catch(e){report.close();cloudRuntime.projects.delete(id);if(e instanceof ReportSetupError)throw e;throw new ReportSetupError((e as Error).message,report.progressState,undefined,e instanceof CloudError?e.status:0);}
 }
 export function startPeerSession(id:string){
   const report=peerReport(id);let stopped=false,scanning=false,retry=false,timer:ReturnType<typeof setTimeout>|undefined,lastBackup=0;

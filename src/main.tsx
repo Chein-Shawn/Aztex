@@ -126,7 +126,7 @@ if (
 			if (registration.active) {
 				registration.active.postMessage({
 					type: 'CACHE_URLS',
-					urls: [`${BASE_PATH}/aztex-mark.svg`],
+					urls: [`${BASE_PATH}/aztex-icon-192.png`],
 				});
 			}
 		} catch (error) {

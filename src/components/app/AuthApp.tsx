@@ -3,7 +3,7 @@ import type React from 'react';
 import { useState } from 'react';
 
 import { t } from '@/i18n';
-import aztexLogo from '../../assets/images/aztex-mark.svg';
+import aztexLogo from '../../assets/images/aztex-icon-192.png';
 import { useTheme } from '../../hooks/useTheme';
 import { pushHash } from '../../utils/urlUtils';
 import ImportAccount from '../auth/ImportAccount';

@@ -8,6 +8,9 @@ import WorkspaceChrome,{WorkspaceIcon} from './WorkspaceChrome';
 import GitHubPermissionHelp from './GitHubPermissionHelp';
 import {openCloudProject} from './cloudProjects';
 import {saveWorkspaceIntent} from './workspaceFlow';
+import ReportOpeningProgress from './ReportOpeningProgress';
+import ReportSetupFailure from './ReportSetupFailure';
+import {ReportSetupError,type ReportProgress} from './reportProgress';
 import '../../styles/vocaldive-lab.css';
 
 const App=lazy(()=>import('../../App'));
@@ -16,6 +19,8 @@ export default function CloudEntry() {
   const [state,setState]=useState<'loading'|'login'|'ready'|'error'>('loading');
   const [message,setMessage]=useState('');
   const [configured,setConfigured]=useState(false);
+  const [progress,setProgress]=useState<ReportProgress>();
+  const [setupError,setSetupError]=useState<ReportSetupError>();
   const started=useRef(false);
   useEffect(()=>{
     if(started.current)return;started.current=true;
@@ -36,7 +41,7 @@ export default function CloudEntry() {
         const current=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];
         if(wanted) {
           try {
-            const report=await openCloudProject(wanted);
+            const report=await openCloudProject(wanted,setProgress);
             sessionStorage.removeItem('vocaldive-pending-report');
             history.replaceState(null,'',`#yjs:${report.id}`);
           } catch(error) {
@@ -48,10 +53,10 @@ export default function CloudEntry() {
         } else if(current) {
           // Verify cloud permission before exposing any cached report content.
           const fullName=repositoryName(current);
-          if(fullName)await openCloudProject(fullName);else history.replaceState(null,'','#');
+          if(fullName)await openCloudProject(fullName,setProgress);else history.replaceState(null,'','#');
         }
         setState('ready');
-      }catch(error){setMessage(error instanceof Error?error.message:t('Could not open the cloud workspace'));setState('error');}
+      }catch(error){if(error instanceof ReportSetupError)setSetupError(error);setMessage(error instanceof Error?error.message:t('Could not open the cloud workspace'));setState('error');}
     })();
   },[t]);
   if(import.meta.env.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<p>Loading…</p>}><App/></Suspense>;
@@ -64,11 +69,11 @@ export default function CloudEntry() {
         <h2>{t('Sign in to Aztex')}</h2>
         <p>{t('Use GitHub to store private reports and manage collaborator access.')}</p>
         <ol className='az-steps'><li className='is-current'><span>1</span>{t('GitHub sign-in')}</li><li><span>2</span>{t('Choose or create report')}</li><li><span>3</span>{t('Open editor')}</li></ol>
-        {state==='loading'?<p className='az-loading' role='status'><span className='az-spinner'/>{t('Opening your workspace…')}</p>:<>
-          {message&&<div className='az-error' role='alert'>{t(message)}</div>}
+        {state==='loading'?progress?<ReportOpeningProgress repository={sessionStorage.getItem('vocaldive-pending-report')||t('Opening report')} progress={progress}/>:<p className='az-loading' role='status'><span className='az-spinner'/>{t('Opening your workspace…')}</p>:<>
+          {setupError?<ReportSetupFailure error={setupError} onRetry={()=>location.reload()}/>:message&&<div className='az-error' role='alert'>{t(message)}</div>}
           {state==='login'&&<a className={`az-button az-primary az-login-button ${!configured?'disabled':''}`} aria-disabled={!configured} href={configured?`${LAB_API}/auth/start`:undefined}><WorkspaceIcon name='github'/>{t('Continue with GitHub')}<WorkspaceIcon name='arrow'/></a>}
           {state==='login'&&<div className='az-login-help'><GitHubPermissionHelp/></div>}
-          {state==='error'&&<button className='az-button' onClick={()=>location.reload()}>{t('Try again')}</button>}
+          {state==='error'&&!setupError&&<button className='az-button' onClick={()=>location.reload()}>{t('Try again')}</button>}
           <p className='az-fine-print'>{t('After GitHub authorization, you will return here to choose or create a report.')}</p>
         </>}
       </section>

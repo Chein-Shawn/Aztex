@@ -7,6 +7,9 @@ import {saveWorkspaceIntent,readWorkspaceIntent,clearWorkspaceIntent,consumeGith
 import WorkspaceChrome,{WorkspaceIcon} from './WorkspaceChrome';
 import Modal from '../common/Modal';
 import GitHubPermissionHelp from './GitHubPermissionHelp';
+import ReportOpeningProgress from './ReportOpeningProgress';
+import ReportSetupFailure from './ReportSetupFailure';
+import type {ReportProgress} from './reportProgress';
 interface Props {onOpenProject:(url:string,name?:string,description?:string,type?:string,group?:string,id?:string)=>void;onLogout:()=>void;}
 const recentKey=()=>`aztex-recent:${cloudRuntime.user?.id}`;
 const recentReports=():Record<string,number>=>{try{return JSON.parse(localStorage.getItem(recentKey())||'{}');}catch{return {};}};
@@ -19,23 +22,25 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
   const [search,setSearch]=useState(''),[filter,setFilter]=useState<'all'|'recent'>('all'),[sort,setSort]=useState('updated');
   const [capability,setCapability]=useState<RepositoryCapabilities|null>(null),[permissionError,setPermissionError]=useState(false);
   const [installationCount,setInstallationCount]=useState(0);
+  const [progress,setProgress]=useState<ReportProgress>();
+  const [setupFailure,setSetupFailure]=useState<{repository:string;error:Error}>();
   const restored=useRef(false),busy=loading||creating||Boolean(opening);
 
   async function open(repo:WorkspaceRepository|string){
     const fullName=typeof repo==='string'?repo:repo.full_name;
-    setOpening(fullName);setError('');
+    setOpening(fullName);setError('');setSetupFailure(undefined);setProgress({stage:'verify'});
     try{
-      const status=await openCloudProject(fullName);
+      const status=await openCloudProject(fullName,setProgress);
       localStorage.setItem(recentKey(),JSON.stringify({...recentReports(),[fullName]:Date.now()}));
       clearWorkspaceIntent();
       onOpenProject(`yjs:${status.id}`,typeof repo==='string'?fullName.split('/')[1]:reportTitle(repo),fullName,'latex',undefined,status.id);
-    }catch(error){setError((error as Error).message);}finally{setOpening('');}
+    }catch(error){setSetupFailure({repository:fullName,error:error as Error});}finally{setOpening('');}
   }
   const refresh=useCallback(async()=>{
     setLoading(true);
     try{
       const [catalog,cap]=await Promise.all([listReportRepositories(),repositoryCapabilities(cloudRuntime.user!.appSlug).catch(()=>null)]);
-      setRepos(catalog.repositories);setInstallationCount(catalog.installationCount);setCapability(cap);setError('');
+      setRepos(catalog.repositories);setInstallationCount(catalog.installationCount);setCapability(cap);
       if(!restored.current){
         restored.current=true;const returned=consumeGithubReturn(),intent=readWorkspaceIntent();
         if(returned)setNotice('GitHub access updated. Continue with your report below.');
@@ -72,6 +77,7 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
     <div className='az-page-content'>
       {notice&&<div className='az-notice' role='status'><WorkspaceIcon name='check'/>{t(notice)}<button aria-label={t('Dismiss')} onClick={()=>setNotice('')}>×</button></div>}
       {error&&!dialog&&<div className='az-error' role='alert'>{t(error)}</div>}
+      {setupFailure&&!dialog&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository)}/>}
       <div className='az-summary'><span><WorkspaceIcon name='report'/>{t('{{count}} linked reports',{count:repos.length})}</span><span><WorkspaceIcon name='lock'/>{t('Private on your GitHub')}</span><span className='az-muted'>{t('Compilation on this device')}</span></div>
       <section className='az-report-panel' aria-label={t('Your reports')}>
         <div className='az-list-toolbar'><div className='az-tabs'><button className={filter==='all'?'is-active':''} onClick={()=>setFilter('all')}>{t('All reports')}</button><button className={filter==='recent'?'is-active':''} onClick={()=>setFilter('recent')}>{t('Recently opened')}</button></div><div className='az-list-tools'><label className='az-search'><WorkspaceIcon name='search'/><input aria-label={t('Search reports')} placeholder={t('Search reports')} value={search} onChange={e=>setSearch(e.target.value)}/></label><select aria-label={t('Sort reports')} value={sort} onChange={e=>setSort(e.target.value)}><option value='updated'>{t('Last updated')}</option><option value='name'>{t('Report name')}</option></select><button className='az-icon-button' aria-label={t('Refresh list')} disabled={loading} onClick={()=>void refresh()}><WorkspaceIcon name='refresh'/></button></div></div>
@@ -85,6 +91,7 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
     <Modal isOpen={dialog!==null&&!opening} onClose={()=>{if(!creating){setDialog(null);setError('');clearWorkspaceIntent();}}} title={t(dialog==='create'?'New report':'Connect an existing project')} size='medium'>
       <div className='az-dialog'><ol className='az-steps'><li className='is-done'><span>1</span>{t('GitHub sign-in')}</li><li className='is-current'><span>2</span>{t(dialog==='create'?'Create report':'Choose project')}</li><li><span>3</span>{t('Open editor')}</li></ol>
       {notice&&<p className='az-notice'>{t(notice)}</p>}
+      {setupFailure&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository)}/>}
       {dialog==='create'?<form onSubmit={e=>{e.preventDefault();void create();}}>
         <label className='az-field'>{t('Report name')}<input autoFocus value={title} onChange={e=>setTitle(e.target.value)} placeholder={t('For example: Physics lab report')} maxLength={100} required disabled={creating||Boolean(createdRepository)}/></label>
         <div className='az-option-card'><WorkspaceIcon name='lock'/><div><strong>{t('Private report')}</strong><p>{t('Only you and invited collaborators can access it.')}</p><small>{t('Saved in your GitHub account. Aztex creates the repository for you.')}</small></div></div>
@@ -105,6 +112,6 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
       <div className='az-dialog-help'><GitHubPermissionHelp/></div>
       </div>
     </Modal>
-    <Modal isOpen={Boolean(opening)} onClose={()=>{}} showCloseButton={false} closeOnClickOutside={false} title={t('Opening report')} size='small'><div className='az-opening' role='status'><span className='az-spinner'/><strong>{opening}</strong><p>{t('Preparing files and fonts. Keep this page open until the editor is ready.')}</p></div></Modal>
+    <Modal isOpen={Boolean(opening)} onClose={()=>{}} showCloseButton={false} closeOnClickOutside={false} title={t('Opening report')} size='small'>{opening&&<ReportOpeningProgress repository={opening} progress={progress}/>}</Modal>
   </WorkspaceChrome>;
 }

@@ -4,6 +4,7 @@ import {openPeerProject,peerReport} from '../../src/components/lab/peerRepositor
 import {github,digest} from '../../src/components/lab/githubClient';
 import {cloudRuntime,CloudError} from '../../src/components/lab/cloudRuntime';
 import type {FileNode} from '../../src/types/files';
+import {seedReport} from '../../src/components/lab/reportStarter';
 
 const mockFiles=new Map<string,FileNode>();
 const mockDocs=new Map<string,Y.Doc>();
@@ -23,6 +24,13 @@ const encode=(s:string)=>new TextEncoder().encode(s);
 async function fakeGithub(path:string,body?:any,method=body===undefined?'GET':'POST'):Promise<any>{
   const suffix=path.replace('/repos/student/report','');
   if(path==='/repos/student/report')return repo;
+  if(suffix.startsWith('/contents/')){
+    const path=suffix.slice('/contents/'.length),tree={...trees.get(commits.get(branch)!.tree)!},old=tree[path];
+    if(method==='GET'){if(!old)throw new CloudError(404,'Not found');return {sha:old,content:Buffer.from(blobs.get(old)!).toString('base64')};}
+    if(body.sha&&body.sha!==old)throw new CloudError(409,'Contents changed');
+    if(method==='DELETE'){delete tree[path];branch=commit(tree);return {};}
+    const sha=blob(new Uint8Array(Buffer.from(body.content,'base64')));tree[path]=sha;branch=commit(tree);return {content:{sha}};
+  }
   if(suffix==='/git/ref/heads/main')return {object:{sha:branch}};
   if(suffix.startsWith('/git/commits/')&&method==='GET'){const c=commits.get(suffix.split('/')[3])!;return {tree:{sha:c.tree},parents:[c.parent]};}
   if(suffix.startsWith('/git/trees/')&&method==='GET'){const sha=suffix.split('/')[3].split('?')[0],tree=trees.get(commits.get(sha)?.tree||sha)!;return {tree:Object.entries(tree).map(([path,sha])=>({path,sha,type:'blob',mode:'100644'})),truncated:false};}
@@ -34,6 +42,7 @@ async function fakeGithub(path:string,body?:any,method=body===undefined?'GET':'P
   throw new Error(`Unexpected GitHub request ${method} ${suffix}`);
 }
 beforeEach(async()=>{
+  jest.clearAllMocks();
   Object.defineProperty(globalThis,'crypto',{value:webcrypto,configurable:true});
   counter=0;blobs=new Map();trees=new Map();commits=new Map();mockFiles.clear();mockDocs.clear();raceOnCommit=false;
   cloudRuntime.user={id:'7',login:'student',appSlug:'test'};
@@ -81,4 +90,21 @@ test('delete-only Yjs edits mark Git backup pending and stale AI proposals do no
   await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();
   const text=mockDocs.get(`yjs_${docId}`)!.getText('codemirror');text.delete(0,1);await report.refreshPending();expect(report.status().pending).toBe(true);
   await expect(report.patch([{path:'main.tex',base:'first version',content:'AI replacement'}])).rejects.toThrow(/changed/);expect(text.toString()).toBe('irst version');
+});
+test('failed initialization releases its own claim so retry is not mistaken for another browser',async()=>{
+  branch=commit({});(seedReport as jest.Mock).mockRejectedValueOnce(new Error('Template download interrupted')).mockRejectedValueOnce(new Error('Still offline'));
+  await expect(openPeerProject(repo.full_name)).rejects.toThrow('Template download interrupted');
+  expect(trees.get(commits.get(branch)!.tree)!['.vocaldive/initializing.json']).toBeUndefined();
+  await expect(openPeerProject(repo.full_name)).rejects.toThrow('Still offline');
+  expect((github as jest.Mock).mock.calls.filter(c=>c[2]==='DELETE')).toHaveLength(2);
+});
+test('an active claim from another browser is preserved and exposes its retry time',async()=>{
+  const expires=Date.now()+60000;branch=commit({'.vocaldive/initializing.json':blob(encode(JSON.stringify({owner:'other-browser',expires})))});
+  await expect(openPeerProject(repo.full_name)).rejects.toMatchObject({status:409,retryAt:expires,progress:{stage:'lock'}});
+  expect((github as jest.Mock).mock.calls.filter(c=>c[2]==='DELETE')).toHaveLength(0);
+});
+test('simultaneous open requests await one initialization, not a half-ready session',async()=>{
+  let release!:(repo:unknown)=>void;(github as jest.Mock).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  const a=openPeerProject(repo.full_name),b=openPeerProject(repo.full_name);expect(a).toBe(b);release(repo);
+  const [first,second]=await Promise.all([a,b]);expect(first.initialized).toBe(true);expect(second.initialized).toBe(true);
 });

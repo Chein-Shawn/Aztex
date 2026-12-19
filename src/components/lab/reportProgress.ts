@@ -1,0 +1,31 @@
+import {CloudError} from './cloudRuntime';
+export type SetupStage='verify'|'inspect'|'lock'|'template'|'unpack'|'local'|'restore'|'download'|'upload'|'backup'|'finish';
+export interface ReportProgress {stage:SetupStage;completed?:number;total?:number;loadedBytes?:number;totalBytes?:number;file?:string;}
+export type ReportProgressListener=(progress:ReportProgress)=>void;
+export const setupLabels:Record<SetupStage,string>={verify:'Checking GitHub access',inspect:'Reading repository',lock:'Reserving report setup',template:'Downloading report template',unpack:'Extracting report template',local:'Saving files on this device',restore:'Restoring shared report',download:'Downloading report files',upload:'Uploading report files to GitHub',backup:'Creating Git backup',finish:'Preparing editor'};
+export class ReportSetupError extends CloudError {
+  constructor(message:string,public progress:ReportProgress,public retryAt?:number,status=0){super(status,message);}
+}
+export async function waitForLocalStorage<T>(task:Promise<T>,timeoutMs=30000):Promise<T>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{return await Promise.race([task,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('Local report storage did not respond. Check browser storage permission and available disk space, then retry.')),timeoutMs);})]);}
+  finally{clearTimeout(timer);}
+}
+
+// Report actual downloaded bytes; the timer detects a stalled connection, not a slow but progressing one.
+export async function downloadTemplate(url:string,onProgress?:ReportProgressListener):Promise<Uint8Array>{
+  const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
+  const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(new Error('Template download stalled for one minute. Check your connection and retry.')),60000);};
+  reset();
+  try{
+    const response=await fetch(url,{signal:controller.signal});
+    if(!response.ok)throw new Error(`Report template download failed (HTTP ${response.status}). Please retry.`);
+    const totalBytes=Number(response.headers.get('Content-Length'))||undefined;
+    if(!response.body){const bytes=new Uint8Array(await response.arrayBuffer());onProgress?.({stage:'template',loadedBytes:bytes.length,totalBytes:bytes.length});return bytes;}
+    const reader=response.body.getReader(),chunks:Uint8Array[]=[];let loadedBytes=0;
+    while(true){const {value,done}=await reader.read();if(done)break;reset();loadedBytes+=value.length;
+      if(loadedBytes>120*1024*1024){await reader.cancel();throw new Error('The report template exceeds 120 MiB.');}
+      chunks.push(value);onProgress?.({stage:'template',loadedBytes,totalBytes});}
+    const bytes=new Uint8Array(loadedBytes);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}return bytes;
+  }finally{clearTimeout(timer!);}
+}
