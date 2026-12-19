@@ -1,0 +1,22 @@
+name: Aztex checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.13.1'
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run generate:configs && pnpm run generate:plugins
+      - run: pnpm exec tsc --noEmit
+      - run: pnpm exec jest tests/services/PeerRepository.test.ts tests/services/AuthService.test.ts tests/services/DocumentFileSyncService.test.ts tests/services/GitBackupSyncService.test.ts tests/services/ProjectMCPServer.test.ts tests/services/GenericACPService.test.ts --runInBand --silent
+      - run: npm ci
+        working-directory: cloud
+      - run: npm run check && npm test
+        working-directory: cloud
+      - run: node --test local-ai/bridge.test.mjs

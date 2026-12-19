@@ -1,0 +1,10 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import JSZip from 'jszip';
+const dir=path.resolve('templates/superconductor');
+const manifest=JSON.parse(await fs.readFile(path.join(dir,'manifest.json'),'utf8'));
+const zip=new JSZip();
+for(const name of [...manifest.files,'manifest.json']) zip.file(name,await fs.readFile(path.join(dir,name)));
+await fs.mkdir('public/templates',{recursive:true});
+await fs.writeFile('public/templates/superconductor.zip',await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'}));
+console.log('Sanitized report template archived.');

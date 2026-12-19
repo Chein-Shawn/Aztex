@@ -1,0 +1,22 @@
+import {cloudJSON,CloudError} from './cloudRuntime';
+let access:{token:string;expires:number}|undefined;
+let refreshing:Promise<void>|undefined;
+async function credentials(){
+  if(access&&access.expires>Date.now()+90000)return access.token;
+  if(!refreshing)refreshing=(async()=>{
+    const update=async()=>{access=await cloudJSON('/auth/token',{});};
+    if(navigator.locks)await navigator.locks.request('aztex-github-token',update);else await update();
+  })().finally(()=>{refreshing=undefined;});
+  await refreshing;return access!.token;
+}
+export const forgetGithubToken=()=>{access=undefined;};
+export async function github<T=any>(path:string,body?:unknown,method=body===undefined?'GET':'POST'):Promise<T>{
+  if(!path.startsWith('/')||path.startsWith('//'))throw new Error('Invalid GitHub API path');
+  const api=import.meta.env?.DEV&&import.meta.env?.VITE_LAB_QA_GITHUB?import.meta.env.VITE_LAB_QA_GITHUB:'https://api.github.com';
+  const response=await fetch(`${api}${path}`,{method,headers:{Authorization:`Bearer ${await credentials()}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
+  if(!response.ok){if(response.status===401)access=undefined;throw new CloudError(response.status,`GitHub request failed (${response.status}). Check repository permission and API quota.`);}
+  return (response.status===204?null:await response.json()) as T;
+}
+export const bytes64=(bytes:Uint8Array)=>{let value='';for(let i=0;i<bytes.length;i+=8192)value+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(value);};
+export const from64=(value:string)=>Uint8Array.from(atob(value.replace(/\s/g,'')),c=>c.charCodeAt(0));
+export async function digest(bytes:Uint8Array){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',Uint8Array.from(bytes))),b=>b.toString(16).padStart(2,'0')).join('');}

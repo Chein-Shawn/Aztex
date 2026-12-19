@@ -1,0 +1,62 @@
+/* VocalDive Lab, AGPL-3.0-or-later. Scoped presentation over the upstream engine. */
+:root { --lab-teal: #087f79; --lab-ink: #163b42; }
+#root { max-width: 100%; padding: 0; }
+.lab-brand { font-family: system-ui, sans-serif; font-size: 1.25rem; letter-spacing: -.04em; font-weight: 750; white-space: nowrap; }
+.lab-brand span { color: var(--lab-teal); font-weight: 450; margin-left: .2rem; }
+.lab-eyebrow { color: var(--lab-teal); font-size: .7rem; font-weight: 750; letter-spacing: .15em; }
+.lab-guide { margin: 1.5rem; padding: 1.5rem 1.75rem; background: var(--pico-card-background-color); border: 1px solid var(--pico-muted-border-color); border-radius: 14px; color: var(--text-color); }
+.lab-guide h2 { margin: .4rem 0 .6rem; font-size: clamp(1.2rem, 2vw, 1.7rem); font-weight: 650; letter-spacing: -.035em; }
+.lab-guide p { font-size: .85rem; line-height: 1.7; margin: 0; color: var(--pico-muted-color); }
+.lab-guide-heading { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; }
+.lab-actions { display: flex; gap: .6rem; flex-shrink: 0; }
+.lab-guide-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; padding-top: 1.5rem; margin-top: 1.5rem; border-top: 1px solid var(--pico-muted-border-color); }
+.lab-guide-grid > div { padding-right: 1rem; }
+.lab-guide-grid h3 { font-size: .95rem; margin: .5rem 0; }
+.lab-step { color: var(--lab-teal); font-size: .75rem; font-family: ui-monospace, monospace; }
+.lab-guide-grid button { margin-top: .75rem; }
+.lab-guide-editor { flex-shrink: 0; margin: 0; border-radius: 0; border-width: 0 0 1px; padding: .65rem 1.3rem; }
+.lab-guide-editor .lab-eyebrow { display: none; }
+.lab-guide-editor h2 { font-size: .8rem; margin: 0; color: var(--pico-muted-color); font-weight: 450; letter-spacing: normal; }
+.lab-guide-editor .lab-guide-grid { margin-top: .75rem; padding-top: .75rem; padding-bottom: .6rem; }
+.lab-guide .button, .lab-start .button { min-height: 40px; border-radius: 8px; font-size: .85rem; padding: .55rem .9rem; }
+.lab-guide .primary, .lab-start .primary { background: var(--lab-teal); border-color: var(--lab-teal); color: white; }
+.lab-auth-intro { width: min(100% - 3rem, 1050px); margin: 2rem auto; text-align: center; }
+.lab-auth-intro > a { display: inline-block; margin-bottom: 1.75rem; }
+.lab-auth-intro h1 { font-family: Georgia, 'Noto Serif TC', serif; font-size: clamp(2rem, 5vw, 3.3rem); font-weight: 500; letter-spacing: -.045em; line-height: 1.15; margin-bottom: 1rem; }
+.lab-auth-intro p { font-size: 1rem; color: var(--pico-muted-color); max-width: 600px; margin: auto; }
+.auth-container { padding: 0 0 1rem; min-height: 100vh; overflow-y: auto; }
+.auth-box { width: 480px; border-radius: 16px; box-shadow: 0 8px 40px #163b420b; border: 1px solid var(--pico-muted-border-color); }
+.auth-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.auth-header h1 { font-size: 1rem; margin: 0; }
+.auth-logo-wrapper { display: none; }
+.lab-start { display: flex; flex-direction: column; gap: .7rem; }
+.lab-start h2 { font-size: 1.25rem; margin-bottom: .25rem; }
+.lab-start p { font-size: .85rem; line-height: 1.7; }
+.lab-note { font-size: .75rem !important; color: var(--pico-muted-color); padding-top: .75rem; }
+.auth-container > .lab-guide { max-width: 1050px; }
+.app-container > header { min-height: 62px; padding-inline: 1.25rem; box-shadow: none; border-bottom: 1px solid var(--pico-muted-border-color); }
+.header-center .logo { height: 24px; opacity: .6; }
+.header-compile-button .compile-button { background: var(--lab-teal); color: white; gap: .5rem; }
+.lab-compile-label { white-space: nowrap; font-size: .8rem; }
+.app-container footer { min-height: 36px; }
+button:focus-visible, a:focus-visible { outline: 3px solid #19a8a0; outline-offset: 3px; }
+@media (max-width: 1000px) { .lab-guide-heading { align-items: flex-start; flex-direction: column; } .lab-guide-editor .lab-guide-heading { flex-direction: row; align-items: center; } .lab-guide-grid { gap: 1rem; } }
+@media (max-width: 680px) { .lab-guide { margin: .75rem; padding: 1rem; } .lab-guide-grid { grid-template-columns: 1fr; } .lab-guide-editor { margin: 0; padding: .6rem; } .lab-guide-editor .lab-guide-grid { max-height: 35vh; overflow-y: auto; } .lab-actions { flex-wrap: wrap; } .lab-auth-intro { margin: 1.5rem auto; } .app-container > header { padding-inline: .5rem; } .lab-compile-label { display: none; } }
+/* GitHub-backed workspace. */
+.lab-cloud-welcome,.lab-cloud-home {max-width:1150px;margin:0 auto;padding:clamp(20px,5vw,64px);color:#213d42;background:#f8fbfa;min-height:100vh;}
+.lab-cloud-welcome h1 {font-size:clamp(2rem,5vw,3.5rem);line-height:1.15;max-width:800px;margin:36px 0 20px;}
+.lab-cloud-card {padding:28px;background:white;border:1px solid #d9e5e2;border-radius:18px;margin:24px 0;box-shadow:0 8px 30px #163e3b08;}
+.lab-cloud-card h2 {font-size:1.1rem;overflow-wrap:anywhere;}
+.lab-cloud-home header {display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-bottom:36px;}
+.lab-cloud-home header .lab-brand {margin-right:auto;}
+.lab-repo-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;}
+.lab-cloud-status {display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 20px;background:#eef7f3;border-bottom:1px solid #d4e6dd;font-size:.8rem;}
+.lab-cloud-status .button {font-size:.8rem;padding:5px 10px;}
+.lab-cloud-status p {width:100%;margin:0;color:#7a3030;}
+.lab-review-file {border-bottom:1px solid #d4e6dd;padding:12px 0 24px;}
+.lab-diff-columns {display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.lab-diff-columns pre,.lab-review-file details pre {white-space:pre-wrap;overflow-wrap:anywhere;max-height:350px;overflow:auto;font-size:.78rem;border:1px solid #d4e6dd;padding:12px;}
+.lab-review-file textarea {font-family:monospace;font-size:.8rem;}
+.lab-actions button[aria-pressed=true] {background:#1f6b61;color:white;}
+.button.disabled {pointer-events:none;opacity:.5;}
+@media(max-width:700px){.lab-diff-columns{grid-template-columns:1fr}.lab-cloud-card{padding:18px}.lab-cloud-status{padding:10px}}

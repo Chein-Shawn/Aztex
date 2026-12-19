@@ -1,0 +1,292 @@
+// src/contexts/DiskBackupContext.tsx
+import React, {
+	createContext,
+	useState,
+	useEffect,
+	type ReactNode,
+	useCallback,
+} from 'react';
+
+import { useSettings } from '../hooks/useSettings';
+import { diskBackupService } from '../services/DiskBackupService';
+import type { ImportableProject } from '../services/ProjectImportService';
+
+interface BackupStatus {
+	isConnected: boolean;
+	isEnabled: boolean;
+	lastSync: number | null;
+	status: 'idle' | 'syncing' | 'error';
+	error?: string;
+}
+
+interface BackupActivity {
+	id: string;
+	type:
+		| 'backup_start'
+		| 'backup_complete'
+		| 'backup_error'
+		| 'import_start'
+		| 'import_complete'
+		| 'import_error';
+	message: string;
+	timestamp: number;
+	data?: any;
+}
+
+interface FileSystemBackupContextType {
+	status: BackupStatus;
+	activities: BackupActivity[];
+	discoveredProjects: ImportableProject[];
+	showDiscoveryModal: boolean;
+	requestAccess: () => Promise<boolean>;
+	disconnect: () => Promise<void>;
+	setEnabled: (enabled: boolean) => Promise<void>;
+	synchronize: (projectId?: string) => Promise<void>;
+	exportToFileSystem: (projectId?: string) => Promise<void>;
+	importChanges: (projectId?: string) => Promise<void>;
+	clearActivity: (id: string) => void;
+	clearAllActivities: () => void;
+	changeDirectory: () => Promise<boolean>;
+	dismissDiscovery: () => void;
+	getRootHandle: () => FileSystemDirectoryHandle | null;
+}
+
+export const DiskBackupContext = createContext<FileSystemBackupContextType>({
+	status: {
+		isConnected: false,
+		isEnabled: false,
+		lastSync: null,
+		status: 'idle',
+	},
+	activities: [],
+	discoveredProjects: [],
+	showDiscoveryModal: false,
+	requestAccess: async () => false,
+	disconnect: async () => {},
+	setEnabled: async () => {},
+	synchronize: async () => {},
+	exportToFileSystem: async () => {},
+	importChanges: async () => {},
+	clearActivity: () => {},
+	clearAllActivities: () => {},
+	changeDirectory: async () => false,
+	dismissDiscovery: () => {},
+	getRootHandle: () => null,
+});
+
+interface FileSystemBackupProviderProps {
+	children: ReactNode;
+}
+
+export const FileSystemBackupProvider: React.FC<
+	FileSystemBackupProviderProps
+> = ({ children }) => {
+	const [status, setStatus] = useState<BackupStatus>({
+		isConnected: false,
+		isEnabled: false,
+		lastSync: null,
+		status: 'idle',
+	});
+	const [activities, setActivities] = useState<BackupActivity[]>([]);
+	const [discoveredProjects, setDiscoveredProjects] = useState<
+		ImportableProject[]
+	>([]);
+	const [showDiscoveryModal, setShowDiscoveryModal] = useState(false);
+	const [tempEnabled, setTempEnabled] = useState(false);
+
+	const { getSetting } = useSettings();
+
+	const backupEnabledSetting =
+		(getSetting('file-sys-backup-enable')?.value as boolean) ?? false;
+	const autoBackupOnStartup =
+		(getSetting('file-sys-backup-auto-backup')?.value as boolean) ?? false;
+	const autoScanOnStartup =
+		(getSetting('file-sys-backup-auto-scan')?.value as boolean) ?? false;
+	const _autoSyncOnChange =
+		(getSetting('file-sys-backup-auto-sync')?.value as boolean) ?? false;
+
+	const getEffectiveEnabled = useCallback(() => {
+		return backupEnabledSetting || tempEnabled;
+	}, [backupEnabledSetting, tempEnabled]);
+
+	const requestAccess = useCallback(async (): Promise<boolean> => {
+		const connected =
+			(await diskBackupService.restoreAccess()) ||
+			(await diskBackupService.requestAccess());
+		if (connected) {
+			setTempEnabled(true);
+			diskBackupService.setEnabled(true);
+		}
+		return connected;
+	}, []);
+
+	const disconnect = useCallback(async (): Promise<void> => {
+		await diskBackupService.disconnect();
+		setTempEnabled(false);
+	}, []);
+
+	const setEnabled = useCallback(async (enabled: boolean): Promise<void> => {
+		setTempEnabled(enabled);
+		return diskBackupService.setEnabled(enabled);
+	}, []);
+
+	const synchronize = useCallback(
+		async (projectId?: string): Promise<void> => {
+			if (!getEffectiveEnabled()) {
+				await setEnabled(true);
+			}
+			return diskBackupService.synchronize(projectId);
+		},
+		[getEffectiveEnabled, setEnabled],
+	);
+
+	const exportToFileSystem = useCallback(
+		async (projectId?: string): Promise<void> => {
+			if (!getEffectiveEnabled()) {
+				await setEnabled(true);
+			}
+			return diskBackupService.exportToFileSystem(projectId);
+		},
+		[getEffectiveEnabled, setEnabled],
+	);
+
+	const importChanges = useCallback(
+		async (projectId?: string): Promise<void> => {
+			if (!getEffectiveEnabled()) {
+				await setEnabled(true);
+			}
+			return diskBackupService.importChanges(projectId);
+		},
+		[getEffectiveEnabled, setEnabled],
+	);
+
+	const changeDirectory = useCallback(async (): Promise<boolean> => {
+		const changed = await diskBackupService.changeDirectory();
+		if (changed) {
+			setTempEnabled(true);
+			diskBackupService.setEnabled(true);
+		}
+		return changed;
+	}, []);
+
+	const clearActivity = useCallback((id: string) => {
+		diskBackupService.clearActivity(id);
+	}, []);
+
+	const clearAllActivities = useCallback(() => {
+		diskBackupService.clearAllActivities();
+	}, []);
+
+	const dismissDiscovery = useCallback(() => {
+		setShowDiscoveryModal(false);
+		setDiscoveredProjects([]);
+	}, []);
+
+	const getRootHandle = useCallback((): FileSystemDirectoryHandle | null => {
+		return diskBackupService.getRootHandle();
+	}, []);
+
+	useEffect(() => {
+		const unsubscribeStatus = diskBackupService.addStatusListener(
+			(newStatus) => {
+				setStatus((prevStatus) => ({
+					...newStatus,
+					isEnabled: prevStatus.isEnabled || tempEnabled,
+				}));
+			},
+		);
+
+		const unsubscribeActivities =
+			diskBackupService.addActivityListener(setActivities);
+		const unsubscribeDiscovery = diskBackupService.addDiscoveryListener(
+			(result) => {
+				if (result.hasImportableProjects) {
+					setDiscoveredProjects(result.projects);
+					setShowDiscoveryModal(true);
+				}
+			},
+		);
+
+		setActivities(diskBackupService.getActivities());
+
+		diskBackupService.setEnabled(getEffectiveEnabled());
+
+		return () => {
+			unsubscribeStatus();
+			unsubscribeActivities();
+			unsubscribeDiscovery();
+		};
+	}, [tempEnabled, getEffectiveEnabled]);
+
+	useEffect(() => {
+		if (!backupEnabledSetting || !autoBackupOnStartup) return;
+
+		let cancelled = false;
+		(async () => {
+			const restored = await diskBackupService.restoreAccess();
+			if (cancelled || !restored) return;
+
+			setTempEnabled(true);
+			diskBackupService.setEnabled(true);
+			if (autoScanOnStartup) await diskBackupService.scanMissingProjects();
+		})();
+		return () => {
+			cancelled = true;
+		};
+	}, [backupEnabledSetting, autoBackupOnStartup, autoScanOnStartup]);
+
+	useEffect(() => {
+		if (backupEnabledSetting) {
+			diskBackupService.setEnabled(true);
+		} else if (!tempEnabled) {
+			diskBackupService.setEnabled(false);
+		}
+	}, [backupEnabledSetting, tempEnabled]);
+
+	const contextValue = React.useMemo(
+		() => ({
+			status: {
+				...status,
+				isEnabled: getEffectiveEnabled(),
+			},
+			activities,
+			discoveredProjects,
+			showDiscoveryModal,
+			requestAccess,
+			disconnect,
+			setEnabled,
+			synchronize,
+			exportToFileSystem,
+			importChanges,
+			clearActivity,
+			clearAllActivities,
+			changeDirectory,
+			dismissDiscovery,
+			getRootHandle,
+		}),
+		[
+			status,
+			activities,
+			discoveredProjects,
+			showDiscoveryModal,
+			requestAccess,
+			disconnect,
+			setEnabled,
+			synchronize,
+			exportToFileSystem,
+			importChanges,
+			clearActivity,
+			clearAllActivities,
+			changeDirectory,
+			dismissDiscovery,
+			getRootHandle,
+			getEffectiveEnabled,
+		],
+	);
+
+	return (
+		<DiskBackupContext.Provider value={contextValue}>
+			{children}
+		</DiskBackupContext.Provider>
+	);
+};

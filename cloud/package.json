@@ -1,0 +1,28 @@
+{
+  "name": "vocaldive-lab-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "pretest": "node scripts/build-tests.mjs",
+    "test": "tsx --test test/*.test.ts",
+    "dev": "wrangler dev --port 8787",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "lib0": "0.2.121",
+    "y-protocols": "1.0.7",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "26.6.12",
+    "miniflare": "5.20261216.0",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "wrangler": "4.176.0"
+  }
+}

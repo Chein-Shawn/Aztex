@@ -1,0 +1,1137 @@
+% !TeX program = xelatex
+% ****** Start of file apssamp.tex ******
+%
+%   This file is part of the APS files in the REVTeX 4.2 distribution.
+%   Version 4.2a of REVTeX, December 2014
+%
+%   Copyright (c) 2014 The American Physical Society.
+%
+%   See the REVTeX 4 README file for restrictions and more information.
+%
+% TeX'ing this file requires that you have AMS-LaTeX 2.0 installed
+% as well as the rest of the prerequisites for REVTeX 4.2
+%
+% See the REVTeX 4 README file
+% It also requires running BibTeX. The commands are as follows:
+%
+%  1)  latex apssamp.tex
+%  2)  bibtex apss
+%  3)  latex apssamp.tex
+%  4)  latex apssamp.tex
+%
+\documentclass[%
+preprint,% linenumbers,
+% draft,
+%superscriptaddress,
+%groupedaddress,
+%unsortedaddress,
+%runinaddress,
+%frontmatterverbose, 
+%preprint,
+%preprintnumbers,
+%nofootinbib,
+%nobibnotes,
+%bibnotes,
+ amsmath,amssymb,
+ aps, physrev,
+%pra,
+%prb,
+%rmp,
+%prstab,
+%prstper,
+%floatfix,
+]{revtex4-2}
+
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{etoolbox}
+\makeatletter
+\patchcmd{\@bibdataout@aps}{author="08"}{author="48"}{}{}
+\patchcmd{\@bibdataout@aps}{author="08"}{author="48"}{}{}
+\makeatother
+\usepackage{xurl}
+\usepackage{graphicx}% Include figure files
+\makeatletter
+\edef\Gin@extensions{,\Gin@extensions}
+\makeatother
+\DeclareGraphicsRule{}{bmp}{.xbb}{}
+\usepackage{dcolumn}% Align table columns on decimal point
+\usepackage{placeins}
+\usepackage{bm}% bold math
+\usepackage{xeCJK}% Traditional Chinese support; compile with XeLaTeX
+\raggedbottom
+\Urlmuskip=0mu plus 1mu
+\setCJKmainfont[Path=fonts/,AutoFakeBold=2,AutoFakeSlant=0.2]{NotoSerifCJKtc-Regular.otf}
+\setCJKsansfont[Path=fonts/,AutoFakeBold=2]{NotoSansCJKtc-Regular.otf}
+\setCJKmonofont[Path=fonts/]{NotoSansMonoCJKtc-Regular.otf}
+\usepackage{silence}
+\WarningFilter{nameref}{The definition of \label has changed}
+\usepackage{hyperref}% add hypertext capabilities
+%\usepackage[mathlines]{lineno}% Enable numbering of text and display math
+%\linenumbers\relax % Commence numbering lines
+
+%\usepackage[showframe,%Uncomment any one of the following lines to test 
+%%scale=0.7, marginratio={1:1, 2:3}, ignoreall,% default settings
+%%text={7in,10in},centering,
+%%margin=1.5in,
+%%total={6.5in,8.75in}, top=1.2in, left=0.9in, includefoot,
+%%height=10in,a5paper,hmargin={3cm,0.8in},
+%]{geometry}
+
+% ===== Section Numbering =====
+
+\renewcommand{\thesection}{\Roman{section}}
+
+\renewcommand{\thesubsection}{
+    \thesection.\arabic{subsection}
+}
+
+\renewcommand{\thesubsubsection}{
+    \thesubsection.\arabic{subsubsection}
+}
+
+\setcounter{secnumdepth}{3}
+% =============================
+
+\makeatletter
+
+% Section：16 pt、粗體
+\renewcommand{\section}{%
+  \@startsection{section}{1}{\z@}%
+  {0.8cm \@plus 1ex \@minus .2ex}%
+  {0.5cm}%
+  {\normalfont\fontsize{16}{19}\selectfont\bfseries}%
+}
+
+% Subsection：14 pt、粗體
+\renewcommand{\subsection}{%
+  \@startsection{subsection}{2}{\z@}%
+  {0.8cm \@plus 1ex \@minus .2ex}%
+  {0.5cm}%
+  {\normalfont\fontsize{14}{17}\selectfont\bfseries}%
+}
+
+% Subsubsection：12 pt、粗體、非斜體
+\renewcommand{\subsubsection}{%
+  \@startsection{subsubsection}{3}{\z@}%
+  {0.8cm \@plus 1ex \@minus .2ex}%
+  {0.5cm}%
+  {\normalfont\normalsize\bfseries}%
+}
+
+\makeatother
+
+%%%%%%%%%%%%%%%%%%%
+
+\hypersetup{pdfauthor={},pdfsubject={Anonymized educational report example}}
+\begin{document}
+
+\title{\Large\textbf{高溫超導塊材製作、交流磁化率實驗} 
+}
+
+
+
+
+%\keywords{Suggested keywords}%Use showkeys class option if keyword
+                              %display desired
+\maketitle
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{sample2.jpg}
+\end{figure}
+\begin{center}
+  \Large 組員甲、組員乙、組員丙\\
+  指導老師：請填寫\\
+  組別：請填寫\\
+  實驗日期：請填寫
+\end{center}
+
+
+%\tableofcontents
+\newpage
+\section{高溫超導塊材製作實驗簡介}
+\subsection{實驗目標}
+
+製作高溫超導塊材，為後面的實驗做準備，並在未來幾周探討燒結條件對超導體釔鋇銅氧的影響。學習Labview控制。
+\subsection{實驗原理}
+\subsubsection{超導性質與其成因}
+超導體沒有電阻，故超導環路一旦流通就會一直流通。低溫超導體在超導狀態下，BCS理論認為晶格離子震動使自旋相反電子會形成古柏對，會讓氣體分子集結成一個粒子來行動，無視離子震動及晶格缺陷。高溫超導體目前無法解釋，但目前有說法認為來自於反鐵性磁性漲落\cite{hightem_seperconductor}，也就是電子本身具有自旋，然後此電子會影響他周遭的電子自旋狀態，彼此吸引形成古柏對。
+因超導體零電阻，磁場存在，感應電流就能一直流動，感應磁場抵銷磁場形成完全反磁性。
+
+\subsubsection{YBCO\texorpdfstring{$_{6+x}$}{6+x}的特性}
+釔鋇銅氧超導臨界溫度受氧含量影響很大，若$x<0.4$則臨界溫度會趨近0K，其主因來自電洞參雜載子濃度受氧含量調製所改。氧含量可透過繞射I(006)/I(005)推估或者X光繞射分析得到，將在A4詳細說明。
+
+\subsection{實驗步驟}
+
+\subsubsection{粉末預燒}
+配置所需藥品如下：
+  \begin{table}[htbp]
+    \centering
+    \begin{minipage}[t]{0.38\textwidth}
+      \vspace{0pt}
+      \centering
+      \caption{藥品配重}
+      \label{material}
+      \begin{tabular}{|c|c|}
+        \hline
+        藥品名稱 & 配製重量(g) \\
+        \hline
+        Y$_2$O$_3$ & 0.605211\\
+        \hline
+        BaCO$_3$ & 2.11562\\
+        \hline
+        CuO & 1.27917\\
+        \hline
+      \end{tabular}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.59\textwidth}
+      \vspace{0pt}
+      \centering
+      \begin{minipage}[t]{0.48\linewidth}
+        \vspace{0pt}
+        \centering
+        \includegraphics[width=\linewidth]{高溫爐}\par\smallskip
+        {\footnotesize 工具箱}
+      \end{minipage}\hfill
+      \begin{minipage}[t]{0.48\linewidth}
+        \vspace{0pt}
+        \centering
+        \includegraphics[width=\linewidth]{工具箱}\par\smallskip
+        {\footnotesize 高溫爐}
+      \end{minipage}
+    \end{minipage}
+  \end{table}
+
+\begin{enumerate}
+  \item 戴上實驗手套、護目鏡、防護衣，無塵紙擦淨工具盒用具。
+  \item 用振動藥匙將藥粉用微量天平秤重配製(如\ref{material})，並將配好藥品於研缽研磨均勻分成兩克共兩份，放在氧化鋁單邊盡量集中。
+  \item 將兩克樣品氧化鋁舟靠高溫爐中間放，蓋起後設定 174 分鐘內升溫至900 $^o$C，PID設定參數 1，持溫 12 小時，設定 174分鐘內降溫至 0 $^o$C。
+  \item 兩克樣品比照上步驟，但持溫900 $^o$C。
+\end{enumerate}
+\subsubsection{壓製超導塊材}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.31\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth,height=0.25\textheight,keepaspectratio]{image.png}
+    \caption{壓製模具示意圖}
+    \label{fig:press-mold}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth,height=0.25\textheight,keepaspectratio]{image_2.png}
+    \caption{凹槽模具放置}
+    \label{fig:grooved-mold-placement}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.31\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth,height=0.25\textheight,keepaspectratio]{image_3.png}
+    \caption{模具分離示意圖}
+    \label{fig:mold-separation}
+  \end{minipage}
+\end{figure}
+\begin{enumerate}
+
+  \item 將燒結塊狀物磨成細粉，比照將模具清乾淨後放 1 g樣品入模具內，如圖~\ref{fig:press-mold}所示，啟動壓模機加壓至 70 kg/cm$^2$。
+  \item 壓完一次後釋放壓力，旋轉整組模具 120 度後再加壓，重複加壓三次確保粉末受力均勻，此步驟是確保樣品平整，不會有凹凸不平影響測量性質時厚度影響誤差的情形。
+  \item 將凹槽模具D放上，擺設成\ref{fig:grooved-mold-placement}所示，並小力壓出樣品(實際壓的時候可以感覺到要停了)，重複上步驟印出四塊樣品。
+  \item 每次印完樣品需要將模具用無塵紙配酒精擦拭乾淨，並將其分離，分離操作將模具放置如圖\ref{fig:mold-separation}，慢慢施力分離。
+  \item 壓模機取出模具後，用手將模具A、C分離，不過我們實際操作時有一次用虎鉗夾住並用木槌敲也很難分離，後來是慢慢敲很久才將他們分開。
+  \item 將四塊樣品壓好後，放進高溫爐作二次鍛燒，加熱參數跟第一次相同(兩塊 900 $^o$C、兩塊 950 $^o$C)。
+\end{enumerate}
+
+\subsubsection{Labview撰寫}
+用正負電流來得電阻值隊溫度關係，下為二部分程式示意圖。
+撰寫時遇到輸入電流error，後來調整發現輸入格式有問題，儀器要求輸入指數要是兩位數，以及最後作圖時一直跑掉後來才發現是Gragh設定要把趨勢線改成點。
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{image_4.png}
+    \caption{Front Panel}
+    \label{fig:labview-front-panel}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{image_5.png}
+    \caption{Block Diagram}
+    \label{fig:labview-block-diagram}
+  \end{minipage}
+\end{figure}
+
+\newpage
+
+\section{交流磁化率實驗與磁性奈米粒子之X光繞射}
+\subsection{實驗目標}
+磁流體由帶磁性的奈米粒子覆蓋上界面活性劑，再溶於液體中形成，故其不受磁場影響磁化強度受熱運動影響為零，但磁性粒子在受到外加磁場影響時會隨外加磁場方向有序排列。透過控制磁場，我們可以控制粒子排列形成我們想要的結果，像是控制磁場製作可調性光柵等。從此可看出精準控制磁場可以作很多現實應用，故磁流體在實驗或工業中是重要一部分。\\
+此實驗我們藉由量測Fe$_3$O$_4$磁化率得到其濃度，並透過程式控制磁場交流頻率，兩週分別作常溫及低溫來探討它們對交流磁化率的影響。除此之外，交流磁化率跟粒子大小有關係，故會用X光繞射估計粒子徑粒大小。
+
+\subsection{實驗原理}
+\subsubsection{交流磁化率介紹} \cite{magnetic_note}
+在樣品外通一個交流磁場$H(t)=H_0e^{iwt}$，當磁性奈米粒子受到此磁場作用會有磁化強度$M(t)$跟外加磁場關係
+$$M(t)=\chi_{ac}(\omega)H(t)$$
+其中$\chi_{ac}$就是交流磁化率。因磁偶極瞬間方向不一定與外加磁場相同，會落後相位差，故$X_{ac}=\chi_0e^{-i\theta}$。\\
+在課本中，利用了Debye model，此模型原本用於描述介電極化的鬆弛現象，後來應用於磁性系統中，此模型的前提是有磁鬆弛時間($\tau$)來描述外加磁場移除總磁偶極歸零需要經過的快慢程度。\\
+利用此模型可以得到交流磁化率的關係
+\begin{equation}
+\label{quick}
+\chi_{ac}(\omega)=\chi_s+\frac{\chi_T-\chi_s}{1+i\omega\tau}
+\end{equation}
+其中等溫磁化率、絕熱磁化率分別為
+$$\chi_T=(\frac{\partial M}{\partial H})_T$$
+$$\chi_s=(\frac{\partial M}{\partial H})_s$$
+透過觀察\ref{quick}可以得到
+\begin{itemize}
+  \item $\chi_{ac}(\omega=0)=\chi_T=\chi_{dc}$
+  \item $\chi_{ac}(\omega\to\infty)=\chi_s$
+\end{itemize}
+將$\chi_{s}=0$代入\ref{quick}後得到
+$$\chi_{ac}=\frac{\chi_{dc}}{1+i\omega\tau}=\frac{\chi_{dc}(1-i\omega\tau)}{1+(\omega\tau)^2}$$
+得到課本的公式
+\begin{equation} \label{approx_Rechi}
+  Re[\chi_{ac}]=\frac{\chi_{dc}}{1+(\omega\tau)^2}
+\end{equation}
+
+\begin{equation} \label{approx_Imchi}
+  Im[\chi_{ac}]=\frac{\chi_{dc}\omega \tau}{1+(\omega\tau)^2}
+\end{equation}
+
+透過對實虛部個別對頻率微分找峰值，可以發現實部沒有，但虛部在頻率大於零可以找到一個頻率有峰值。實部虛部結果對應到圖~\ref{fig:ac-susceptibility-frequency}中的實線與虛線。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.55\textwidth]{image_6.png}
+  \caption{交流磁化率實虛部對頻率圖}
+  \label{fig:ac-susceptibility-frequency}
+\end{figure}
+
+\subsubsection{磁性奈米粒子與鬆弛時間}
+
+當磁性流體受到外加磁場作用時，磁性奈米粒子的磁偶極矩會受到磁力矩作用。當外加磁場移除後，粒子的磁偶極矩並不會立即恢復隨機分布，而是隨著時間逐漸衰減，此過程稱為磁鬆弛
+
+假設磁性奈米粒子的尺寸相近，其主要鬆弛機制可分為布朗鬆弛（Brownian Relaxation）與 Néel 鬆弛（Néel Relaxation）兩種。
+\begin{enumerate}
+  \item 布朗鬆弛（Brownian Relaxation)
+  布朗鬆弛是指整個磁性奈米粒子在液體中旋轉，使其內部磁偶極矩隨著粒子的轉動而改變方向。當外加磁場移除後，粒子受到液體熱運動及黏滯阻力的影響，逐漸透過整體旋轉恢復隨機排列。其鬆弛時間常數可表示為：
+  \[
+  \tau_B=\frac{3\eta V_h}{k_BT}
+  \]
+  其中，\(\eta\) 為液體的動力黏滯係數，\(V_h\) 為粒子的流體力學體積，包含磁性核心及表面界面活性劑包覆層的影響；\(k_B\) 為波茲曼常數，\(T\) 為絕對溫度。由公式可知，粒子體積或液體黏滯係數增加時，粒子的旋轉阻力隨之增加，使鬆弛時間延長；溫度升高則會增強熱運動，使旋轉擴散加快，進而縮短鬆弛時間。
+  \item Néel 鬆弛（Néel Relaxation）
+  Néel 鬆弛與布朗鬆弛不同，並不需要整個奈米粒子旋轉，而是磁性核心內部的磁偶極矩改變方向。由於磁性奈米粒子具有磁晶各向異性，使磁偶極矩傾向沿著特定的易磁化方向排列。當磁偶極矩要轉換至另一個易磁化方向時，必須克服磁各向異性能障，因此其鬆弛時間常數可表示為：
+  \[
+  \tau_N=\tau_0\exp\left(\frac{\Delta E}{k_BT}\right)
+  \]
+  其中，\(\tau_0\) 為與材料相關的特徵時間常數，通常約為 \(10^{-9}\,\mathrm{s}\)；\(\Delta E\) 為磁各向異性能障。在簡化的單軸各向異性模型中，可表示為：
+  \[
+  \Delta E=KV_c
+  \]
+  其中，\(K\) 為磁各向異性能量密度，\(V_c\) 為磁性核心體積。由此可知，Néel 鬆弛時間對磁各向異性能障具有指數依賴關係，磁性核心體積或各向異性能障增加時，鬆弛時間會大幅延長；溫度升高則會降低克服能障的難度，使鬆弛時間縮短。
+\end{enumerate}
+在實際的磁性奈米粒子系統中\cite{relax_time}，布朗鬆弛與 Néel 鬆弛可能同時發生。若兩種鬆弛機制可視為獨立的鬆弛通道，其有效鬆弛時間可由兩者的鬆弛速率相加得到：
+\[
+\frac{1}{\tau_{\mathrm{eff}}}
+=
+\frac{1}{\tau_B}
++
+\frac{1}{\tau_N}
+\]
+亦可整理為：
+\[
+\tau_{\mathrm{eff}}
+=
+\frac{\tau_B\tau_N}{\tau_B+\tau_N}
+\]
+其中，\(\tau_{\mathrm{eff}}\) 為有效鬆弛時間。當布朗鬆弛時間遠小於 Néel 鬆弛時間時，系統主要由布朗鬆弛主導；反之，當 Néel 鬆弛時間較短時，則主要由 Néel 鬆弛主導。
+在高黏度液體或粒子被固定於固體、基板上的情況下，整個粒子的旋轉受到限制，使布朗鬆弛受到抑制，此時通常由 Néel 鬆弛主導。相反地，當磁性奈米粒子懸浮於低黏度液體中且能夠自由旋轉時，若布朗鬆弛速率較快，則布朗鬆弛會成為主要機制。
+
+\subsection{X光繞射儀原理}
+\subsubsection{特徵X光}
+
+在 X 射線繞射實驗中，X 射線與物質的交互作用包含光電效應。在此過程中，X 射線光子被吸收，其能量轉換為原子軌域電子的動能，使電子逸出。這會在原子的內層電子殼層產生空穴，使原子處於激發態。其後，原子會透過弛豫(relaxation)過程，在約 $10^{-16}\mathrm{s}$ 內回到穩定狀態。
+
+在弛豫過程中，能量較高的外層電子會躍遷以填補內層的空穴（例如從 $L_{\mathrm{III}}$ 能階躍遷至 $K$ 能階），並釋放多餘能量。此釋放的能量可呈現為兩種形式：
+
+\begin{itemize}
+\item 輻射弛豫：放射出一個特徵 X 射線光子。
+\item 內轉換(internal conversion)：能量轉移給另一個外層電子，使其逸出並形成歐傑電子（Auger electron）；此現象應用於歐傑電子能譜（Auger Electron Spectroscopy, AES）。
+\end{itemize}
+
+當發生輻射弛豫時，每一種躍遷都會產生特定波長或能量的輻射(見FIg. \ref{xray})，而此輻射為參與躍遷之原子種類所特有。此命名遵循用於描述特徵 X 射線譜線的 Siegbahn 標記系統。
+
+例如，在原子中，$L_{\mathrm{III}}-K$ 的輻射躍遷對應於特徵 $K\alpha$ X 射線光子的放射。$K\alpha$ 線為特徵 X 射線的一種，指的是 $K$ 殼層中的內層空穴由外層電子躍遷填補時所發射的 X 射線；該電子通常來自 $L$ 殼層。
+
+\begin{itemize}
+\item 通常，
+\[
+[K,\,L_{\mathrm{I}},\,L_{\mathrm{II}},\,L_{\mathrm{III}},\,M_{\mathrm{I}},\,M_{\mathrm{V}}]
+\rightarrow
+[1s_{1/2},\,2s_{1/2},\,2p_{1/2},\,2p_{3/2},\,3s_{1/2},\,3d_{5/2}] .
+\]
+
+\item $K\alpha$：電子由 $L$ 殼層（$n=2$）躍遷至 $K$ 殼層（$n=1$）。
+
+\item $K\beta$（K beta）：電子由 $M$ 殼層（$n=3$）躍遷至 $K$ 殼層。
+\begin{itemize}
+    \item $K\alpha_1: L_{\mathrm{III}} \rightarrow K \; (2p_{3/2} \rightarrow 1s_{1/2})$
+    \item $K\alpha_2: L_{\mathrm{II}} \rightarrow K \; (2p_{1/2} \rightarrow 1s_{1/2})$
+    \item $K\beta_1: M_{\mathrm{III}} \rightarrow K \; (3p_{3/2} \rightarrow 1s_{1/2})$；此為 $\beta$ 系列中最顯著的特徵譜線。
+\end{itemize}
+
+\end{itemize}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.3\textwidth]{xray.png}
+  \label{xray}
+  \caption{energy levels and X-ray lines\cite{torres2012analysis}}
+\end{figure}
+
+\subsubsection{瑞利散射}
+
+依據光子在散射過程中是否損失能量，X 射線散射可分為兩類：
+
+\begin{itemize}
+\item 康普頓散射（Compton scattering）：亦稱非彈性散射。
+\item 瑞利散射（Rayleigh scattering）：亦稱彈性散射。
+\end{itemize}
+
+在 XRD 的架構中，尤其是在晶體繞射研究裡，主要關注的是入射 X 射線受到原子或原子平面散射後，仍保持相同波長的彈性散射。在此情況下，散射過程不改變光子的能量，亦即波長維持不變；同時，入射波與散射波之間具有明確的相位關係。這正是瑞利散射（亦稱相干散射）的特徵。
+
+許多 XRD 教科書將此類相干、彈性散射描述為繞射的基本機制。在多數情況下，通常假設散射幾乎完全為相干且彈性的散射，即瑞利散射，並忽略其他散射成分；特別是在使用中低能量 X 射線時，因為在此能量範圍中，光電吸收與相干散射為主要交互作用。
+
+\subsubsection{Ewald theory} \label{Ewald theory}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.3\textwidth]{Ewald-sphere.png}
+  \label{fig:ewald-sphere}
+  \caption{Ewald sphere\cite{Ameh2019ARO}}
+\end{figure}
+
+Ewald \cite{Ewald1913XrayInterference}提出了一種幾何方法，用以描述 X 射線與晶格之間的繞射條件。在 XRD 實驗中，X 射線的入射角與波長固定，而樣品則在掃描過程中旋轉。當倒晶格中的一個點（對應於某一晶面）恰好落在 Ewald 球面上時，該晶面便會產生繞射峰。這說明了 XRD 掃描角度與繞射峰之間的關係。換言之，XRD 圖譜中觀察到的每一個峰值（$2\theta$ 值），皆對應於一個滿足 Ewald 球條件的晶面 $(hkl)$。
+
+\paragraph{波向量關係}
+
+令 $\mathbf{S}_0$ 與 $\mathbf{S}$ 分別表示入射光與繞射光的方向單位向量，因此
+\[
+|\mathbf{S}_0|=|\mathbf{S}|=1.
+\]
+
+入射波向量與繞射波向量分別為
+\[
+\mathbf{k}_0=\frac{\mathbf{S}_0}{\lambda},
+\qquad
+\mathbf{k}=\frac{\mathbf{S}}{\lambda},
+\]
+其中 $\lambda$ 為 X 射線波長。因此，
+\[
+|\mathbf{k}_0|=|\mathbf{k}|=\frac{1}{\lambda}.
+\]
+
+當繞射條件滿足時，波向量差等於倒晶格向量：
+\[
+\mathbf{d}^{\,*}_{hkl}
+=
+\mathbf{k}-\mathbf{k}_0
+=
+\frac{\mathbf{S}-\mathbf{S}_0}{\lambda}.
+\]
+
+若倒晶格向量的大小定義為
+\[
+\left|\mathbf{d}^{\,*}_{hkl}\right|
+=
+\frac{1}{d_{hkl}},
+\]
+則由幾何關係可得
+\[
+\left|\mathbf{d}^{\,*}_{hkl}\right|
+=
+\left|\mathbf{k}-\mathbf{k}_0\right|
+=
+\frac{2\sin\theta}{\lambda}
+=
+\frac{1}{d_{hkl}}.
+\]
+
+因此可得到一階繞射的布拉格定律：
+\[
+2d_{hkl}\sin\theta=\lambda.
+\]
+
+更一般地，對第 $n$ 階繞射，布拉格定律寫為
+\[
+2d_{hkl}\sin\theta=n\lambda.
+\]
+
+\paragraph{圖示說明}
+
+\begin{itemize}
+\item Ewald 球：圖中的圓代表 Ewald 球，其半徑為 $1/\lambda$，對應於入射波向量的大小。
+\item hkl：倒空間中對應於晶體學晶面 $(hkl)$ 的點。
+\item $\vec{d}^{,*}{hkl}$：對應於 $(hkl)$ 晶面的倒晶格向量，其方向遵循 Von Laue 理論，亦即垂直於晶格表面。
+\end{itemize}
+
+\subsection{\texorpdfstring{Fe$_3$O$_4$}{Fe3O4} 的結構與分析}
+
+\subsubsection{\texorpdfstring{Fe$_3$O$_4$}{Fe3O4} 的結構}
+
+$\mathrm{Fe_3O_4}$（magnetite，磁鐵礦）具有反尖晶石結構，其晶體屬於立方晶系，空間群為 $Fd\bar{3}m$，一半的 $B^{3+}$ 離子佔據四面體位置；另一半的 $B^{3+}$ 離子則與 $A^{2+}$ 離子共同佔據八面體位置。因此，$\mathrm{Fe_3O_4}$ 中的陽離子分布可表示為
+\[
+[\mathrm{Fe}^{3+}]_{A(8a)}
+[\mathrm{Fe}^{2+}\mathrm{Fe}^{3+}]_{B(16d)}
+\mathrm{O}_4.
+\]
+其中，$A$ 位點為四面體位點，$B$ 位點為八面體位點。
+
+
+\begin{figure}[htbp]
+    \centering
+    % \includegraphics[width=\textwidth]{figure6}
+    \caption{磁鐵礦具有反尖晶石結構。圖中標示沿著
+    $\langle001\rangle$ 與 $\langle113\rangle$ 方向之發射原子與散射原子之間的關係。
+    \cite{Hashimoto2019}}
+    \label{fig:magnetite-inverse-spinel}
+\end{figure}
+
+在 X 射線繞射中，每一個反射的強度皆來自晶體中所有原子對 X 射線所產生的相干散射。不同原子的位置及其原子散射因子，會使散射波產生建設性或破壞性干涉，進而增強或消除特定的繞射反射。對於 $\mathrm{Fe_3O_4}$，其繞射峰可由布拉格定律計算：
+\[
+2d_{hkl}\sin\theta=n\lambda,
+\]
+其中，$\lambda$ 為 X 射線波長；若使用 Cu $K\alpha$ 輻射，則
+\[
+\lambda=1.5406\,\text{\AA}.
+\]
+對於一階反射，$n=1$。對於立方晶系，晶面間距 $d_{hkl}$ 為
+\[
+d_{hkl}
+=
+\frac{a}{\sqrt{h^2+k^2+l^2}},
+\]
+其中 $a$ 為晶格常數。本實驗採用
+\[
+a=8.396\,\text{\AA}
+\]
+作為 $\mathrm{Fe_3O_4}$ 的晶格常數。
+
+例如，對於 $(311)$ 晶面，
+\[
+h^2+k^2+l^2
+=
+3^2+1^2+1^2
+=
+11,
+\]
+因此
+\[
+d_{311}
+=
+\frac{8.396}{\sqrt{11}}
+=
+2.53\,\text{\AA}.
+\]
+
+將此結果代入布拉格定律：
+\[
+2(2.53)\sin\theta=1.5406,
+\]
+可得
+\[
+\theta=17.7^\circ,
+\qquad
+2\theta=35.4^\circ.
+\]
+
+$\mathrm{Fe_3O_4}$ 的空間群為 $Fd\bar{3}m$，其晶格具有面心立方晶格的平移對稱性。因此，反射至少必須滿足面心立方晶格的基本選擇條件：
+\[
+h,k,l
+\text{ 必須全為偶數或全為奇數}.
+\]
+
+以下列出依據 $a=8.396\,\text{\AA}$ 與 Cu $K\alpha$ 波長計算所得的代表性峰位：
+
+\begin{table}[htbp]
+    \centering
+    \begin{tabular}{cccc}
+        \hline
+        $(hkl)$
+        & $h^2+k^2+l^2$
+        & $d_{hkl}$ (\text{\AA})
+        & $2\theta$ ($^\circ$) \\
+        \hline
+        $(111)$ & 3  & 4.85 & 18.3 \\
+        $(220)$ & 8  & 2.97 & 30.1 \\
+        $(311)$ & 11 & 2.53 & 35.4 \\
+        $(400)$ & 16 & 2.10 & 43.1 \\
+        $(422)$ & 24 & 1.71 & 53.4 \\
+        $(511)$ & 27 & 1.62 & 56.9 \\
+        $(440)$ & 32 & 1.48 & 62.5 \\
+        \hline
+    \end{tabular}
+    \caption{依據晶格常數 $a=8.396\,\text{\AA}$ 計算之
+    $\mathrm{Fe_3O_4}$ 代表性繞射峰位置。}
+    \label{tab:fe3o4-peak-positions}
+\end{table}
+
+其中，$(422)$ 反射的指標平方和為
+\[
+4^2+2^2+2^2=24,
+\]
+依布拉格定律計算，其峰位約為
+\[
+2\theta=53.4^\circ.
+\]
+
+在粉末 XRD 圖譜中，$(311)$ 反射通常是 $\mathrm{Fe_3O_4}$ 最強的繞射峰。其相對強度由結構因子、Fe 與 O 的原子散射因子、晶面多重度及實驗條件共同決定。
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.3\textwidth]{Magnetite.jpg}
+  \label{fig:magnetite}
+  \caption{Magnetite crystal structure\cite{hashimoto2019site}}
+\end{figure}
+
+
+\subsection{實驗步驟}
+\subsubsection{建立交流磁化率實部跟磁性濃度關係}
+樣品第一周將樣品從冰箱取出後需放置常溫一段時間後量測，第二周量測期間需持續泡冰水保持低溫。
+\begin{enumerate}
+  \item 開啟軟體 \texttt{Xac\_std\_E.exe}，輸入樣品名稱，選擇頻率 18000 Hz。
+  \item 不放置樣品測空氣的交流磁化率，一段時間後放入樣品測樣品的交流磁化率。
+  \item 透過取有空氣跟樣品的交流磁化率平均來算出對特定磁性濃度的磁化率實部。
+  \item 重複上面測量的步驟共三次，作出交流磁化率實部對濃度關係圖(標準曲線)並輸出數據成檔案。
+  常溫與低溫下建立的標準曲線分別如圖~\ref{fig:standard-curve-room-temp}與圖~\ref{fig:standard-curve-low-temp}所示。
+\end{enumerate}
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{image_9.png}
+    \caption{常溫標準曲線}
+    \label{fig:standard-curve-room-temp}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{image_10.png}
+    \caption{低溫標準曲線}
+    \label{fig:standard-curve-low-temp}
+  \end{minipage}
+\end{figure}
+
+\subsubsection{利用交流磁化率實部跟磁性濃度關係求未知濃度樣品之磁性濃度}
+\begin{enumerate}
+  \item 開啟軟體 \texttt{Xac\_std\_M.exe}，選擇 18001 Hz交流磁場頻率，選擇前面交流磁化率對濃度關係檔案。
+  \item 不放置樣品測空氣交流磁化率，一段時間後放置樣品測交流磁化率。
+  \item 透過取有空氣跟樣品的交流磁化率平均來算出對特定濃度的磁化率實部。
+  \item 算出磁化率實部後，透過比對標準曲線得到樣品的磁性濃度。
+\end{enumerate}
+
+\subsubsection{磁性奈米粒子X光繞射實驗與徑粒分析}
+
+\begin{enumerate}
+  \item 打開XRD機器並確認初始化儀器。
+  \item 放置乾燥磁流體奈米 Fe$_2$O$_3$ 於樣品載台，掃描 $I(2\theta)$，step: 0.01$^o$ per point, each step 0.02 s，並將其繪製成 $I(2\theta)$ 圖。
+  \item 用高斯分布去對圖作擬和，得到FWHM，如圖\ref{Lorentzian_fit}所示
+  \item 用Scherrer方程式估計徑粒大小
+\end{enumerate}
+
+\subsubsection{頻率相依交流磁化率量測程序與分析}
+\begin{enumerate}
+  \item 打開 XacQuan2=AutoF0512，測量全部儀器有給的頻率，並將體積 0.1 ml 寫入，開始測量。
+  \item 一開始會先跑空氣，等跑完空氣交流磁化率後將樣品放入，等待跑完樣品交流磁化率之後得到交流磁化率對頻率的關係。 
+\end{enumerate}
+
+
+
+
+\section{觀察與失誤紀錄}
+
+\subsection{超導粉末樣品觀察}
+第一週超導粉末燒完後 950 度燒出來的粉末會有亮面， 900 度燒出來的是霧面感。
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \fbox{\parbox[c][4cm][c]{0.85\linewidth}{\centering 樣品照片（請自行加入）}}
+    \caption{900度}
+    \label{fig:powder-900}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \fbox{\parbox[c][4cm][c]{0.85\linewidth}{\centering 樣品照片（請自行加入）}}
+    \caption{950度}
+    \label{fig:powder-950}
+  \end{minipage}
+\end{figure}
+
+\subsection{交流磁化率低溫量測}
+
+第二週實驗中，每次量測樣品時大概兩個頻率就要將樣品拿出來降溫，不過我們測量前warming都拿去冷卻導致要測的時候太晚拿出來，量測前幾個數據點明顯是空氣，因此對於相差太多的數據點我們直接將其拔掉。
+
+\subsection{交流磁化率模型更正}
+
+我們本來代入課本的模型，卻得到不準確的數值結果($R^2$)很小，因此我們改用更基本沒有趨勢的模型重新擬和，得到的結果就合理的多，詳細內容於$\ref{mag}$說明
+
+
+\section{實驗結果與數據分析}
+\subsection{未知濃度測量}.
+
+\begin{table}[h]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \caption{磁化率與濃度擬合(室溫)}
+    \label{Xac_concentration_RT}
+    \begin{ruledtabular}
+    \begin{tabular}{lcc}
+      & $a$ & $b$ \\
+      數值 & 0.020 & 0.012 \\
+      不確定度 & 0.001 & 0.005 \\
+    \end{tabular}
+    \end{ruledtabular}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \caption{磁化率與濃度擬合(0 $^\circ$C)}
+    \label{parameters}
+    \begin{ruledtabular}
+    \begin{tabular}{lcc}
+      & $a$ & $b$ \\
+      數值 & 0.025 & -0.018 \\
+      不確定度 & 0.001 & 0.001 \\
+    \end{tabular}
+    \end{ruledtabular}
+  \end{minipage}
+\end{table}
+
+使用Scipy.optimize中的curve\_fit函數，可算加上原始數據、擬合函數、擬合參數初始值，即可擬合出所需函數的最適參數及擬合參數的Covarience Matrix，這裡使用直線:
+$$f(x)=ax+b$$
+
+由curve\_fit函數產生的Covarient Matrix中可以得到下列關係:\\
+\begin{equation}
+\textbf{Cov}_{ii}=Var(\textbf{p}_i)
+\label{Cov}
+\end{equation}
+
+$\textbf{Cov}$為Covarient Matrix，$\textbf{p}$為擬合參數集，參數順序由函數內使用順序決定，Var為變異數。可由上式\ref{Cov}得到各參數的標準差(標準不確定度)$=\sqrt{\textbf{Cov}_{ii}}$。\\
+
+\begin{table}[!htbp]
+\centering
+\caption{線性回歸$R^2$}
+\label{linear_Rs}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+ & 室溫 & 0$\text{ }^\circ$C \\
+$R^2$&0.997& 1.000\\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+$R^2$為用於度量模型模型解釋能力的指標，計算$R^2$:
+$$r_i = y_{i,data}-y_{i,fit}$$
+$$SS_{\text{tol}} = \sum_i (y_i - \bar{y})^2$$
+$$SS_{res} = \sum_{i}r_i^2$$
+$$R^2 = 1-\frac{SS_{res}}{SS_{tot}}$$
+
+$r_i$是殘差，$y_{i,data}$是原始數據，$y_{i,fit}$是擬合後的數值
+表\ref{linear_Rs}顯示在兩個溫度下，回歸結果均能很好的解釋數據。\\
+
+
+\begin{table}[!htbp]
+\centering
+\caption{未知濃度計算結果}
+\label{unknown_concen}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+ & 室溫 & 0$\text{ }^\circ$C \\
+濃度(mg-Fe/ml)&1.811& 3.931\\
+濃度不確定度(mg-Fe/ml)&0.266&0.164\\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+由回歸結果可以計算未知樣品之濃度。\\
+若假設a,b相互獨立，不確定度:
+$$\sigma_{concentration} = \sqrt{(\frac{\sigma_{Re[X_{}ac]}}{a})^2+(\frac{\sigma_{b}}{a})^2+(\frac{Re[X_{ac}]-b}{a^2}\sigma_a)^2}$$
+$\sigma_{Re[X_{}ac]}= 2.89*10^{-7}$為B類不確定度
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {standard_curve_RT.png}
+    \caption{濃度與磁化率擬合(室溫)}
+    \label{standard_curve_RT}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {standard_curve_0deg.png}
+    \caption{濃度與磁化率擬合(0$\text{ }^\circ\text{C}$)}
+    \label{standard_curve_0deg}
+  \end{minipage}
+\end{figure}
+
+
+\subsection{粒徑分析}
+\subsubsection{擬合方法}
+
+
+\begin{table}[!htbp]
+\centering
+\caption{不同模型的FWHM}
+\label{FWHM_different_model}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+ & Gaussian function & Lorentzian \\
+FWHM &$2\sqrt{2ln2}\sigma$& $2\Gamma$\\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+利用Gaussian與Lorentzian function對數據做擬合，先在不同的區間內做擬合，觀察FWHM的穩定性。
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{gaussian_FWHM_vs_fit_range_width.png}
+    \caption{Gaussian fit在不同擬合區的FWHM}
+    \label{gaussian_FWHM}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{lorentzian_FWHM_vs_fit_range_width.png}
+    \caption{Lorentzian fit在不同擬合區的FWHM}
+    \label{lorentzian_FWHM}
+  \end{minipage}
+\end{figure}
+
+由圖\ref{gaussian_FWHM}\ref{lorentzian_FWHM}以發現Gaussian在不同區間內FWHM沒有特別的趨勢，而Lorentzian約在寬度為$ 3.6\text{ }^\circ $後逐漸趨於穩定，因此我們主要以Lorentzian相對穩定的區間($29.5\text{ }^\circ<2\theta<33.9\text{ }^\circ$)做後續分析。\\
+接著利用AICc(Correction Akaike Information Criterion，AICc值越小擬和結果越好)選擇模型，先計算residual(殘差)，$RSS$(Residual Sum of Squares),便可計算出$AIC$，AIC是適合用於評估擬合程度的標準，最後加入修正項得到基於AIC修正後的AICc，可用於樣本數較小的情形。
+$$RSS = \sum_{i=1}^nr_i^2$$
+$$AIC = 2k+n\text{ }ln(\frac{RSS}{n})$$
+$$AICc = AIC +\frac{2k(k+1)}{n-k-1}$$
+$k$為擬合參數數量，$n$為樣本數量
+\begin{table}[!htbp]
+\centering
+\caption{不同模型的擬合程度分析}
+\label{AICc}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+ & Gaussian function & Lorentzian \\
+$AICc$ &543.518& 524.842\\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+由表\ref{AICc}可注意到Lorentzian有較小的AICc值，即有較好的擬合情形，因此選擇Lorentzian作為模型進行後續計算。
+\subsubsection{擬合結果}
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{lorentzian_fit.png}
+    \caption{Lorentzian fitting result}
+    \label{Lorentzian_fit}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]{lorentzian_residuals.png}
+    \caption{Lorentzian fitting residaul}
+    \label{Lorentzian_residual}
+  \end{minipage}
+\end{figure}
+
+圖\ref{Lorentzian_fit}\ref{Lorentzian_residual}中，擬合結果與數據沒有明顯差距，殘差也沒有特別的趨勢。\\
+
+$R^2$值為0.770，代表模型對於數據具有不錯的預測能力。\\
+
+\begin{table}[!htbp]
+\centering
+\caption{擬合參數結果}
+\label{parameters}
+\begin{ruledtabular}
+\begin{tabular}{lccccc}
+&$A$ & $\Gamma$ & $x_0$&$b$&$c$ \\
+數值&$16.999$ &0.095& 31.712&-0.349&30.045\\
+不確定度&0.537&0.005&0.003&0.055 &1.748\\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+從擬合結果可以得到各項參數，各參數的標準差可由式\ref{Cov}得到\\
+\begin{table}[!htbp]
+\centering
+\caption{粒徑相關數據}
+\label{FWHM_data}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+&數值&不確定度\\
+布拉格角 $\theta$ ($^\circ$)&15.856&0.002\\
+測得FWHM $B_{1/2}$ ($^\circ$)&0.190&0.010\\
+儀器鑑別率FWHM $b$ ($^\circ$)&0.0823&-\\
+實際FWHM $\beta_{\text{hkl}}$ ($^\circ$)&0.108&0.010\\
+粒徑 $D$ (nm)&76.468&7.081\\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+由$\frac{x_0}{2}$得到$\theta$。利用\ref{FWHM_different_model}可用$\Gamma$算出$B_{1/2}$，加上助教提供的$b$即可算出$\beta_{\text{hkl}}$，最後用Scherre Equation可以算得粒徑$D$。
+$$\sigma_{\theta} = \sigma_{x_{0}}/2$$
+$$\sigma_{\beta_{hkl}} = \sigma_{B_{1/2}} = 2\sigma_{\Gamma}$$
+假設$\sigma_{\beta}$與$\sigma_{\theta}$互相獨立。
+$$\sigma_{D} = \sqrt{(\frac{\sigma_{\beta}}{\beta})^2+(tan\theta \sigma_{\theta})^2}$$
+
+\subsection{磁化率} \label{mag}
+由$\tau_B = 3\eta V/k_B T$，$\eta$溶液黏滯係數，$k_B$波茲曼常數，T為溫度，可以計算得磁鬆弛時間常數$\tau_B$
+
+
+由磁化原理部分提供之趨近模型\ref{approx_Rechi}\ref{approx_Imchi}提供之歸一化交流磁化率公式:
+\begin{equation}
+Re[X_{ac}]_{nor}=\frac{1}{1+(\omega\tau_B)^2}
+\label{RE}
+\end{equation}
+\begin{equation}
+Im[X_{ac}]_{nor}=\frac{\omega\tau_B}{1+(\omega\tau_B)^2}
+\label{IM}
+\end{equation}
+由於常溫數據中，低頻處非常不穩定，因此我們將其排除，並以最低頻數據做$X_{\text{dc}}$參考值，以\ref{RE}\ref{IM}為函數，利用curve.fit，做擬合常溫\ref{debye_fit_RT}、低溫\ref{debye_fit_0deg}，得到:
+\begin{table}[!htbp]
+\centering
+\caption{$\tau_b$擬合結果}
+\label{taub_fit}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+ & 室溫 & 0$\text{ }^\circ$C \\
+$\tau_\text{B}\text{ }(s)$&$8.05\times 10^{-6}$&$7.65\times 10^{-6}$\\
+$\sigma_{\tau_\text{B}}\text{ }(s)$&$1.99\times 10^{-6}$&$2.36\times10^{-6}$\\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{$\tau_b R^2$}
+\label{taub_fit}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+ & 室溫 & 0$\text{ }^\circ$C \\
+$R^2_\text{Re}$&$0.663$&$0.350$\\
+$R^2_\text{Im}$&$0.303$&$0.234$\\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+由\ref{Cov}可計算得不確定度。
+表\ref{taub_fit}可看出，不確定度相對較大，可能是因為模型無法很好的擬合至數據導致的。從$R^2$也可注意到擬合結果對數據的解釋能力並不高。
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {debye_fit_RT.png}
+    \caption{simplified debye fitting at Room Temperature}
+    \label{debye_fit_RT}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {debye_fit_0deg.png}
+    \caption{simplified debye fitting at 0$\text{ }^\circ\text{C}$}
+    \label{debye_fit_0deg}
+  \end{minipage}
+\end{figure}
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {debye_residuals_RT.png}
+    \caption{residuals of simplified debye fitting at Room Temperature}
+    \label{debye_residuals_RT}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {debye_residuals_0deg.png}
+    \caption{residuals of simplified debye fitting at 0$\text{ }^\circ\text{C}$}
+    \label{debye_residuals_0deg}
+  \end{minipage}
+\end{figure}
+
+在\ref{debye_residuals_RT}\ref{debye_residuals_0deg}中，可以發現在高頻處，室溫與0$\text{ }^\circ\text{C}$皆與模型有顯著的差距，因此模型可能無法很好的在高頻處與數據做出擬合。
+
+因此我們改模型，採用$\chi_s$不趨近零的模型，將其用常數代替，也就是直接採用equation\ref{quick}，並將此公式分成虛實部
+\begin{equation}
+  Re[\chi_{ac}]=
+  \chi_s
+  +
+  \frac{\chi_T-\chi_s}{1+(\omega\tau)^2}
+\label{Re_re}
+\end{equation}
+\begin{equation}
+  Im[\chi_{ac}]=
+  \frac{(\chi_T-\chi_s)\omega\tau}
+  {1+(\omega\tau)^2}
+\label{Im_re}
+\end{equation}
+新模型擬和的結果如下圖示，常溫\ref{debye_fit_RT_re}、低溫\ref{debye_fit_0deg_re}
+之後將他轉成磁鬆弛時間常數分別作圖並擬和得到下表結果。
+
+室溫擬合參數如表~\ref{tab:chi-fit-room-temp}所示，決定係數為 $R^2_{\mathrm{Re}}=0.7963$、$R^2_{\mathrm{Im}}=0.9438$。
+\begin{table}[!htbp]
+\centering
+\caption{交流磁化率擬合參數}
+\label{tab:chi-fit-room-temp}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+參數 & 室溫 & 0 $^o$C \\
+$\chi_T$ & 0.1508 & 0.0657 \\
+$\chi_s$ & -0.294 & -0.253 \\
+$\tau_B$ (s) & $4\times10^{-6}$ & $2\times10^{-6}$ \\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{交流磁化率擬合參數不確定度}
+\label{tab:chi-fit-room-temp}
+\begin{ruledtabular}
+\begin{tabular}{lcc}
+參數 & 室溫 & 0 $^o$C \\
+$\sigma_{\chi_T}$ & 0.0082 & 0.0053 \\
+$\sigma_{\chi_s}$ & 0.064 & 0.086 \\
+$\sigma_{\tau_B}$ (s) & $1\times10^{-6}$ & $1\times10^{-6}$ \\
+$R^2_{Re}$ & 0.796 & 0.532 \\
+$R^2_{Im}$ & 0.944 & 0.935 \\
+\end{tabular}
+\end{ruledtabular}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {debye_fit_RT_re.png}
+    \caption{debye fitting at Room Temperature}
+    \label{debye_fit_RT_re}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {debye_fit_0deg_re.png}
+    \caption{debye fitting at 0$\text{ }^\circ\text{C}$}
+    \label{debye_fit_0deg_re}
+  \end{minipage}
+\end{figure}
+\begin{figure}[!htbp]
+  \centering
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {debye_residuals_RT_re.png}
+    \caption{residuals of debye fitting at Room Temperature}
+    \label{debye_residuals_RT_re}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}
+    \vspace{0pt}
+    \centering
+    \includegraphics[width=\linewidth]
+    {debye_residuals_0deg_re.png}
+    \caption{residuals of debye fitting at 0$\text{ }^\circ\text{C}$}
+    \label{debye_residuals_0deg_re}
+  \end{minipage}
+\end{figure}
+
+圖\ref{debye_residuals_RT_re}\ref{debye_residuals_0deg_re}可以看出此次擬合的殘差在中段仍隨著頻率上升增高，但在$10^{4}$開始逐漸下降。$R^2$也顯示此模型對數值的解釋能力較好。
+
+
+
+%誤差討論
+\section{誤差分析}
+在交流磁化率測量部分，由\ref{RE}\ref{IM}可以注意到$\chi_{ac}$會隨著$\omega$上升逐漸下降，但實際測量結果中，隨著頻率上升，所得到的$\chi_{ac}$卻是上升的，因此我們的測量結果與課本的模型並不符合，可能是導致擬合結果不理想的原因。
+使用\ref{Re_re}\ref{Im_re}擬合時由於減少了在高頻時對$\chi_{ac}$的限制，因此在高頻時可以有有較好的擬合結果。
+
+\section{結論}
+本次實驗分為兩個主題，一是YBCO測量實驗的前置作業，二是交流磁化率的測量。\\
+在YBCO部分，使用燒製，壓模等步驟，透過調整燒製溫度，得到了使用$900\text{ }^\circ\text{C}$及$950\text{ }^\circ\text{C}$燒製成的YBCO材料。並使用Labview製作用於測量電阻與溫度變化的程式。\\
+在交流磁化率部分，我們利用磁化率與濃度的關係，做出回歸線，推測得到未知濃度之磁流體濃度。接著使用X光繞射結果的擬合及Scherrer equation估計磁性奈米粒子的粒徑，測得值76.468 nm對參考值58 nm差異百分比約為 \(31.8\%\)。最後是磁化率相對頻率之測量，由於講義的模型難以解釋高頻處的測量結果，因此我們使用\ref{Re_re}\ref{Im_re}擬合，對於高頻處得到較好的擬合結果。
+
+
+
+\section{問題討論}
+\begin{enumerate}
+  \item 請比較 AC 磁化率跟 DC 磁化率的差別。
+  DC 磁化率跟 AC 差在外加磁場是否隨時間改變，如果是 DC 磁化率，則$\chi_{ac}=M/H$，其中$H$為定值，AC磁化率則參考\ref{quick}，其中$H$隨時間變動。透過前面\ref{quick}可以推出 AC 磁化率跟 DC 磁化率之間的關係。
+  $$\chi_{ac}=\frac{\chi_{dc}}{1+i\omega\tau}$$
+
+  \item 試比較並討論X光繞射實驗徑粒與手冊提供樣品平均徑粒58nm之差異。
+  本實驗測得之粒徑為 \(76.468 \pm 7.081\ \mathrm{nm}\)，與產品手冊提供之平均粒徑 \(58\ \mathrm{nm}\) 相比，差異百分比約為 \(31.8\%\)。我們認為，此差異主要來自兩種測量方法所代表的物理尺寸定義不同。Scherrer method（Scherrer equation，\ref{Ewald theory}）是利用 XRD 繞射峰的展寬估算晶粒尺寸（crystallite size），其結果代表特定晶面法線方向上的相干繞射區域尺寸，並不一定能反映整顆粒子的實際大小。另一方面，STM 掃描法所得到的平均粒徑，則是根據表面影像估算顆粒的幾何尺寸，代表的是整體顆粒的尺度。此外，本實驗結果具有一定程度的不確定度，也可能受到樣品本身的結構特性及量測條件影響。因此，兩種方法所得到的結果可能具有一定程度的接近，但由於測量原理及物理意義不同，並不預期兩者完全一致。
+  \item 估計$\tau_B$值，並討論溫度對$\tau_B$之影響。
+  由布朗鬆弛（Brownian relaxation）的理論公式：
+  \[
+  \tau_B=\frac{3\eta V_h}{k_BT}
+  \]
+
+  其中，\(\eta\) 為液體的動力黏滯係數，\(V_h\) 為粒子的流體力學體積，\(k_B\) 為波茲曼常數，\(T\) 為絕對溫度。由於本實驗未取得溶液黏滯係數與粒子的流體力學體積，因此無法直接利用理論公式計算 \(\tau_B\)，故我們改以 Debye 模型對交流磁化率實部與虛部進行擬合，估計其鬆弛時間。
+
+  採用包含非零高頻極限磁化率 \(\chi_s\) 的 Debye 模型，得到室溫下的鬆弛時間約為：
+
+  \[
+  \tau_B=(4\pm1)\times10^{-6}\ \mathrm{s}
+  \]
+
+  而在 \(0^\circ\mathrm{C}\) 下則約為：
+
+  \[
+  \tau_B=(2\pm1)\times10^{-6}\ \mathrm{s}
+  \]
+
+  由布朗鬆弛公式可知，在粒子流體力學體積固定的情況下，鬆弛時間與液體黏滯係數成正比，並與絕對溫度成反比。當溫度降低時，一方面液體黏滯係數通常會增加，使粒子旋轉受到較大的阻力；另一方面，絕對溫度降低也會減弱熱運動。因此，理論上降溫會使布朗鬆弛時間增加。
+
+  然而，本實驗擬合結果顯示，\(0^\circ\mathrm{C}\) 下的鬆弛時間反而小於室溫結果，與理論預期不一致。此差異可能與擬合參數的不確定度較大、Debye 模型與實際粒子系統之間的差異，以及低溫量測期間樣品溫度不穩定有關。尤其本實驗低溫量測時，樣品需要持續以冰水冷卻，且部分量測點曾因樣品降溫不及而受到空氣背景訊號影響，因此可能降低擬合結果的可靠性。
+
+  此外，兩組鬆弛時間的不確定度皆約為 \(1\times10^{-6}\ \mathrm{s}\)，相較於其測量值並不小，因此目前尚不足以確認溫度降低確實使鬆弛時間縮短。整體而言，實驗結果與布朗鬆弛理論的溫度趨勢並不一致，仍需要更穩定的溫度控制及更完整的量測數據，才能進一步驗證溫度對鬆弛時間的影響。
+\end{enumerate}
+
+
+%文獻
+\section{Reference}
+\bibliographystyle{unsrt}
+\bibliography{refer}
+
+
+
+
+
+\end{document}
+%
+% ****** End of file apssamp.tex ******

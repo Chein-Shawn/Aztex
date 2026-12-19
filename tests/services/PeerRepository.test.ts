@@ -1,0 +1,84 @@
+import * as Y from 'yjs';
+import {createHash,webcrypto} from 'node:crypto';
+import {openPeerProject,peerReport} from '../../src/components/lab/peerRepository';
+import {github,digest} from '../../src/components/lab/githubClient';
+import {cloudRuntime,CloudError} from '../../src/components/lab/cloudRuntime';
+import type {FileNode} from '../../src/types/files';
+
+const mockFiles=new Map<string,FileNode>();
+const mockDocs=new Map<string,Y.Doc>();
+jest.mock('../../src/services/FileStoreService',()=>({fileStoreService:{initialize:jest.fn(),getAllFiles:async()=>[...mockFiles.values()],getFileByPath:async(p:string)=>mockFiles.get(p),createDirectoryPath:jest.fn(),storeFile:async(f:FileNode)=>{mockFiles.set(f.path,f);},deleteFile:async(id:string)=>{for(const f of mockFiles.values())if(f.id===id)f.isDeleted=true;}},fileStorageEventEmitter:{onChange:()=>()=>{}}}));
+jest.mock('../../src/services/AuthService',()=>({authService:{createProject:jest.fn()}}));
+jest.mock('../../src/services/CollabService',()=>({collabService:{connect:(_id:string,name:string)=>{if(!mockDocs.has(name))mockDocs.set(name,new (require('yjs').Doc)());return {doc:mockDocs.get(name)};},getDocContainer:()=>({provider:{awareness:{clientID:9,getStates:()=>new Map([[9,{aztexBackup:'00000000-0000-4000-8000-00000000002a'}]]),setLocalStateField:jest.fn()}}}),disconnect:jest.fn()}}));
+jest.mock('../../src/components/lab/reportStarter',()=>({seedReport:jest.fn()}));
+jest.mock('../../src/components/lab/githubClient',()=>({...jest.requireActual('../../src/components/lab/githubClient'),github:jest.fn()}));
+
+const id='00000000-0000-4000-8000-00000000002a',docId='11111111-1111-4111-8111-111111111111';
+const repo={id:42,full_name:'student/report',private:true,default_branch:'main',permissions:{push:true}};
+let branch:string,counter:number,blobs:Map<string,Uint8Array>,trees:Map<string,Record<string,string>>,commits:Map<string,{tree:string;parent:string}>,raceOnCommit=false;
+const next=()=> (++counter).toString(16).padStart(40,'0');
+function blob(content:Uint8Array){const sha=createHash('sha1').update(content).digest('hex');blobs.set(sha,content);return sha;}
+function commit(tree:Record<string,string>,parent=branch){const treeId=next();trees.set(treeId,tree);const sha=next();commits.set(sha,{tree:treeId,parent});return sha;}
+const encode=(s:string)=>new TextEncoder().encode(s);
+async function fakeGithub(path:string,body?:any,method=body===undefined?'GET':'POST'):Promise<any>{
+  const suffix=path.replace('/repos/student/report','');
+  if(path==='/repos/student/report')return repo;
+  if(suffix==='/git/ref/heads/main')return {object:{sha:branch}};
+  if(suffix.startsWith('/git/commits/')&&method==='GET'){const c=commits.get(suffix.split('/')[3])!;return {tree:{sha:c.tree},parents:[c.parent]};}
+  if(suffix.startsWith('/git/trees/')&&method==='GET'){const sha=suffix.split('/')[3].split('?')[0],tree=trees.get(commits.get(sha)?.tree||sha)!;return {tree:Object.entries(tree).map(([path,sha])=>({path,sha,type:'blob',mode:'100644'})),truncated:false};}
+  if(suffix.startsWith('/git/blobs/')&&method==='GET'){const value=blobs.get(suffix.split('/')[3])!;return {content:Buffer.from(value).toString('base64'),size:value.length,encoding:'base64'};}
+  if(suffix==='/git/blobs')return {sha:blob(new Uint8Array(Buffer.from(body.content,'base64')))};
+  if(suffix==='/git/trees') {if(body.base_tree&&!trees.has(body.base_tree))throw new Error('base_tree must reference a tree object');const tree={...trees.get(body.base_tree)};for(const e of body.tree){if(e.sha===null)delete tree[e.path];else tree[e.path]=e.sha;}const sha=next();trees.set(sha,tree);return {sha};}
+  if(suffix==='/git/commits'){const sha=next();commits.set(sha,{tree:body.tree,parent:body.parents[0]});if(raceOnCommit){raceOnCommit=false;branch=commit({...trees.get(commits.get(branch)!.tree)!,'other.tex':blob(encode('remote race'))});}return {sha};}
+  if(suffix==='/git/refs/heads/main'&&method==='PATCH'){if(body.force||commits.get(body.sha)?.parent!==branch)throw new CloudError(422,'Non-fast-forward');branch=body.sha;return {object:{sha:branch}};}
+  throw new Error(`Unexpected GitHub request ${method} ${suffix}`);
+}
+beforeEach(async()=>{
+  Object.defineProperty(globalThis,'crypto',{value:webcrypto,configurable:true});
+  counter=0;blobs=new Map();trees=new Map();commits=new Map();mockFiles.clear();mockDocs.clear();raceOnCommit=false;
+  cloudRuntime.user={id:'7',login:'student',appSlug:'test'};
+  const source=encode('first version'),sha=blob(source),sourceHash=await digest(source);
+  const metadata=new Y.Doc(),text=new Y.Doc();text.getText('codemirror').insert(0,'first version');
+  metadata.getMap('data').set('projectMetadata',{name:'report',mainFile:'/main.tex',latexEngine:'busytex-xetex'});
+  metadata.getMap('data').set('documents',[{id:docId,name:'/main.tex'}]);
+  const entry={path:'main.tex',sha,sourceHash,documentId:docId,size:source.length,lastModified:1};metadata.getMap('cloudFiles').set('main.tex',entry);
+  const states={yjs_metadata:blob(Y.encodeStateAsUpdate(metadata)),[`yjs_${docId}`]:blob(Y.encodeStateAsUpdate(text))};metadata.destroy();text.destroy();
+  const manifest={schema:2,savedAt:1,fingerprint:'initial',files:[entry],states};
+  branch=commit({'main.tex':sha,'.vocaldive/project.json':blob(encode(JSON.stringify(manifest)))});
+  (github as jest.Mock).mockImplementation(fakeGithub);
+});
+afterEach(()=>{try{peerReport(id).close();}catch{}for(const d of mockDocs.values())d.destroy();});
+
+test('browser restores linked text and writes source plus Yjs recovery in one non-forced commit',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);
+  expect(await report.text('main.tex')).toBe('first version');
+  const doc=mockDocs.get(`yjs_${docId}`)!,text=doc.getText('codemirror');text.insert(text.length,' + live edit');
+  const status=await report.backup();expect(status.pending).toBe(false);expect(status.head).toBe(branch);
+  const tree=trees.get(commits.get(branch)!.tree)!;expect(new TextDecoder().decode(blobs.get(tree['main.tex']))).toBe('first version + live edit');
+  const manifest=JSON.parse(new TextDecoder().decode(blobs.get(tree['.vocaldive/project.json'])));expect(manifest.states[`yjs_${docId}`]).toBeTruthy();
+  expect((github as jest.Mock).mock.calls.find(c=>c[2]==='PATCH')?.[1].force).toBe(false);
+});
+test('external Git changes pause backup and review protects concurrent shared edits',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();
+  const old=branch,tree={...trees.get(commits.get(branch)!.tree)!,'main.tex':blob(encode('external Git edit'))};branch=commit(tree);
+  const status=await report.backup();expect(status.conflict).toBeTruthy();expect(branch).not.toBe(old);
+  const comparison=await report.compare();expect(comparison.files[0]).toMatchObject({path:'main.tex',ours:'first version',theirs:'external Git edit'});
+  mockDocs.get(`yjs_${docId}`)!.getText('codemirror').insert(0,'concurrent ');
+  await expect(report.resolve({...comparison,decisions:[{path:'main.tex',action:'incoming'}]})).rejects.toThrow(/changed/i);
+  expect(await report.text('main.tex')).toBe('concurrent first version');
+});
+test('reviewed combination preserves the external commit as parent',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();branch=commit({...trees.get(commits.get(branch)!.tree)!,'main.tex':blob(encode('incoming'))});const external=branch;
+  const comparison=await report.compare();await report.resolve({...comparison,decisions:[{path:'main.tex',action:'merge',content:'combined'}]});
+  expect(commits.get(branch)!.parent).toBe(external);expect(await report.text('main.tex')).toBe('combined');
+});
+test('a new remote commit during upload is never overwritten',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);raceOnCommit=true;
+  await expect(report.backup()).rejects.toThrow(/changed during backup/);
+  expect(trees.get(commits.get(branch)!.tree)!['other.tex']).toBeTruthy();expect(report.status().pending).toBe(true);
+});
+test('delete-only Yjs edits mark Git backup pending and stale AI proposals do not apply',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();
+  const text=mockDocs.get(`yjs_${docId}`)!.getText('codemirror');text.delete(0,1);await report.refreshPending();expect(report.status().pending).toBe(true);
+  await expect(report.patch([{path:'main.tex',base:'first version',content:'AI replacement'}])).rejects.toThrow(/changed/);expect(text.toString()).toBe('irst version');
+});

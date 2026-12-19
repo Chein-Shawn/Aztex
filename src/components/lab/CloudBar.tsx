@@ -1,0 +1,43 @@
+import {useEffect,useState} from 'react';
+import {useTranslation} from 'react-i18next';
+import {cloudJSON,peerSocket} from './cloudRuntime';
+import {peerReport,peerStatusEvent,startPeerSession} from './peerRepository';
+import type {CloudStatus} from './cloudProjects';
+import CloudReview from './CloudReview';
+export default function CloudBar({id}:{id:string}) {
+  const {t}=useTranslation();const [status,setStatus]=useState<CloudStatus>(()=>peerReport(id).status());const [notices,setNotices]=useState(false);const [peers,setPeers]=useState(0);const [error,setError]=useState('');const [review,setReview]=useState(false);const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    const report=peerReport(id);let stopped=false,retry:ReturnType<typeof setTimeout>|undefined,ws:WebSocket|undefined;
+    const changed=(event:Event)=>{const value=(event as CustomEvent<CloudStatus>).detail;if(value.id===id)setStatus(value);};
+    window.addEventListener(peerStatusEvent,changed);
+    const cleanup=startPeerSession(id);
+    const count=()=>setPeers([...report.provider?.awareness.getStates().keys()||[]].filter(client=>client!==report.provider?.awareness.clientID).length);
+    report.provider?.awareness.on('change',count);count();
+    const stoppedAccess=()=>setError(t('Repository access could not be confirmed. Collaboration stopped; your local copy remains.'));
+    window.addEventListener('aztex-access-stopped',stoppedAccess);
+    function connect(){
+      ws=new WebSocket(peerSocket('events',id));
+      ws.onopen=()=>{setNotices(true);void report.checkRemote().then(()=>report.refreshPending()).catch(e=>report.fail(e));};
+      ws.onmessage=event=>{try{const message=JSON.parse(event.data);if(message.type==='github-push')void report.checkRemote().then(()=>report.refreshPending()).catch(e=>report.fail(e));if(message.type==='access-revoked'||message.type==='access-unverified')stoppedAccess();}catch{}};
+      ws.onclose=()=>{if(stopped)return;setNotices(false);retry=setTimeout(connect,15000);};
+      ws.onerror=()=>setNotices(false);
+    }
+    connect();
+    const online=()=>{clearTimeout(retry);ws?.close();connect();};
+    window.addEventListener('online',online);
+    return()=>{stopped=true;cleanup();clearTimeout(retry);ws?.close();report.provider?.awareness.off('change',count);window.removeEventListener(peerStatusEvent,changed);window.removeEventListener('aztex-access-stopped',stoppedAccess);window.removeEventListener('online',online);};
+  },[id,t]);
+  async function backup(){setBusy(true);try{setStatus(await cloudJSON(`/projects/${id}/backup`,{}));setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
+  return <><section className='lab-cloud-status' aria-label={t('Cloud backup status')}>
+    <span>{peers?t('{{count}} collaborators connected',{count:peers}):t('No other browser connected. Edits stay local until a peer connects or Git backup succeeds.')}</span>
+    {!notices&&<span>{t('GitHub notifications disconnected. Backup still checks the latest GitHub version.')}</span>}
+    <strong role='status'>{status.saving?t('Saving to GitHub…'):status.pending?t('Saved locally · GitHub backup pending'):t('Backed up to GitHub at {{time}}',{time:status.savedAt?new Date(status.savedAt).toLocaleTimeString():''})}</strong>
+    {status.head&&!status.pending&&<a href={`https://github.com/${status.repo.full_name}/commit/${status.head}`} target='_blank' rel='noreferrer'>{status.head.slice(0,7)}</a>}
+    <button className='button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
+    <a href={`https://github.com/${status.repo.full_name}`} target='_blank' rel='noreferrer'>{t('Open private repository')}</a>
+    <a href={`https://github.com/${status.repo.full_name}/settings/access`} target='_blank' rel='noreferrer'>{t('Invite collaborators on GitHub')}</a>
+    <button className='button' onClick={()=>navigator.clipboard.writeText(`${location.origin}${location.pathname}#report:${status.repo.full_name}`).then(()=>setError(t('Invitation link copied. Repository permission is still required.'))).catch(()=>setError(t('Could not copy the invitation link')))}>{t('Copy invitation link')}</button>
+    {status.conflict&&<button className='button primary' onClick={()=>setReview(true)}>{t('Review GitHub changes')}</button>}
+    {(error||status.error)&&<p role='alert'>{t(error||status.error||'')}</p>}
+  </section>{review&&<CloudReview id={id} onClose={()=>setReview(false)}/>}</>;
+}

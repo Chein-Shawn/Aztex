@@ -1,0 +1,90 @@
+# Aztex / VocalDive Lab：同步、資料與資源分配
+
+這份文件對照新版程式。預設部署為 `cloud/src/peer/index.ts`，不是中央保存報告的早期原型。正式 OAuth、Cloudflare 部署與真實 GitHub 帳戶驗證仍待完成；本機測試通過不代表已上線。
+
+## 同步有兩層
+
+```mermaid
+flowchart LR
+  pages[你的 GitHub Pages：靜態網站、引擎、模板] --> a[使用者 A 瀏覽器]
+  pages --> b[使用者 B／C 瀏覽器]
+  a <-->|Yjs / WebRTC：文字、游標、檔案索引| b
+  a <-->|直接讀寫檔案與 Git 版本| github[使用者的 GitHub 私人報告儲存庫]
+  b <-->|直接讀寫檔案與 Git 版本| github
+  a <-->|登入、連線介紹、更新通知| cf[你的 Cloudflare Worker / SignalHub]
+  b <-->|登入、連線介紹、更新通知| cf
+  github -->|簽章 push webhook| cf
+```
+
+**即時共編**：直接看到對方打字。Yjs 合併並行修改，透過瀏覽器間的 WebRTC 傳送，不需要一直讀 GitHub。Cloudflare 介紹連線，並不接收 Yjs 文字更新或附件。CRDT 只能合併編輯操作，不能判斷物理內容是否合理。
+
+**Git 備份**：每台瀏覽器都有本機副本，也都能手動備份；在線瀏覽器依共編狀態自動選出一個提交者。它離開後自動換人。分割網路時可能暫時各自選出提交者，因此最後仍由 GitHub 的非強制分支更新防止覆寫。自動提交間隔至少約 60 秒，立即備份不必等。
+
+每次備份先讀 GitHub 分支與檔案樹。沒有外部差異才建立包含原始檔與 Yjs 復原狀態的同一個 commit；更新分支前再次確認父版本，且永遠 `force:false`。中途有人 push 就停止並重試，保留原有歷史。
+
+GitHub 有外部修改時，先暫停備份，再比較「共同已備份版／目前共編版／GitHub 傳入版」。使用者逐檔選擇保留、採用或手動整合。比較期間任一端再次變動，就要求重新比較。另一台 Aztex 瀏覽器產生的有效 Yjs 檢查點，可直接合併復原狀態，保留本機尚未備份的修改。
+
+GitHub push webhook 主動通知在線瀏覽器；備份前的檢查仍會執行，避免漏通知。沒有每秒掃描 GitHub 的背景工作。全部關閉網頁後，沒有伺服器繼續替報告提交。
+
+## 哪些資源由誰負責
+
+| 項目 | 資源擁有者 | 實際工作與保存資料 |
+|---|---|---|
+| 網站程式、模板、LaTeX 引擎 | 你：GitHub Pages、Actions | 公開靜態檔案、網站建置與下載流量；不是使用者的正式報告 |
+| 登入轉接 | 你：Cloudflare Worker | 與 GitHub 交換權杖；工作階段存在使用者瀏覽器的加密 HttpOnly cookie，短效 GitHub user token 僅留在頁面記憶體 |
+| App 密鑰 | 你：Cloudflare secrets | App 私鑰、OAuth secret、cookie 加密金鑰、webhook 驗證金鑰；不得出現在前端或 Git |
+| 共編連線介紹與通知 | 你：Cloudflare SignalHub | WebSocket、SDP/ICE 連線資訊、目前連線者的 GitHub ID／名稱、儲存庫路由資訊；每約 5 分鐘驗證在線成員權限 |
+| 文字合併、比較、Git 快照 | 每位使用者的瀏覽器 | CPU、記憶體、本機 IndexedDB；提交者直接呼叫 GitHub API |
+| 報告文字、圖片、字型、版本與復原快照 | 專案發起人的 GitHub | 同一個私人報告儲存庫，由 GitHub 管理合作者。不是每人各自建一份不同的主儲存庫 |
+| 檔案傳輸與大部分 Git API 額度 | 使用者瀏覽器與 GitHub 帳號 | 瀏覽器直連 GitHub；user access token 的 API 用量歸該使用者，會與其其他 GitHub 工具共用額度 |
+| 連線成員權限驗證 | 該報告的 GitHub App installation；你的 CF 執行 | 後端僅使用限該儲存庫的 metadata-read token 查權限；仍消耗安裝的 API 額度與你的 Worker 用量 |
+| LaTeX 編譯、PDF 預覽 | 每位使用者自己的電腦 | WebAssembly 引擎在瀏覽器執行，字型與套件下載後本機運算；你的伺服器不編譯 |
+| 選用 AI | 該使用者的電腦與 AI 訂閱 | 本機 helper 呼叫官方 Codex；模型推論在 OpenAI，使用該使用者的方案額度 |
+
+不需要 Vercel，也不需要新增 Aztex 帳密或使用者資料庫。正式模式需要 GitHub 登入，因為必須確認私人儲存庫權限。沒有 D1、R2、KV 報告儲存，也不在 SignalHub 建立報告／使用者資料表。SignalHub 的 alarm 排程仍使用少量 Durable Object 儲存操作，連線附件也不是「完全沒有使用者資訊」。webhook 可能暫時帶有 GitHub 推送者等資料；未開啟應用程式請求日誌。
+
+網站營運者仍控制送出的前端與登入服務，不能宣稱營運者在任何情況都無法取得資料。使用者授權的 GitHub App 也具有指定儲存庫內容讀寫權。這個設計縮小集中儲存與編譯負擔，並非對營運者的端對端零信任保證。
+
+預設沒有付費 TURN 中繼。部分校園／公司網路可能無法建立 WebRTC 直連，這時仍可本機編輯與 Git 備份／比較，不能保證逐字共編。如果日後加入 TURN，必須另計由誰提供頻寬。WebRTC 的 STUN 與對方瀏覽器可能看見連線 IP。
+
+## 發起人與合作者的實際流程
+
+| 步驟 | 發起人／合作者操作 | 前後台分工 |
+|---|---|---|
+| 1 | 開網站，以 GitHub 登入 | Pages 傳送介面；CF 驗證 OAuth；登入 cookie 在本人瀏覽器 |
+| 2 | 發起人建立專用 Private 儲存庫，安裝 App 到該儲存庫 | GitHub 保存權限；網站列出本人可寫入的私人專案 |
+| 3 | 發起人開啟報告；空白專案使用物理實驗模板 | 瀏覽器取得初始化鎖、下載模板並直接提交 GitHub；既有 LaTeX 專案使用原有檔案 |
+| 4 | 發起人在 GitHub 邀請兩位同學，分享報告連結 | 同學接受 GitHub 邀請後登入網站；連結本身不授權私人檔案 |
+| 5 | 同學開啟同一份報告 | 直接從 GitHub 下載檔案與復原狀態，保存自己的本機副本；發起人不必在線 |
+| 6 | 同時編輯 | CF 確認成員、介紹連線；各瀏覽器用 Yjs/WebRTC 同步；新附件由瀏覽器存 Git blob 後分享索引 |
+| 7 | 各自按編譯 | 各自在本機 WASM 運算，PDF 預覽與編譯紀錄各自保留 |
+| 8 | 自動備份或按立即備份 | 選出的瀏覽器做版本檢查與提交；其他人驗證新檢查點後更新自己的備份狀態 |
+| 9 | 離開前確認狀態 | 顯示「已存本機／待備份」「備份中」「已備份時間與 commit」或錯誤；有未備份修改時警告。瀏覽器被強制關閉時不保證能攔截 |
+
+上傳的正式檔案不會送到網站程式的公開 GitHub 儲存庫。發起人擁有私人報告主儲存庫，組員依權限共用；每人另有自己的瀏覽器副本。刪除瀏覽器資料前應先確認 Git 備份成功。
+
+## AI 工具
+
+網站的「本機 AI 工具」提供可下載的 Node helper，只監聽 `127.0.0.1:9547`，使用每次執行的臨時配對碼及指定網站 Origin。使用者自行啟動官方 Codex CLI 的 ChatGPT 登入；helper 拒絕 API-key 帳號，不拿取或匯出帳戶憑證。
+
+使用者按按鈕後，報告原始文字與最近編譯紀錄才送給本機 helper／Codex；圖片、PDF、字型、GitHub token 不在傳送範圍。Codex 回傳建議，先看原版、目前共編版與建議結果，勾選後才套用至 Yjs。若組員在審閱期間修改，拒絕過期結果。這不提供對遠端尚在傳輸中的編輯的全域交易鎖；CRDT 仍可能合併稍後到達的操作。
+
+Claude Code 第一版保留官方工具配合本機資料夾／匯入審閱方式，尚未實作同等瀏覽器 helper；不承諾第三方轉接可共用其月費帳號。連接 AI 不代表模型在本機推論。
+
+## 免費方案與限制
+
+先以 GitHub Pages 靜態網站、Cloudflare Workers Free + SQLite-backed Durable Object 部署；不自動升級付費。免費額度不是無限：超過 CF Free 限制時可能失敗，而非保證繼續運作。GitHub API 也有主要與次級限制，因此不逐字 commit，手動大量提交仍可能受限。
+
+目前建置約 739 MiB，主要是瀏覽器 TeX 引擎與套件；網站下載頻寬屬於你的 Pages 額度，不能因為「編譯在使用者端」就忽略。後續可拆分引擎／按需載入以降低首次下載。原始碼、模板及引擎仍需定期維護。
+
+限制來源（部署前再次核對）：[Cloudflare DO 免費用量](https://developers.cloudflare.com/durable-objects/platform/pricing/)、[Workers 限制](https://developers.cloudflare.com/workers/platform/limits/)、[GitHub API 額度](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)、[Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)。
+
+## 驗證範圍與 C4 review
+
+- 前端：TypeScript 檢查、44 個相關測試通過，包含 Git race、外部比較、過期 AI、純刪除編輯。
+- 後端：新版 thin service、通知、來源驗證、儲存庫權限、Git 比較與二進位串流共 10 個測試通過；測試只綁定 SIGNALS，沒有 AUTH／REPORTS。
+- 三個不同本機來源的瀏覽器頁面確實互傳 A／B／C 輸入；這些頁面不共用 IndexedDB 或 BroadcastChannel。關閉其中兩頁後，最後一頁自動接手備份；有未備份內容時返回清單會警告。Git 服務為虛構資料 fixture，不能當成正式 GitHub OAuth／線上驗證。
+- 使用者的去識別化報告已在瀏覽器 WASM XeTeX 編譯為 26 頁 PDF；遮臉封面保留。這不驗證科學內容，原稿仍有部分缺失引用與重複標籤。
+- 本機官方 Codex 的 ChatGPT 帳號已用虛構 TeX 完成一次修復建議；未送出真實私人報告。
+- C4：容器分為靜態前端、CF 登入／連線服務、使用者 GitHub、使用者本機 AI helper；資料流如上，不包含中央報告儲存容器。
+- 本地化：Aztex 新增流程提供繁中與英文；上游進階介面仍含既有翻譯，尚未全面重寫。原 VocalDive 原生 App 的語系與畫面未修改。

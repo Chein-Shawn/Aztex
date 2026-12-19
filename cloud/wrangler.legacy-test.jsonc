@@ -1,0 +1,7 @@
+{
+  "name":"aztex-legacy-test-only",
+  "main":"src/index.ts",
+  "compatibility_date":"2026-12-19",
+  "durable_objects":{"bindings":[{"name":"AUTH","class_name":"AuthStore"},{"name":"REPORTS","class_name":"ReportRoom"}]},
+  "migrations":[{"tag":"legacy-test","new_sqlite_classes":["AuthStore","ReportRoom"]}]
+}

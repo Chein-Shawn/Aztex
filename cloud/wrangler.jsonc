@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vocaldive-lab-api",
+  "main": "src/peer/index.ts",
+  "compatibility_date": "2026-12-19",
+  "workers_dev": true,
+  "routes": [{"pattern":"lab-api.vocaldive.com","custom_domain":true}],
+  "vars": {
+    "APP_ORIGIN":"https://www.vocaldive.com",
+    "API_ORIGIN":"https://lab-api.vocaldive.com",
+    "APP_PATH":"/latex/"
+  },
+  "durable_objects":{"bindings":[
+    {"name":"SIGNALS","class_name":"SignalHub"}
+  ]},
+  "migrations":[{"tag":"peer-v1","new_sqlite_classes":["SignalHub"]}],
+  "observability":{"enabled":false}
+}
