@@ -1,8 +1,10 @@
 # Validation status
 
-## 2026-12-20: HTTP-cache backup correction
+## 2026-12-20: published HTTP-cache backup correction 39e91e0
 
 The actual GitHub ref response permits 60-second private caching. A new regression combines the production GitHub client with a cache-preserving synthetic transport: it failed with GitHub 422 before the correction and completed initial backup after `cache: no-store` was added. Two additional regressions cover non-fast-forward retry with a temporarily stale ref and preserving unrelated validation failures. The read-only example-repository diagnostic found no report checkpoint and no remaining initialization lock. No default-branch report files were modified by the diagnostic.
+
+Published source 39e91e0f22f2d138567e8f6f157155b6ea88204c: GitHub checks run 50568031828 and Pages run 50568046440 succeeded. Live served assets contain the no-store API request, bounded non-fast-forward retry and owner-only permission setup guidance. Homepage digest remains unchanged. Production build passed; source archive was checked to exclude App credentials. Receipt: validation/deployment-50568046440.json outside the source repository.
 
 17 PeerReport tests passed; the full frontend run passed 1,282 tests (114 suites), with 16 tests / 4 suites skipped. TypeScript passed. This verifies the cache failure mechanism and correction; interactive user browser retry remains a separate check. Permission copy now distinguishes the site owner's one-time App configuration from an end user's initial installation consent/update.
 
