@@ -482,3 +482,9 @@ html,body,#root{height:100%;height:100dvh;min-height:0;width:100%;overflow:hidde
    side panel, not a modal, and dimming the report would defeat its purpose. */
 .az-ai-scrim{position:fixed;inset:0;z-index:59}
 @media (min-width:1280px){.az-ai-scrim{display:none}}
+
+/* The no-install route to the Codex already signed in on this Mac. */
+.az-ai-shortcut{border:1px solid var(--border-color,var(--pico-muted-border-color,rgba(127,127,127,.32)));border-radius:var(--radius-sm,6px);padding:.5rem .7rem}
+.az-ai-shortcut>summary{cursor:pointer;font-size:var(--font-size-small,.9rem);font-weight:600}
+.az-ai-shortcut ol{margin:.4rem 0 .5rem;padding-left:1.2rem;line-height:1.7}
+.az-ai-script{margin:.4rem 0;padding:.5rem .6rem;border-radius:var(--radius-sm,6px);background:var(--pico-secondary-background,rgba(127,127,127,.1));overflow-x:auto;font:11px/1.6 var(--pico-font-family-monospace,ui-monospace,Menlo,monospace);white-space:pre}

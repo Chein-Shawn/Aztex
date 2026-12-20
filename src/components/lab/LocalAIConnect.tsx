@@ -3,6 +3,7 @@ import {readWorkspaceText,applyWorkspaceEdits} from './localWorkspace';
 import {cloudProject} from './cloudRuntime';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import MacAISetup from './MacAISetup';
+import ShortcutSetup from './ShortcutSetup';
 import {AI_ENDPOINT,localAIToken,rememberLocalAI,forgetLocalAI,setLocalAIReady,subscribeLocalAI,localAIRequest} from './localAIConnection';
 import {useTranslation} from 'react-i18next';
 import {createPortal} from 'react-dom';
@@ -247,7 +248,7 @@ export default function LocalAIConnect({id}:{id:string}) {
         <li>{t('Pick the unzipped folder, then sign in to the chat you want to use and reopen this panel.')}</li>
       </ol>
     </details>}
-    {!proposal&&!external&&!paired&&helper!=='running'&&<><MacAISetup project={id} provider={provider}/>
+    {!proposal&&!external&&!paired&&helper!=='running'&&<><ShortcutSetup/><MacAISetup project={id} provider={provider}/>
       <p className='az-fine-print'>{t('Already started it?')} <a href={`${AI_ENDPOINT}/connect?project=${encodeURIComponent(id)}`} target='_blank' rel='noreferrer'>{t('Open the connection page')}</a> {t('— if that page opens, the assistant is running and your browser is blocking local connections.')}</p></>}
     {!proposal&&paired&&provider==='codex'&&connection==='native'&&account!=='ready'&&<button className='az-button az-primary' disabled={busy} onClick={()=>{setBusy(true);void local('/login',{}).then(()=>setMessage(t('Finish signing in on the official OpenAI page. Aztex checks automatically.'))).catch(e=>setMessage(e.message)).finally(()=>setBusy(false));}}>{t('Sign in with ChatGPT')}</button>}
 
