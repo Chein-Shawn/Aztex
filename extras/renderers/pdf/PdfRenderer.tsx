@@ -127,6 +127,7 @@ const PdfRenderer: React.FC<RendererProps> = ({
 	const [highlight, setHighlight] = useState<Highlight>(null);
 
 	const propertiesRegistered = useRef(false);
+	const autoFit = useRef(true);
 	const pageSizes = useRef<Map<number, PageSize>>(new Map());
 	const lastStablePageRef = useRef(1);
 	const contentHashRef = useRef('');
@@ -386,6 +387,7 @@ const PdfRenderer: React.FC<RendererProps> = ({
 
 	const commitZoom = useCallback(
 		(nextScale: number, nextFitMode?: 'fit-width' | 'fit-height') => {
+			autoFit.current=nextFitMode!==undefined;
 			nextScale = clamp(nextScale, MIN_SCALE, MAX_SCALE);
 			if (nextScale === scale && nextFitMode === undefined) return;
 
@@ -399,6 +401,27 @@ const PdfRenderer: React.FC<RendererProps> = ({
 		},
 		[scale, setProperty],
 	);
+
+	useEffect(() => {
+		if(isLoading||numPages<1)return;
+		const container=contentElRef.current;
+		let frame=0;
+		const fit=()=>{
+			cancelAnimationFrame(frame);
+			frame=requestAnimationFrame(()=>{
+				if(!autoFit.current||!container?.clientWidth||!container.clientHeight)return;
+				const next=computeFitScale(fitMode);
+				if(Math.abs(next-scaleRef.current)<0.002)return;
+				scaleRef.current=next;
+				setScale(next);
+				fullViewerRef.current?.setScale(next);
+			});
+		};
+		fit();
+		const observer=new ResizeObserver(fit);
+		if(container)observer.observe(container);
+		return()=>{cancelAnimationFrame(frame);observer.disconnect();};
+	},[isLoading,numPages,computeFitScale,fitMode]);
 
 	const handlePreviousPage = useCallback(() => {
 		goToPage(lastStablePageRef.current - 1);

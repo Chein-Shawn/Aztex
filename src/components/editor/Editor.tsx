@@ -832,6 +832,7 @@ const EditorContent: React.FC<{
 			</>
 		) : null;
 
+	const azLatexTools = /\.(tex|ltx|latex)$/i.test(fileName||linkedFileInfo?.fileName||linkedFileInfo?.filePath||documents?.find(d=>d.id===documentId)?.name||'')||(!fileName&&doc?.projectMetadata?.type==='latex');
 	return (
 		<>
 			{((isEditingFile && fileName) ||
@@ -850,7 +851,8 @@ const EditorContent: React.FC<{
 					pluginName={isEditingFile ? 'Text Editor' : 'Document Editor'}
 					pluginVersion='1.0.0'
 					tooltipInfo={tooltipInfo}
-					controls={headerControls}
+					controls={azLatexTools ? <>{headerControls}{toolbarVisible && toolbarController && <PluginToolbar items={toolbarItems} onRun={key=>toolbarController.run(key)} protectedTailGroups={protectedTailGroups}/>}</> : headerControls}
+					controlsLabel={azLatexTools ? t('Document tools') : undefined}
 					onNavigateToLinkedFile={
 						!isEditingFile && linkedFileInfo
 							? onNavigateToLinkedFile
@@ -949,7 +951,7 @@ const EditorContent: React.FC<{
 					className='editor-wrapper'
 					style={{ flex: 1, position: 'relative' }}
 				>
-					{toolbarVisible && toolbarController && (
+					{!azLatexTools && toolbarVisible && toolbarController && (
 						<PluginToolbar
 							items={toolbarItems}
 							onRun={(key) => toolbarController.run(key)}

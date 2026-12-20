@@ -748,6 +748,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 				<button
 					type='button'
 					className={`ui-split-main compile-button ${isCompiling ? 'compiling' : ''} ${isInitializing ? 'initializing' : ''} ${isChangingEngine ? 'loading' : ''}`}
+					aria-label={t(isCompiling?'Stop Compilation':'Compile PDF')}
 					onClick={handleCompileOrStop}
 					disabled={isDisabled}
 					title={

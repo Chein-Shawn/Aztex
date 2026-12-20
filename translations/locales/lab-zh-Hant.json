@@ -127,7 +127,7 @@
   "Compilation": "編譯",
   "Compilation Options": "編譯選項",
   "Compilation on this device": "在這台裝置編譯",
-  "Compile {typesetter}": "編譯 {typesetter}",
+  "Compile {typesetter}": "編譯 {{typesetter}}",
   "Compiler errors and source text are sent to your Codex. Review each proposed edit before applying it; Aztex recompiles after approval.": "編譯錯誤與原始文字會交給你的 Codex。先檢視各項修改再套用，Aztex 會重新編譯。",
   "Confirm GitHub backup": "確認 GitHub 備份",
   "Confirm restore": "確認還原",

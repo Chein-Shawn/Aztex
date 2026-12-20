@@ -12,6 +12,6 @@ export default function WorkspaceChrome({children,onLogout,login=false}:{childre
   return <div className='az-workspace'><aside className='az-rail'>
     <a className='az-wordmark' href={`${__BASE_PATH__}/`}><img src={`${__BASE_PATH__}/aztex-icon-192.png`} alt=''/>Aztex</a>
     <div className='az-rail-section'><span className='az-section-label'>{t('Workspace')}</span><a className='az-nav-item' href={`${__BASE_PATH__}/`} aria-current='page'><WorkspaceIcon name='report'/>{t(login?'Start a report':'Reports')}</a><AIGuide/></div>
-    <div className='az-rail-bottom'><AboutAztex/>{cloudRuntime.user&&<div className='az-account'><span className='az-avatar'>{cloudRuntime.user.login.slice(0,1).toUpperCase()}</span><div><strong>{cloudRuntime.user.login}</strong><span>GitHub</span></div>{onLogout&&<button className='az-text-button' onClick={onLogout}>{t('Sign out')}</button>}</div>}</div>
+    <div className='az-rail-bottom'><AboutAztex/>{cloudRuntime.user&&<div className='az-account'><span className='az-avatar'><WorkspaceIcon name='github'/></span><div><strong>{t('GitHub connected')}</strong></div>{onLogout&&<button className='az-text-button' onClick={onLogout}>{t('Sign out')}</button>}</div>}</div>
   </aside><div className='az-main'>{children}</div></div>;
 }

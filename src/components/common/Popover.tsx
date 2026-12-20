@@ -21,6 +21,7 @@ export type PopoverAnchor =
 interface PopoverProps {
 	anchor: PopoverAnchor;
 	open: boolean;
+	keepMounted?: boolean;
 	className?: string;
 	axis?: PopoverAxis;
 	side?: PopoverSide;
@@ -66,6 +67,7 @@ const crossAxis = (
 const Popover: React.FC<PopoverProps> = ({
 	anchor,
 	open,
+	keepMounted = false,
 	className,
 	axis = 'block',
 	side = 'end',
@@ -220,14 +222,16 @@ const Popover: React.FC<PopoverProps> = ({
 		};
 	}, [open, onClose, anchor]);
 
-	if (!open) return null;
+	if (!open && !keepMounted) return null;
 
 	return createPortal(
 		<div
 			ref={panelRef}
+			data-popover-hidden={!open ? true : undefined}
 			className={className ? `popover-panel ${className}` : 'popover-panel'}
 			style={{
 				...style,
+				...(!open ? {display:'none'} : {}),
 				position: 'fixed',
 				top: `${placement?.top ?? 0}px`,
 				left: `${placement?.left ?? 0}px`,

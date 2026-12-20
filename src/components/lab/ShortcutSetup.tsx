@@ -22,8 +22,8 @@ export default function ShortcutSetup(){
     } catch {/* The reader can still select the text by hand. */}
   }
   return <details className='az-ai-shortcut'>
-    <summary>{t('One-click button for the Codex on this Mac')}</summary>
-    <p className='az-fine-print'>{t('Nothing is installed: the ChatGPT app already carries Codex. You make this button once, then it is one click every time.')}</p>
+    <summary>{t('Optional: set up a macOS shortcut')}</summary>
+    <p className='az-fine-print'>{t('Create a shortcut manually once to start the local assistant from the macOS menu bar.')}</p>
     <ol className='az-fine-print'>
       <li>{t('Open the Shortcuts app, then File ▸ New Shortcut.')}</li>
       <li>{t('Search for "Run Shell Script" and drag it in.')}</li>

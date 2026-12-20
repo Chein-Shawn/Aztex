@@ -1,0 +1,137 @@
+/* Aztex workspace: one owner for viewport geometry, bounded secondary menus. */
+#root .az-editor-shell{--az-work-line:var(--pico-muted-border-color,#dfe5e8);--az-work-bg:var(--pico-background,#fff);--az-work-muted:var(--pico-muted-color,#64717b);height:100dvh;max-height:100dvh;overflow:hidden;padding:0;gap:0}
+#root .az-editor-shell>header[data-role=editor]{display:flex;width:100%;margin:0;padding:8px 16px;gap:14px;border-bottom:1px solid var(--az-work-line);background:var(--az-work-bg);min-height:60px}
+#root .az-editor-shell .header-left{flex:0 0 auto;gap:12px}
+#root .az-editor-shell .az-editor-brand{font-size:18px;letter-spacing:-.5px;gap:7px;color:var(--text-color)!important}
+.az-editor-brand img{width:28px;height:28px}
+#root .az-editor-shell .header-center{flex:1;min-width:50px;justify-content:flex-start;padding:0;gap:6px}
+#root .az-editor-shell .project-title-container{min-width:0;max-width:100%}
+#root .az-editor-shell .project-title{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#root .az-editor-shell .project-description{display:none}
+#root .az-editor-shell .header-right{overflow:visible;flex-wrap:nowrap;flex-shrink:0;gap:6px;margin:0;max-width:none}
+#root .az-editor-shell .header-compile-button{margin:0}
+#root .az-editor-shell .header-right .button{min-height:32px}
+#root .az-editor-shell .header-right .az-ai-trigger{display:inline-flex;gap:6px;align-items:center;padding-inline:10px}
+.az-ai-trigger svg{width:16px;height:16px;flex:none}
+#root .az-editor-shell>.lab-cloud-status{padding:7px 16px;min-height:42px;margin:0;border-radius:0;background:var(--az-work-bg);color:var(--text-color);border-bottom:1px solid var(--az-work-line);gap:10px}
+#root .az-editor-shell>.lab-cloud-status>strong{font-size:11px;font-weight:500}
+#root .az-editor-shell .az-local-status>span:not(.az-template-progress){display:none}
+#root .az-editor-shell .az-local-status>button{font-size:11px;min-height:28px;padding:4px 10px}
+#root .az-editor-shell>.az-editor-body{grid-row:3;display:flex;min-height:0;min-width:0;overflow:hidden}
+#root .az-editor-body>.main-content{min-height:0;min-width:0;flex:1;gap:0;overflow:hidden}
+#root .az-editor-shell .editor-container-outer{min-width:0}
+#root .az-editor-shell .editor-container{border-radius:0}
+#root .az-editor-shell .sidebar-container:not(.collapsed){width:clamp(180px,var(--ui-resizable-size,210px),240px);min-width:180px;max-width:280px}
+#root .az-editor-shell .latex-output-container:not(.collapsed){width:clamp(280px,var(--ui-resizable-size,50%),58%);min-width:280px;max-width:58%}
+#root .az-editor-shell .editor-toolbar:empty{display:none}
+#root .az-editor-shell .ui-panel-header[data-role=plugin]{min-width:0;overflow:visible;flex-shrink:0;gap:6px;padding:6px 10px;flex-wrap:nowrap}
+#root .az-editor-shell .ui-panel-header[data-role=plugin]>.ui-list-content{min-width:0;overflow:hidden}
+#root .az-editor-shell [data-role=plugin-controls]{flex-shrink:0}
+#root .az-editor-shell .editor-main-container{min-height:0}
+#root .az-editor-shell .az-visual-tools{min-height:43px;padding:6px 10px;background:var(--az-work-bg);gap:3px;border-bottom:1px solid var(--az-work-line);scrollbar-width:thin}
+#root .az-editor-shell .az-visual-tools button,#root .az-editor-shell .az-visual-tools select{min-height:29px;border-color:transparent;border-radius:5px;background:transparent;font-size:12px}
+#root .az-editor-shell .az-visual-tools button:hover{background:var(--pico-primary-focus,#e9f2f0)}
+#root .az-editor-shell .az-visual-tools button:first-child{border-color:var(--az-work-line);font-weight:600;margin-inline-end:5px}
+#root .az-editor-shell .az-visual-tools>span{display:none}
+#root .az-editor-shell .cm-scroller{scroll-padding:20px}
+#root .az-editor-shell [data-role=output]{min-height:40px}
+#root .az-editor-shell .renderer-toolbar{width:100%;overflow-x:auto;overflow-y:hidden;flex:0 0 auto;min-height:40px;max-height:none;scrollbar-width:thin}
+#root .az-editor-shell .renderer-toolbar-content{width:max-content;min-width:100%;flex-wrap:nowrap}
+#root .az-editor-shell .renderer-toolbar-right{flex-shrink:0;flex-wrap:nowrap}
+#root .az-editor-shell>footer{display:flex;min-height:32px;height:auto;margin:0;gap:8px;padding:4px 12px;border-top:1px solid var(--az-work-line);background:var(--az-work-bg);overflow:visible}
+#root .az-editor-shell>footer>.footer-status{min-width:0;overflow:hidden}
+.az-tools-trigger{white-space:nowrap;font-size:12px}
+.az-tools-popover{background:var(--pico-background,#fff);color:var(--text-color,#202b37);border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:10px;padding:12px;box-shadow:0 10px 36px #162c431f;overflow:auto;max-height:calc(100dvh - 24px)}
+.az-tools-popover>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}
+.az-tools-popover .ui-toolbar-actions,.az-tools-popover .ui-button-group{flex-wrap:wrap;max-width:100%;overflow:visible}
+.az-tools-popover .plugin-toolbar{max-width:100%;overflow:auto}
+.az-tools-popover button{max-width:100%}
+/* The AI panel belongs to the workspace row, never to body padding. */
+.az-ai-dock{display:none;min-width:0;min-height:0;overflow:hidden}
+.az-ai-dock:has(.az-ai-panel){display:flex;flex:0 0 clamp(360px,32vw,480px)}
+.az-ai-panel.is-docked{position:relative;inset:auto;width:100%;min-width:0;min-height:0;z-index:auto;box-shadow:none;overflow:hidden;border-left:1px solid var(--pico-muted-border-color,#dfe5e8)}
+.az-ai-panel>header{width:100%;margin:0;padding:13px 16px;min-height:64px;flex:none;background:var(--pico-background,#fff);color:var(--text-color);border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8)}
+.az-ai-panel>header p{margin:3px 0 0;font-size:11px;color:var(--pico-muted-color,#64717b)}
+.az-ai-panel>header button{min-height:32px;min-width:32px}
+.az-ai-tabs{display:flex;flex:none;padding:0 12px;border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8);gap:14px}
+.az-ai-tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 5px;margin:0;color:var(--pico-muted-color,#64717b);font:500 12px/1.5 system-ui;cursor:pointer}
+.az-ai-tabs button[aria-pressed=true]{color:var(--text-color);border-bottom-color:var(--lab-teal,#087f79)}
+.az-ai-panel-body{min-height:0;min-width:0;overscroll-behavior:contain;padding:16px;gap:12px}
+.az-ai-panel-body [hidden]{display:none!important}
+.az-ai-panel-body h3{font-size:13px;margin:0 0 8px}
+.az-ai-panel-body label{font-size:12px;display:block;margin-bottom:10px}
+.az-ai-panel-body textarea,.az-ai-panel-body input:not([type=checkbox]),.az-ai-panel-body select{max-width:100%;min-width:0;font-size:13px;padding:9px;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:7px;background:var(--pico-background,#fff);color:var(--text-color);margin:5px 0 0}
+.az-ai-panel-body textarea{field-sizing:fixed;resize:vertical;min-height:90px}
+.az-ai-panel-body .az-fine-print{font-size:11px;line-height:1.7;margin:9px 0;color:var(--pico-muted-color,#64717b)}
+.az-ai-panel-body .button{font-size:12px;min-height:34px}
+.az-ai-overview{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0 16px;font-size:12px}
+.az-ai-overview .is-ready{color:var(--lab-teal,#087f79)}
+.az-ai-review-actions{flex:none;position:static;display:flex;flex-direction:column;gap:8px;margin:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--pico-muted-border-color,#dfe5e8);background:var(--pico-background,#fff)}
+.az-ai-review-actions>span{font-size:11px;color:var(--pico-muted-color,#64717b)}
+.az-ai-review-actions>div{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.az-ai-review-actions .button{min-height:36px;font-size:12px;margin:0}
+.az-ai-cancel{flex:none;margin:0 16px 12px}
+.az-ai-connections>details{margin:12px 0}
+.az-ai-connections .az-ai-start{margin-top:14px}
+.az-ai-panel .az-diff-body{max-height:50dvh}
+@media(min-width:1001px) and (max-width:1599px){#root .az-editor-body:has(.az-ai-panel) .latex-output-container,#root .az-editor-body:has(.az-ai-panel) .typst-output-container,#root .az-editor-body:has(.az-ai-panel) .sidebar-container{display:none}}
+@media(max-width:1000px){.az-ai-dock:has(.az-ai-panel){flex:1}#root .az-editor-body:has(.az-ai-panel)>.main-content{display:none}#root .az-editor-shell .sidebar-container{--ui-resizable-size:180px!important;--ui-resizable-min-size:160px!important}#root .az-editor-shell .header-center{display:none}}
+@media(max-width:760px){
+ #root .az-editor-shell>header[data-role=editor]{display:grid;grid-template-columns:auto 1fr;padding:8px;gap:8px}
+ #root .az-editor-shell .header-left{gap:5px}
+ #root .az-editor-shell .header-left>.button{display:none}
+ #root .az-editor-shell .az-editor-brand{font-size:15px;gap:4px}
+ #root .az-editor-shell .az-editor-brand img{width:24px;height:24px}
+ #root .az-editor-shell .header-right{justify-content:flex-end;width:100%;gap:3px;min-width:0}
+ #root .az-editor-shell .header-right .az-ai-trigger{padding:5px}
+ #root .az-editor-shell .az-ai-trigger>span{display:none}
+ #root .az-editor-shell .header-right .output-export-button,#root .az-editor-shell .header-settings-button{display:none}
+ #root .az-editor-shell>.lab-cloud-status{padding:6px 8px;gap:6px;max-height:20dvh;overflow:auto}
+ #root .az-editor-shell .az-local-status>strong{font-size:10px;flex:1;min-width:120px}
+ #root .az-editor-shell .az-local-status>button{margin-left:auto;max-width:54%;white-space:normal;font-size:10px}
+ #root .az-editor-shell .main-content{display:flex;flex-direction:column}
+ #root .az-editor-shell .main-content[data-az-pane=files]>.sidebar-container{--ui-resizable-size:100%!important;--ui-resizable-min-size:0px!important;--ui-resizable-max-size:100%!important;flex:1;width:100%;min-width:0;max-width:100%}
+ #root .az-editor-shell .main-content[data-az-pane=pdf] .latex-output-container{--ui-resizable-size:100%!important;--ui-resizable-min-size:0px!important;--ui-resizable-max-size:100%!important;flex:1;width:100%;min-width:0;max-width:100%}
+ #root .az-editor-shell>footer .project-type-badge{display:none}
+ #root .az-editor-shell>footer{padding:4px 8px;flex-wrap:wrap;min-height:30px}
+ #root .az-editor-shell .ui-panel-header[data-role=plugin]{padding:4px 8px}
+ .az-ai-panel.is-docked{border-left:0}
+ .az-ai-panel>header{min-height:56px;padding:10px 14px}
+}
+/* About is a product page: value first, a compact feature comparison, licenses last. */
+.az-about{font:14px/1.65 system-ui,sans-serif;color:var(--text-color,#202b37)}
+.az-about-intro{padding:8px 0 22px}
+.az-about-kicker{color:var(--lab-teal,#087f79);font-size:12px;font-weight:650;letter-spacing:.02em}
+.az-about .az-about-intro h2{font-size:clamp(22px,3vw,32px);line-height:1.25;letter-spacing:-.035em;margin:8px 0 10px}
+.az-about-intro p{font-size:14px;max-width:620px;margin:0;color:var(--pico-muted-color,#64717b)}
+.az-benefit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-bottom:28px;border-top:1px solid var(--pico-muted-border-color,#dfe5e8)}
+.az-benefit-grid section{padding:18px 0;border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8)}
+.az-benefit-grid h3{font-size:14px;margin:0 0 6px}
+.az-benefit-grid p{font-size:12px;line-height:1.75;margin:0;color:var(--pico-muted-color,#64717b)}
+.az-about>h2{font-size:19px;margin:12px 0}
+.az-about .az-comparison{min-width:830px;font-size:11px;line-height:1.6}
+.az-about .az-comparison caption{text-align:start;font-size:12px;color:var(--pico-muted-color,#64717b);padding:0 0 12px}
+.az-about .az-comparison th,.az-about .az-comparison td{padding:12px 10px;border-color:var(--pico-muted-border-color,#dfe5e8);width:20%}
+.az-about .az-comparison thead{background:var(--pico-secondary-background,#f4f7f6)}
+.az-about .az-comparison tbody td:nth-child(2){background:color-mix(in srgb,var(--lab-teal,#087f79) 6%,transparent);font-weight:550}
+.az-about .az-comparison thead th:nth-child(2){color:var(--lab-teal,#087f79)}
+.az-about-details{padding:14px 0;border-top:1px solid var(--pico-muted-border-color,#dfe5e8);margin:14px 0 0;font-size:12px}
+.az-about-details summary{cursor:pointer;font-weight:550;color:var(--text-color)}
+.az-about-details p{line-height:1.8;margin:12px 0 0;color:var(--pico-muted-color,#64717b)}
+.az-about-links{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;font-size:11px;margin:16px 0 8px}
+@media(max-width:600px){.az-benefit-grid{grid-template-columns:1fr}.az-about-intro{padding-top:0}.az-benefit-grid section{padding:14px 0}}
+.az-insert-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+.az-insert-options button{margin:0;padding:9px 12px;font-size:12px;text-align:start;min-height:36px;background:transparent;color:inherit;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:5px}
+.az-insert-options button:hover{background:var(--pico-primary-focus,#e8f2ee)}
+@media(max-width:760px){#root .az-editor-shell .az-visual-tools{gap:2px;padding:5px 6px}#root .az-editor-shell .az-visual-tools button,#root .az-editor-shell .az-visual-tools select{padding-inline:6px;font-size:11px}}
+#root .az-ai-panel>footer.az-ai-review-actions{display:flex;flex-direction:column;position:static;inset:auto;width:100%;height:auto;min-height:88px;flex:0 0 auto;grid-row:auto;gap:8px;margin:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));box-sizing:border-box;line-height:1.5;border-top:1px solid var(--pico-muted-border-color,#dfe5e8);background:var(--pico-background,#fff);z-index:auto}
+#root .az-ai-review-actions .button{height:auto;min-height:36px;margin:0}
+#root .az-editor-shell .az-editor-brand{display:flex}
+.az-error-help{margin:10px 0;font-size:12px;line-height:1.7}
+.az-error-help p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#root .az-editor-shell .az-output-stale{flex:none;margin:0;padding:8px 12px;background:var(--pico-primary-focus,#fff4d5);color:var(--text-color);font-size:11px;line-height:1.5;border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8)}
+@media(max-width:760px){#root .az-editor-shell .header-right .output-export-button{display:inline-flex}#root .az-editor-shell .header-settings-button{display:inline-flex}#root .az-editor-shell .header-right .ui-control-cluster{flex-shrink:0}}
+.az-ai-panel>header [data-ai-close]{margin-inline-start:auto}
+#root .az-ai-panel .button.primary{background:var(--lab-teal,#087f79);border-color:var(--lab-teal,#087f79);color:#fff}
+@media(max-width:360px){#root .az-editor-shell>header[data-role=editor]{grid-template-columns:minmax(0,1fr)}#root .az-editor-shell .header-right{justify-content:flex-start}}
+[data-theme-mode=dark] .az-about-intro p,[data-theme-mode=dark] .az-benefit-grid p,[data-theme-mode=dark] .az-about-details p,[data-theme-mode=dark] .az-about .az-comparison caption,[data-theme-mode=dark] .az-ai-panel-body .az-fine-print{color:#b6c0ca}

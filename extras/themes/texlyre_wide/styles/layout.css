@@ -127,7 +127,7 @@
 	background-color: var(--pico-background);
 }
 
-[data-layout="texlyre-wide"] footer {
+[data-layout="texlyre-wide"] .app-container > footer {
 	grid-row: 3;
 	background-color: transparent;
 	margin: 0;

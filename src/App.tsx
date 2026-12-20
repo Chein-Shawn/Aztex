@@ -48,6 +48,7 @@ import './styles/components/settings.css';
 import './styles/components/splash-screen.css';
 import './styles/components/privacy.css';
 import './styles/vocaldive-lab.css';
+import './styles/aztex-workspace.css';
 import AppRouter from './components/app/AppRouter';
 import AppBootstrap from './components/app/AppSettingBootrap';
 import PasswordModal from './components/auth/PasswordModal';

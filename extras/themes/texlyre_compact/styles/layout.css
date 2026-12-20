@@ -202,7 +202,7 @@
 	color: var(--editor-text);
 }
 
-[data-layout="texlyre-compact"] footer {
+[data-layout="texlyre-compact"] .app-container > footer {
 	grid-row: 3;
 	display: flex;
 	align-items: center;
@@ -220,7 +220,7 @@
 	z-index: var(--z-sticky);
 }
 
-[data-layout="texlyre-compact"] footer .footer-status {
+[data-layout="texlyre-compact"] .app-container > footer .footer-status {
 	display: inline-flex;
 	align-items: center;
 	gap: 5px;
@@ -228,7 +228,7 @@
 	flex: 0 1 auto;
 }
 
-[data-layout="texlyre-compact"] footer .footer-status > .ui-badge {
+[data-layout="texlyre-compact"] .app-container > footer .footer-status > .ui-badge {
 	height: 21px;
 	min-height: 21px;
 	margin: 0;
@@ -238,7 +238,7 @@
 	white-space: nowrap;
 }
 
-[data-layout="texlyre-compact"] footer .texlyre-info {
+[data-layout="texlyre-compact"] .app-container > footer .texlyre-info {
 	position: relative;
 	display: inline-flex;
 	align-items: center;
@@ -259,7 +259,7 @@
 	left: var(--compact-footer-controls-right);
 }
 
-[data-layout="texlyre-compact"] footer:has(.footer-chat) {
+[data-layout="texlyre-compact"] .app-container > footer:has(.footer-chat) {
 	padding-inline-end: calc(
 		var(--compact-footer-controls-right) +
 		var(--compact-footer-chat-current-width) +
@@ -293,7 +293,7 @@
 	);
 }
 
-[data-layout="texlyre-compact"] footer:has(.footer-chat) .footer-links-toggle {
+[data-layout="texlyre-compact"] .app-container > footer:has(.footer-chat) .footer-links-toggle {
 	display: inline-flex;
 }
 
@@ -452,7 +452,7 @@
 		display: none;
 	}
 
-	[data-layout="texlyre-compact"] footer:has(.footer-chat) {
+	[data-layout="texlyre-compact"] .app-container > footer:has(.footer-chat) {
 		padding-inline-end: calc(
 			var(--compact-footer-controls-right) +
 			var(--compact-footer-chat-current-width)
@@ -466,7 +466,7 @@
 	display: none;
 }
 
-[data-layout="texlyre-compact"] footer:not(:has(.footer-chat)) .footer-links {
+[data-layout="texlyre-compact"] .app-container > footer:not(:has(.footer-chat)) .footer-links {
 	display: inline-flex;
 	align-items: center;
 	gap: 4px;

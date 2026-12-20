@@ -1,3 +1,4 @@
+import WorkspaceMenu from '../common/WorkspaceMenu';
 import LocalWorkspaceBar from '../lab/LocalWorkspaceBar';
 import {isLocalWorkspace} from '../lab/localWorkspaceIndex';
 import {mergeProjectMetadata} from '../../utils/projectMetadataUtils';
@@ -807,7 +808,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 	}
 
 	return (
-		<div className='app-container'>
+		<div className='app-container az-editor-shell'>
 			{isOfflineMode && !hideOfflineBanner && <OfflineBanner />}
 			{!cloudProject(docUrl) && <ServiceStatusBanner />}
 			<QuotaBanner />
@@ -818,10 +819,10 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 			)}
 			<header data-role='editor'>
 				<div className='header-left ui-actions'>
-					{cloudProject(docUrl) && <a className='az-editor-brand' href={`${__BASE_PATH__}/`} onClick={e=>{e.preventDefault();onBackToProjects();}}><img src={`${__BASE_PATH__}/aztex-icon-192.png`} alt=''/>Aztex</a>}
+					{<a className='az-editor-brand' href={`${__BASE_PATH__}/`} onClick={e=>{e.preventDefault();onBackToProjects();}}><img src={`${__BASE_PATH__}/aztex-icon-192.png`} alt=''/>Aztex</a>}
 					<button type='button' className='button' onClick={onBackToProjects}>
 						<ProjectsIcon />
-						{t(cloudProject(docUrl)?'Reports':'Projects')}
+						{t('Reports')}
 					</button>
 				</div>
 				<div className='header-center'>
@@ -869,6 +870,8 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 					{CompileButtons()}
 					<LocalAIConnect id={docUrl.slice(4)}/>
 
+					<SettingsButton className='header-settings-button' />
+					<WorkspaceMenu label={t('Workspace options')} compact>
 					{!cloudProject(docUrl) && !isLocalWorkspace(docUrl.slice(4)) && <ShareProjectButton
 						className='header-share-button'
 						onOpenShareModal={() => setShowShareModal(true)}
@@ -885,7 +888,6 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 						className='header-collab-status'
 						docUrl={docUrl}
 					/>}
-					<SettingsButton className='header-settings-button' />
 					{cloudProject(docUrl) ? <button className='button' onClick={onLogout}>{t('Sign out')}</button> : <UserDropdown
 						username={user?.username==='This device'?t('This device'):user?.username || ''}
 						onLogout={onLogout}
@@ -898,10 +900,12 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 						onOpenUpgrade={() => setShowGuestUpgradeModal(true)}
 						isGuest={isGuest}
 					/>}
+					</WorkspaceMenu>
 				</div>
 			</header>
 			{cloudProject(docUrl) ? <CloudBar id={docUrl.slice(4)}/> : isLocalWorkspace(docUrl.slice(4)) ? <LocalWorkspaceBar id={docUrl.slice(4)}/> : <ReportGuide editor onShare={() => setShowShareModal(true)} />}
 
+			<div className='az-editor-body'>
 			{doc?.documents && (
 				<FileDocumentController
 					documents={doc?.documents || []}
@@ -917,6 +921,8 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 				/>
 			)}
 
+			<div id='aztex-ai-dock' className='az-ai-dock'/>
+			</div>
 			<footer>
 				<div className='footer-status ui-actions'>
 					<div className='project-type-badge ui-badge' data-variant='label'>

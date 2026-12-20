@@ -201,7 +201,7 @@ body:has([data-layout="texlyre-mobile"]) .texlyre-mobile-nav {
 	padding-right: max(0px, env(safe-area-inset-right));
 }
 
-[data-layout="texlyre-mobile"] footer .texlyre-info {
+[data-layout="texlyre-mobile"] .app-container > footer .texlyre-info {
 	display: block;
 }
 
@@ -212,7 +212,7 @@ body:has([data-layout="texlyre-mobile"]) .texlyre-mobile-nav {
 	display: none;
 }
 
-[data-layout="texlyre-mobile"] footer .footer-status {
+[data-layout="texlyre-mobile"] .app-container > footer .footer-status {
 	display: none;
 }
 

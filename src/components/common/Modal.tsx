@@ -36,7 +36,7 @@ const Modal: React.FC<ModalProps> = ({
 	useEffect(() => {
 		const handleEscape = (event: KeyboardEvent) => {
 			if (event.key === 'Escape') {
-				if (document.querySelector('.popover-panel')) return;
+				if (document.querySelector('.popover-panel:not([data-popover-hidden])')) return;
 				onClose();
 			}
 		};

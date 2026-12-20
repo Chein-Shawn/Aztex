@@ -1,5 +1,6 @@
 // extras/loggers/latex_visualizer/LaTeXVisualizer.tsx
 import { t } from '@/i18n';
+import {explainLatexError} from '@/components/lab/latexErrorHelp';
 import type React from 'react';
 import { useEffect, useState } from 'react';
 
@@ -116,7 +117,7 @@ const LaTeXVisualizer: React.FC<LoggerProps> = ({ log, onLineClick }) => {
 					</div>
 				) : (
 					<ul className='log-diagnostic-list ui-list' data-gap='md'>
-						{filteredErrors.map((error, index) => (
+						{filteredErrors.map((error, index) => { const help=explainLatexError(error);return (
 							<li
 								key={index}
 								className={`log-diagnostic-item ${error.type} ${error.line ? 'clickable' : ''}`}
@@ -172,8 +173,11 @@ const LaTeXVisualizer: React.FC<LoggerProps> = ({ log, onLineClick }) => {
 										{error.lineContent}
 									</pre>
 								)}
+                                {help&&<div className='az-error-help'><p>{help.explain}</p>{help.hint&&<p>{help.hint}</p>}</div>}
+                                {error.type==='error'&&<button className={`button${help?.mechanical?' primary':''}`} type='button' onClick={event=>{event.stopPropagation();document.dispatchEvent(new CustomEvent('aztex-ai-fix-error',{detail:{message:[error.file,error.line&&`Line ${error.line}`,error.fullMessage||error.message,error.lineContent].filter(Boolean).join('\n')}}));}}>{t(help?.mechanical?'Fix this automatically':'Ask AI to fix this')}</button>}
+
 							</li>
-						))}
+						);})}
 					</ul>
 				)}
 			</div>

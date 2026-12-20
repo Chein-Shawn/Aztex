@@ -19,8 +19,8 @@ export function subscribeLocalAI(listener:()=>void){
   if(channel)channel.onmessage=event=>{if(event.data?.disconnect){sessionStorage.removeItem(KEY);setLocalAIReady(false);}else if(typeof event.data?.token==='string')rememberLocalAI(event.data.token);};
   window.addEventListener(EVENT,listener);return()=>{channel?.close();window.removeEventListener(EVENT,listener);};
 }
-export async function localAIRequest(path:string,token=localAIToken(),body?:unknown){
-  const response=await fetch(`${AI_ENDPOINT}${path}`,{method:body===undefined?'GET':'POST',cache:'no-store',signal:AbortSignal.timeout(path==='/repair'?660000:35000),headers:{Authorization:`Bearer ${token}`,...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
+export async function localAIRequest(path:string,token=localAIToken(),body?:unknown,signal?:AbortSignal){
+  const response=await fetch(`${AI_ENDPOINT}${path}`,{method:body===undefined?'GET':'POST',cache:'no-store',signal:signal?AbortSignal.any([signal,AbortSignal.timeout(path==='/repair'?660000:35000)]):AbortSignal.timeout(path==='/repair'?660000:35000),headers:{Authorization:`Bearer ${token}`,...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
   const value=await response.json();if(!response.ok)throw new Error(value.error||'Could not connect to the local Codex helper');return value;
 }
 export async function downloadMacAISetup(project?:string,provider='codex'){

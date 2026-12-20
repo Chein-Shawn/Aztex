@@ -50,7 +50,7 @@ test("the browser's built-in model repairs with no pairing, no account and no ne
     await screen.findByText("Chrome's built-in AI · no install, no account");
     // No helper to install: the Mac download step is not offered at all.
     expect(screen.queryByText('Download and start the assistant')).toBeNull();
-    expect(screen.getByText('Use an AI tool on this Mac')).toBeTruthy();
+    expect(screen.getByText('Use a local AI tool')).toBeTruthy();
     const run=await screen.findByText('Fix compilation with AI',{selector:'button.button.primary'});
     await waitFor(()=>expect(run).toBeEnabled());
     fireEvent.click(run);
@@ -120,4 +120,42 @@ test('the drawer closes while a request is still running, and on Escape',async()
     fireEvent.keyDown(document, {key:'Escape'});
     expect(screen.queryByRole('dialog')).toBeNull();
   } finally {delete (globalThis as any).LanguageModel;}
+});
+
+test('uses the workspace dock; a canceled late model reply cannot revive the review',async()=>{
+  global.fetch=jest.fn(async()=>({ok:false,json:async()=>({})} as Response)) as any;
+  let answer:((value:string)=>void)|undefined;
+  (globalThis as any).LanguageModel={availability:async()=>'available',create:async()=>({prompt:()=>new Promise<string>(resolve=>{answer=resolve;}),destroy(){}})};
+  const dock=document.createElement('div');dock.id='aztex-ai-dock';document.body.append(dock);
+  try{
+    render(<LocalAIConnect id='report-id'/>);
+    act(()=>compileResultService.publish({status:1,log:'! Undefined control sequence.',logType:'latex',startedAt:Date.now()}));
+    fireEvent.click(screen.getByRole('button',{name:'Fix compilation with AI'}));
+    const panel=within(await screen.findByRole('dialog'));
+    expect(dock).toContainElement(screen.getByRole('dialog'));
+    await waitFor(()=>expect(panel.getByRole('button',{name:'Fix compilation with AI'})).toBeEnabled());
+    fireEvent.click(panel.getByRole('button',{name:'Fix compilation with AI'}));
+    await waitFor(()=>expect(answer).toBeDefined());
+    fireEvent.click(panel.getByRole('button',{name:'Cancel request'}));
+    await act(async()=>answer?.('Late repair\n<<<FILE main.tex\n<<<FIND\nOriginal source\n<<<REPLACE\nCorrected source\n<<<END'));
+    expect(screen.queryByText('Late repair')).toBeNull();
+    expect(screen.queryByRole('button',{name:'Apply and recompile'})).toBeNull();
+    expect(panel.getByText('Request canceled. Your files are unchanged.')).toBeVisible();
+    fireEvent.click(panel.getByRole('button',{name:'Close'}));
+    expect(dock).toBeEmptyDOMElement();
+  }finally{delete (globalThis as any).LanguageModel;dock.remove();}
+});
+
+test('closing during preparation prevents source from being sent to the helper',async()=>{
+  const fetchMock=jest.fn(async(url:any)=>({ok:true,json:async()=>String(url).endsWith('/providers')?{codex:{installed:true}}:String(url).endsWith('/account')?{state:'ready'}:{ok:true}} as Response));global.fetch=fetchMock;
+  render(<LocalAIConnect id='report-id'/>);
+  act(()=>compileResultService.publish({status:1,log:'Missing brace',logType:'latex',startedAt:Date.now()}));
+  fireEvent.click(screen.getByRole('button',{name:'Fix compilation with AI'}));
+  fireEvent.change(screen.getByLabelText('Temporary pairing code'),{target:{value:'temporary-pairing-code-for-cancel-test'}});
+  await waitFor(()=>expect(screen.getByLabelText('Requested changes')).toBeEnabled());
+  fireEvent.change(screen.getByLabelText('Requested changes'),{target:{value:'Repair the error'}});
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button',{name:'Ask AI for suggested edits'}));
+  fireEvent.click(screen.getByLabelText('Close'));
+  await act(async()=>{await Promise.resolve();await Promise.resolve();});
+  expect(fetchMock.mock.calls.some(([url])=>String(url).endsWith('/repair'))).toBe(false);
 });

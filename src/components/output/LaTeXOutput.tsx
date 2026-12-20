@@ -23,7 +23,7 @@ import type { LaTeXOutputFormat } from '../../types/latex';
 import type { SourceMapClickMode } from '../../types/sourceMap';
 import type { FileNode } from '../../types/files';
 import ResizablePanel from '../common/ResizablePanel';
-import LaTeXCompileButton from './LaTeXCompileButton';
+import WorkspaceMenu from '../common/WorkspaceMenu';
 import SourceMapFloatingButton from './SourceMapFloatingButton';
 import {
 	isLatexFile,
@@ -490,61 +490,19 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 							className='ui-status-dot'
 							style={{ backgroundColor: indicatorColor }}
 						/>
-						{t('Log')}
+						{t('Errors and log')}
 					</button>
 
-					{currentView === 'output' && (
-						<>
-							<button
-								type='button'
-								className={`ui-tab ${
-									currentView === 'output' && effectiveFormat === 'pdf'
-										? 'active'
-										: ''
-								}`}
-								onClick={() => handleTabSwitch('pdf')}
-							>
-								{t('PDF')}
-							</button>
-
-							<button
-								type='button'
-								className={`ui-tab ${
-									currentView === 'output' && effectiveFormat === 'canvas-pdf'
-										? 'active'
-										: ''
-								}`}
-								onClick={() => handleTabSwitch('canvas-pdf')}
-							>
-								{t('Canvas (PDF)')}
-							</button>
-						</>
-					)}
-
-					{currentView === 'log' && (
-						<button
-							type='button'
-							className='ui-tab'
-							onClick={() => toggleOutputView()}
-							disabled={!hasAnyOutput}
-						>
-							{t('Output')}
-						</button>
-					)}
+					<button type='button' className={`ui-tab ${currentView === 'output' ? 'active' : ''}`} aria-pressed={currentView==='output'} disabled={!hasAnyOutput} onClick={()=>{if(currentView==='log')toggleOutputView();}}>{t('PDF preview')}</button>
 				</div>
+                <WorkspaceMenu label={t('Preview options')} compact>
+                  <button className='button' type='button' disabled={!hasAnyOutput} onClick={()=>{handleTabSwitch('pdf');if(currentView==='log')toggleOutputView();}}>{t('PDF')}</button>
+                  <button className='button' type='button' disabled={!hasAnyOutput} onClick={()=>{handleTabSwitch('canvas-pdf');if(currentView==='log')toggleOutputView();}}>{t('Canvas (PDF)')}</button>
+                </WorkspaceMenu>
 
-				<LaTeXCompileButton
-					dropdownKey='latex-output-dropdown'
-					className='output-compile-button'
-					selectedDocId={selectedDocId}
-					documents={documents}
-					onNavigateToLinkedFile={onNavigateToLinkedFile}
-					onExpandLatexOutput={onExpandLatexOutput}
-					linkedFileInfo={linkedFileInfo}
-					shouldNavigateOnCompile={false}
-				/>
 			</div>
 
+			{logIndicator==='error'&&hasAnyOutput&&<p className='az-output-stale' role='status'>{t('Compilation failed. PDF preview shows the last successful version.')}</p>}
 			{!compileLog && !hasAnyOutput ? (
 				<div className='empty-state ui-empty-state'>
 					<p>

@@ -1,5 +1,6 @@
 // src/components/common/PluginHeader.tsx
 import React from 'react';
+import WorkspaceMenu from './WorkspaceMenu';
 import type { Awareness } from 'y-protocols/awareness';
 
 import { useHeaderVisibility } from '../../hooks/useHeaderVisibility';
@@ -16,6 +17,7 @@ interface PluginHeaderProps {
 	pluginVersion?: string;
 	tooltipInfo?: string | string[];
 	controls?: React.ReactNode;
+	controlsLabel?: string;
 	alwaysVisible?: boolean;
 	onNavigateToLinkedFile?: () => void;
 	linkedFileInfo?: {
@@ -97,6 +99,7 @@ export const PluginHeader: React.FC<PluginHeaderProps> = ({
 	pluginVersion,
 	tooltipInfo,
 	controls,
+	controlsLabel,
 	alwaysVisible = false,
 	onNavigateToLinkedFile,
 	linkedFileInfo,
@@ -170,7 +173,7 @@ export const PluginHeader: React.FC<PluginHeaderProps> = ({
 			{(awareness || controls) && (
 				<div className='ui-toolbar-actions' data-role='plugin-controls'>
 					{awareness && <CollaboratorAvatars awareness={awareness} />}
-					{controls}
+					{controlsLabel ? <WorkspaceMenu label={controlsLabel}>{controls}</WorkspaceMenu> : controls}
 				</div>
 			)}
 		</div>

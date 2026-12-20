@@ -8,7 +8,7 @@ Read [architecture and ownership](docs/VOCALDIVE_ARCHITECTURE.md) for flows, lim
 
 ## Build
 
-Node 24.13.1+, Corepack/pnpm. `pnpm install --frozen-lockfile`, then `node scripts/build-vocaldive.mjs`. Build output is `dist/`, base `/latex/`, with `source.zip` containing corresponding modified source. Do not deploy with `VITE_LAB_OFFLINE=1`. The synthetic GitHub override is accepted only in Vite development mode and is eliminated from production builds.
+Node 24.13.1+, Corepack/pnpm. `pnpm install --frozen-lockfile`, then `node scripts/build-vocaldive.mjs`. Build output is `dist/`, base `/AzTex/`, with `source.zip` containing corresponding modified source. Do not deploy with `VITE_LAB_OFFLINE=1`. The synthetic GitHub override is accepted only in Vite development mode and is eliminated from production builds.
 
 ## Development tests
 
@@ -18,4 +18,4 @@ Node 24.13.1+, Corepack/pnpm. `pnpm install --frozen-lockfile`, then `node scrip
 
 The superconductivity report template uses placeholder authors/group/date. The original red-covered cover photo is retained and image metadata removed; two identifying group-label photos are replaced. Fonts include their licenses. The original user report is not changed.
 
-The optional `local-ai/` helper uses the official Codex CLI with the user's ChatGPT login, requires a temporary pairing token, and returns proposals for review. It rejects API-key accounts. Claude Code browser-helper integration remains unimplemented.
+The optional `local-ai/` helper uses the official Codex CLI with the user's ChatGPT login, requires a temporary pairing token, and returns proposals for review. It rejects API-key accounts. Other personal-provider paths and device limits are documented in local-ai/README.md and docs/PROGRESS.md.

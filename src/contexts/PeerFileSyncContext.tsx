@@ -790,9 +790,7 @@ export const FileSyncProvider: React.FC<FileSyncProviderProps> = ({
 
 	const enableSync = useCallback(() => {
 		moduleLog.info('Enabling file sync');
-		peerFileSyncService.showSuccessNotification(t('File sync enabled'), {
-			duration: 2000,
-		});
+
 		if (enableSyncTimeoutRef.current)
 			clearTimeout(enableSyncTimeoutRef.current);
 		enableSyncTimeoutRef.current = setTimeout(performSync, 1000);
@@ -822,9 +820,7 @@ export const FileSyncProvider: React.FC<FileSyncProviderProps> = ({
 			}
 		});
 
-		peerFileSyncService.showInfoNotification(t('File sync disabled'), {
-			duration: 2000,
-		});
+
 	}, []);
 
 	useEffect(() => {

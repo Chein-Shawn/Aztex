@@ -38,7 +38,7 @@
 .header-center .logo { height: 24px; opacity: .6; }
 .header-compile-button .compile-button { background: var(--lab-teal); color: white; gap: .5rem; }
 .lab-compile-label { white-space: nowrap; font-size: .8rem; }
-.app-container footer { min-height: 36px; }
+.app-container > footer { min-height: 36px; }
 button:focus-visible, a:focus-visible { outline: 3px solid #19a8a0; outline-offset: 3px; }
 @media (max-width: 1000px) { .lab-guide-heading { align-items: flex-start; flex-direction: column; } .lab-guide-editor .lab-guide-heading { flex-direction: row; align-items: center; } .lab-guide-grid { gap: 1rem; } }
 @media (max-width: 680px) { .lab-guide { margin: .75rem; padding: 1rem; } .lab-guide-grid { grid-template-columns: 1fr; } .lab-guide-editor { margin: 0; padding: .6rem; } .lab-guide-editor .lab-guide-grid { max-height: 35vh; overflow-y: auto; } .lab-actions { flex-wrap: wrap; } .lab-auth-intro { margin: 1.5rem auto; } .app-container > header { padding-inline: .5rem; } .lab-compile-label { display: none; } }
@@ -459,7 +459,7 @@ html,body,#root{height:100%;height:100dvh;min-height:0;width:100%;overflow:hidde
 /* Only push the layout when there is room left for the editor and the PDF.
    On a narrower window the drawer floats instead, because squeezing the editor
    to a few characters per line is worse than covering part of the preview. */
-@media (min-width:1280px){body.az-ai-open .app-container{padding-right:min(440px,100vw);transition:padding-right .15s ease}}
+
 /* The file name labels a diff; it is not a page heading. */
 .az-ai-panel-body .lab-review-file h3{margin:.75rem 0 .35rem;font-size:var(--font-size-caption,.82rem);font-weight:600;font-family:var(--pico-font-family-monospace,ui-monospace,Menlo,monospace);color:var(--text-muted,var(--pico-muted-color,rgba(127,127,127,.95)))}
 .az-ai-panel-body .lab-review-file:first-of-type h3{margin-top:.25rem}

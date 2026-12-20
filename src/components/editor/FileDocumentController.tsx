@@ -1,5 +1,6 @@
 // src/components/editor/FileDocumentController.tsx
 import type React from 'react';
+import {t} from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 
 import { createNamedLogger } from '@/logging';
@@ -208,7 +209,7 @@ const FileDocumentControllerContent: React.FC<FileDocumentControllerProps> = ({
 					: undefined
 			}
 		>
-			<nav className="az-mobile-panes" aria-label="工作區切換">{[["files","檔案"],["edit","編輯"],["pdf","PDF"]].map(([pane,label])=><button key={pane} aria-pressed={mobilePane===pane} onClick={()=>setMobilePane(pane)}>{label}</button>)}</nav>
+			<nav className="az-mobile-panes" aria-label={t("Workspace panels")}>{[["files","Files"],["edit","Edit"],["pdf","PDF"]].map(([pane,label])=><button key={pane} aria-pressed={mobilePane===pane} onClick={()=>setMobilePane(pane)}>{t(label)}</button>)}</nav>
 			<EditorSidebar
 				activeView={navigation.activeView}
 				sidebarWidth={layout.sidebarWidth}
