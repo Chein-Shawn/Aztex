@@ -61,24 +61,44 @@ async function runChatTurn(selectors, prompt, attachment) {
   if (send && !send.disabled) send.click();
   else composer.dispatchEvent(new KeyboardEvent('keydown', {bubbles: true, key: 'Enter', code: 'Enter', keyCode: 13, which: 13}));
 
-  // The reply is finished when its text stops growing for two seconds.
+  // Knowing when the reply is finished is the whole difficulty. Text that stops
+  // growing is not enough on its own: a model pauses mid-answer to think, and a
+  // two second lull inside a long code block looks exactly like the end. Every
+  // one of these chats shows a stop button while it is generating, so that is
+  // the authority; the settle window is only the fallback for when the stop
+  // button cannot be found, and it is long enough to sit through a pause.
+  const generating = () => Boolean(pick(selectors.stop || []));
   const replyDeadline = Date.now() + 240000;
-  let text = '', stableSince = 0;
+  let text = '', best = '', stableSince = 0, sawGenerating = false;
+
   for (;;) {
     await wait(700);
+    const streaming = generating();
+    if (streaming) sawGenerating = true;
+
     const turns = document.querySelectorAll(selectors.turns.join(','));
     if (turns.length > before) {
-      const latest = (turns[turns.length - 1].innerText || '').trim();
-      if (latest && latest === text) {
-        if (!stableSince) stableSince = Date.now();
-        if (Date.now() - stableSince > 2000) return text;
-      } else {
-        text = latest;
-        stableSince = 0;
+      // Take the longest of the new turns, not simply the last: some sites put
+      // a reasoning panel after the answer, and an empty one would win.
+      for (let i = before; i < turns.length; i++) {
+        const candidate = (turns[i].innerText || '').trim();
+        if (candidate.length > (text || '').length) text = candidate;
       }
+      if (text.length > best.length) best = text;
     }
+
+    if (text && text === best && !streaming) {
+      if (!stableSince) stableSince = Date.now();
+      // Once the stop button has been seen and is gone, the answer is complete.
+      const settled = sawGenerating ? 1200 : 6000;
+      if (Date.now() - stableSince > settled) return best;
+    } else {
+      stableSince = 0;
+    }
+
     if (Date.now() > replyDeadline) {
-      if (text) return text;
+      // A long answer that is still arriving is worth more than an error.
+      if (best) return best;
       throw new Error('The chat did not answer in time.');
     }
   }

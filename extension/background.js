@@ -30,7 +30,7 @@ async function repair({provider: name, prompt, pdf}) {
   const [result] = await chrome.scripting.executeScript({
     target,
     func: (selectors, text, attachment) => runChatTurn(selectors, text, attachment),
-    args: [{composer: provider.composer, send: provider.send, turns: provider.turns}, prompt, pdf || null],
+    args: [{composer: provider.composer, send: provider.send, turns: provider.turns, stop: provider.stop || []}, prompt, pdf || null],
   });
   if (typeof result?.result !== 'string' || !result.result.trim()) throw new Error('The chat returned nothing readable.');
   return {reply: result.result, provider: name};

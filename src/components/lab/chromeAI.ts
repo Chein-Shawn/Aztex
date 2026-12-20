@@ -63,11 +63,13 @@ export interface ChromeAIRequest {
   files:SourceFile[];
   log:string;
   request?:string;
+  // Engine and file inventory: the causes that are not in the source.
+  context?:string;
   signal?:AbortSignal;
   onDownload?(fraction:number):void;
 }
 
-export async function chromeAIRepair({files,log,request,signal,onDownload}:ChromeAIRequest):Promise<ContractResult> {
+export async function chromeAIRepair({files,log,request,context,signal,onDownload}:ChromeAIRequest):Promise<ContractResult> {
   const model=api();
   if(!model)throw new Error('This browser has no built-in AI model.');
   const session=await model.create({
@@ -81,6 +83,7 @@ export async function chromeAIRepair({files,log,request,signal,onDownload}:Chrom
     const tail=log.slice(-4000);
     const build=(chosen:SourceFile[])=>[
       request?.trim()?`Request: ${request.trim()}`:'Fix the LaTeX compilation errors below.',
+      ...(context?[context]:[]),
       '',
       'Compiler log (end):',
       tail,

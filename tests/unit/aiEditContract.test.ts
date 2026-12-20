@@ -60,3 +60,64 @@ test('the contract and the source listing use the same markers',()=>{
   expect(EDIT_CONTRACT).toContain('<<<FILE');
   expect(describeSources([main])).toBe(`<<<FILE main.tex\n${main.content}`);
 });
+
+describe('the second half of the answer: what no edit can fix',()=>{
+  const files=[{path:'main.tex',content:'\\setCJKmainfont{Noto Serif CJK TC}\n\\begin{document}\nhi\n\\end{document}'}];
+
+  test('notes and edits come back together, each in its own place',()=>{
+    const result=parseContractReply([
+      'The font is not available here.',
+      '<<<FILE main.tex',
+      '<<<FIND',
+      '\\setCJKmainfont{Noto Serif CJK TC}',
+      '<<<REPLACE',
+      '\\setCJKmainfont{AR PL UMing TW}',
+      '<<<END',
+      '<<<NOTES',
+      'Noto Serif CJK TC is not in this TeX distribution.',
+      '',
+      'Install it locally, or keep the substitute above.',
+      '<<<END',
+    ].join('\n'),files);
+    expect(result.explanation).toBe('The font is not available here.');
+    expect(result.edits).toHaveLength(1);
+    expect(result.edits[0].content).toContain('AR PL UMing TW');
+    expect(result.notes).toContain('not in this TeX distribution');
+    expect(result.notes).toContain('Install it locally');
+  });
+
+  test('notes alone are a real answer, with no edit at all',()=>{
+    const result=parseContractReply('I cannot fix this in the source.\n<<<NOTES\nThe engine must be xelatex.\n<<<END',files);
+    expect(result.edits).toHaveLength(0);
+    expect(result.notes).toBe('The engine must be xelatex.');
+    expect(result.explanation).toBe('I cannot fix this in the source.');
+  });
+
+  test('notes before the edits are found just the same',()=>{
+    const result=parseContractReply([
+      '<<<NOTES','Upload the missing figure.','<<<END',
+      '<<<FILE main.tex','<<<FIND','hi','<<<REPLACE','hello','<<<END',
+    ].join('\n'),files);
+    expect(result.notes).toBe('Upload the missing figure.');
+    expect(result.edits).toHaveLength(1);
+  });
+
+  test('a forgotten closing marker still yields the notes',()=>{
+    const result=parseContractReply([
+      '<<<NOTES','The font is missing.',
+      '<<<FILE main.tex','<<<FIND','hi','<<<REPLACE','hello','<<<END',
+    ].join('\n'),files);
+    expect(result.notes).toBe('The font is missing.');
+    expect(result.edits).toHaveLength(1);
+  });
+
+  test('a reply with no notes reports an empty string, never undefined',()=>{
+    const result=parseContractReply('Nothing to change.',files);
+    expect(result.notes).toBe('');
+  });
+
+  test('the contract tells the model about both parts',()=>{
+    expect(EDIT_CONTRACT).toContain('<<<NOTES');
+    expect(EDIT_CONTRACT).toMatch(/cannot fix with an edit/);
+  });
+});

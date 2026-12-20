@@ -1,7 +1,7 @@
 import TextDifference from './TextDifference';
 import {readWorkspaceText,applyWorkspaceEdits} from './localWorkspace';
 import {cloudProject} from './cloudRuntime';
-import {useEffect,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import MacAISetup from './MacAISetup';
 import {AI_ENDPOINT,localAIToken,rememberLocalAI,forgetLocalAI,setLocalAIReady,subscribeLocalAI,localAIRequest} from './localAIConnection';
 import {useTranslation} from 'react-i18next';
@@ -11,6 +11,7 @@ import {compileResultService,type CompileOutcome} from '../../services/CompileRe
 import {proposeQuickFixes} from './latexQuickFix';
 import {chromeAIState,chromeAIRepair,type ChromeAIState} from './chromeAI';
 import {extensionPresent,extensionRepair,EXTENSION_PROVIDERS,type AttachedPdf} from './extensionAI';
+import {describeReportContext,SOURCE_PATTERN,type ReportFile} from './reportContext';
 import IconButton from '../common/IconButton';
 import {AIAssistIcon} from '../common/Icons';
 import {cloudJSON} from './cloudRuntime';
@@ -24,7 +25,9 @@ export default function LocalAIConnect({id}:{id:string}) {
   const {t}=useTranslation();const [open,setOpen]=useState(false),[token,setToken]=useState(localAIToken),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[paired,setPaired]=useState(false);
   const [provider,setProvider]=useState('codex'),[connection,setConnection]=useState('native'),[apiKey,setApiKey]=useState(''),[model,setModel]=useState(''),[models,setModels]=useState<string[]>([]),[installed,setInstalled]=useState<Record<string,{installed:boolean}>>({});
   const [account,setAccount]=useState('checking'),[selection,setSelection]=useState<{path:string;base:string;from:number;to:number;text:string}>();
-  const [prompt,setPrompt]=useState(''),[proposal,setProposal]=useState<{explanation:string;edits:Edit[]}>();
+  const [prompt,setPrompt]=useState(''),[proposal,setProposal]=useState<{explanation:string;notes?:string;edits:Edit[]}>();
+  // A run the reader can abandon. Closing the drawer must always work.
+  const abort=useRef<AbortController|undefined>(undefined);
   const [outcome,setOutcome]=useState<CompileOutcome|null>(null);
   const [helper,setHelper]=useState<'checking'|'absent'|'running'>('checking');
   const [chosen,setChosen]=useState(false);
@@ -39,6 +42,15 @@ export default function LocalAIConnect({id}:{id:string}) {
     document.body.classList.add('az-ai-open');
     return ()=>document.body.classList.remove('az-ai-open');
   },[open]);
+  // A request in flight is no reason to trap the reader in the drawer: abandon
+  // it and close. Nothing has been written to the report at this point.
+  const close=useCallback(()=>{abort.current?.abort();abort.current=undefined;setBusy(false);setOpen(false);},[]);
+  useEffect(()=>{
+    if(!open)return;
+    const key=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.stopPropagation();close();}};
+    document.addEventListener('keydown',key);
+    return ()=>document.removeEventListener('keydown',key);
+  },[open,close]);
   useEffect(()=>{const reset=()=>setOutcome(null);document.addEventListener('aztex-compile-start',reset);return()=>document.removeEventListener('aztex-compile-start',reset);},[]);
   async function local(path:string,body?:unknown){return localAIRequest(path,token,body);}
   const readText=(path:string)=>cloudProject(id)?cloudText(path,id):readWorkspaceText(id,path);
@@ -108,14 +120,20 @@ export default function LocalAIConnect({id}:{id:string}) {
   }
   async function reportSources(){
     const files=await fileStoreService.getAllFiles(false,false,false);
+    const visible=files.filter(f=>f.type==='file'&&!/(^|\/)\./.test(f.path)&&!/(^|\/)AGENTS\.md$/i.test(f.path));
     const sources=[];
-    for(const file of files.filter(f=>(!selection||f.path.replace(/^\//,'')===selection.path.replace(/^\//,''))&&f.type==='file'&&/\.(tex|ltx|latex|bib|bst|sty|cls|txt|csv|md)$/i.test(f.path)&&!/(^|\/)\./.test(f.path)&&!/(^|\/)AGENTS\.md$/i.test(f.path)))sources.push({path:file.path.replace(/^\//,''),content:await readText(file.path)});
-    return sources;
+    for(const file of visible.filter(f=>(!selection||f.path.replace(/^\//,'')===selection.path.replace(/^\//,''))&&SOURCE_PATTERN.test(f.path)))
+      sources.push({path:file.path.replace(/^\//,''),content:await readText(file.path)});
+    // The inventory lists every file, including the images and figures whose
+    // bytes are not sent: a \includegraphics target that is absent only looks
+    // absent next to the list of what is actually there.
+    const inventory:ReportFile[]=visible.map(file=>({path:file.path,size:(file as {size?:number}).size,mimetype:(file as {mimetype?:string}).mimetype}));
+    return {sources,context:describeReportContext(outcome,inventory,sources.map(file=>file.path))};
   }
   // Mechanical repairs first: no account, no download, no network, every browser.
   async function quickFix(log:string){
     try {
-      const {fixes,edits}=proposeQuickFixes(log,await reportSources());
+      const {fixes,edits}=proposeQuickFixes(log,(await reportSources()).sources);
       if(!edits.length)return false;
       const prepared=[];
       for(const edit of edits)prepared.push({...edit,current:await readText(`/${edit.path}`).catch(()=>edit.base),selected:true});
@@ -127,18 +145,19 @@ export default function LocalAIConnect({id}:{id:string}) {
   async function runChrome() {
     setBusy(true);setMessage(t(chrome==='available'?'Asking the model built into this browser. Nothing leaves this device.':'Downloading the model into this browser once. Nothing leaves this device.'));
     try {
-      const sources=await reportSources();
+      const {sources,context}=await reportSources();
       if(selection&&sources[0]?.content!==selection.base)throw new Error('The selected text changed. Select it again before asking AI.');
       const request=selection?`Change only this text in ${selection.path}, and nothing around it: ${JSON.stringify(selection.text)}. ${prompt}`:prompt;
-      const result=await chromeAIRepair({files:sources,log:(outcome?.log||'').slice(-40000),request,onDownload:fraction=>setMessage(t('Downloading the model into this browser: {{percent}}%',{percent:Math.round(fraction*100)}))});
+      abort.current=new AbortController();
+      const result=await chromeAIRepair({files:sources,log:(outcome?.log||'').slice(-40000),request,context,signal:abort.current.signal,onDownload:fraction=>setMessage(t('Downloading the model into this browser: {{percent}}%',{percent:Math.round(fraction*100)}))});
       setChrome('available');
       const edits=[];
       for(const edit of result.edits)edits.push({...edit,current:await readText(`/${edit.path}`).catch(()=>edit.base),selected:true});
-      if(!edits.length) {
+      if(!edits.length&&!result.notes) {
         setMessage(result.explanation||t('The built-in model did not propose a change. Your own AI tool can handle harder errors.'));
         return;
       }
-      setProposal({explanation:result.explanation||t('Suggested by the model built into this browser.'),edits});
+      setProposal({explanation:result.explanation||t('Suggested by the model built into this browser.'),notes:result.notes,edits});
       setMessage(result.rejected.length?t('Some suggestions were discarded because they did not match the file.'):'');
     }catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
   }
@@ -146,14 +165,14 @@ export default function LocalAIConnect({id}:{id:string}) {
   async function runExtension() {
     setBusy(true);setMessage(t('Asking {{provider}} in the tab you are signed in to. Watch that tab if it asks you anything.',{provider:EXTENSION_PROVIDERS[chat]}));
     try {
-      const sources=await reportSources();
+      const {sources,context}=await reportSources();
       if(selection&&sources[0]?.content!==selection.base)throw new Error('The selected text changed. Select it again before asking AI.');
       const request=selection?`Change only this text in ${selection.path}, and nothing around it: ${JSON.stringify(selection.text)}. ${prompt}`:prompt;
-      const result=await extensionRepair(chat,sources,(outcome?.log||'').slice(-40000),request,attachedPdf());
+      const result=await extensionRepair(chat,sources,(outcome?.log||'').slice(-40000),request,attachedPdf(),context);
       const edits=[];
       for(const edit of result.edits)edits.push({...edit,current:await readText(`/${edit.path}`).catch(()=>edit.base),selected:true});
-      if(!edits.length){setMessage(result.explanation||t('{{provider}} did not propose a change.',{provider:EXTENSION_PROVIDERS[chat]}));return;}
-      setProposal({explanation:result.explanation||t('Suggested by {{provider}}.',{provider:EXTENSION_PROVIDERS[chat]}),edits});
+      if(!edits.length&&!result.notes){setMessage(result.explanation||t('{{provider}} did not propose a change.',{provider:EXTENSION_PROVIDERS[chat]}));return;}
+      setProposal({explanation:result.explanation||t('Suggested by {{provider}}.',{provider:EXTENSION_PROVIDERS[chat]}),notes:result.notes,edits});
       setMessage(result.rejected.length?t('Some suggestions were discarded because they did not match the file.'):'');
     }catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
   }
@@ -163,14 +182,14 @@ export default function LocalAIConnect({id}:{id:string}) {
     setBusy(true);setMessage(t('Preparing suggested edits with your AI tool. Shared files are not changed yet.'));
     try {
       if(cloudProject(id))await cloudJSON(`/projects/${id}/status`);await local('/health');
-      const sources=await reportSources();
+      const {sources,context}=await reportSources();
       if(selection&&sources[0]?.content!==selection.base)throw new Error('The selected text changed. Select it again before asking AI.');
       const instruction=selection?`Modify only the selected text in ${selection.path} between offsets ${selection.from} and ${selection.to}. Keep everything before and after it unchanged. Selected text: ${JSON.stringify(selection.text)}. User request: ${prompt}`:prompt;
-      const result=await local('/repair',{provider,connection,apiKey:connection==='api'?apiKey:undefined,model,files:sources,prompt:instruction||t('Repair the LaTeX compilation errors and explain your changes. Preserve the report data and conclusions.'),log:(outcome?.log||'').slice(-200000),pdf:attachedPdf()});
+      const result=await local('/repair',{provider,connection,apiKey:connection==='api'?apiKey:undefined,model,files:sources,prompt:instruction||t('Repair the LaTeX compilation errors and explain your changes. Preserve the report data and conclusions.'),log:(outcome?.log||'').slice(-200000),pdf:attachedPdf(),context});
       if(selection&&result.edits.some((edit:any)=>!edit.content.startsWith(selection.base.slice(0,selection.from))||!edit.content.endsWith(selection.base.slice(selection.to))))throw new Error('AI changed text outside your selection. Request a new proposal.');
       const edits=[];
       for(const edit of result.edits)edits.push({...edit,current:await readText(edit.path),selected:true});
-      setProposal({...result,edits});setMessage(edits.length?'':t('AI did not propose any file changes.'));
+      setProposal({...result,edits});setMessage(edits.length||result.notes?'':t('AI did not propose any file changes.'));
     }catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
   }
   async function apply(){
@@ -211,8 +230,9 @@ export default function LocalAIConnect({id}:{id:string}) {
                 : t('The assistant needs attention. Restart it from Start-Aztex.command.');
 
   return <><span className={failed?'az-ai-repair':undefined}><IconButton icon={<AIAssistIcon/>} label={t(failed?'Fix compilation with AI':'AI assistance')} tooltip={t('Give the compilation errors and your source to AI, then review the suggested changes before applying them.')} variant={failed?'primary':undefined} onClick={()=>setOpen(true)}/></span>
-  {open&&createPortal(<aside className='az-ai-panel' role='dialog' aria-label={t('AI assistance')}>
-    <header><h2>{t('AI assistance')}</h2><button type='button' aria-label={t('Close')} onClick={()=>{if(!busy)setOpen(false);}}>×</button></header>
+  {open&&createPortal(<><div className='az-ai-scrim' onClick={close} aria-hidden='true'/>
+  <aside className='az-ai-panel' role='dialog' aria-modal='false' aria-label={t('AI assistance')}>
+    <header><h2>{t('AI assistance')}</h2><button type='button' aria-label={t('Close')} onClick={close}>×</button></header>
     <div className='az-ai-panel-body'>
     {!proposal&&<p className={`az-ai-status${usable?' is-ready':''}`} role='status'>{onExtension?t('{{provider}} · the account you are already signed in to',{provider:EXTENSION_PROVIDERS[chat]}):onChrome?t("Chrome's built-in AI · no install, no account"):statusLine}</p>}
     {!proposal&&onChrome&&chrome!=='available'&&<p className='az-fine-print'>{t('The model downloads once, then runs on this device.')}</p>}
@@ -240,7 +260,9 @@ export default function LocalAIConnect({id}:{id:string}) {
     {message&&<p className='az-ai-message' role='status'>{t(message)}</p>}
     {blocked&&alternative&&<button className='az-button az-primary' disabled={busy} onClick={()=>{setChosen(true);setProvider(alternative);setConnection('native');setMessage('');}}>{t('Use {{provider}} on this Mac instead',{provider:PROVIDER_LABELS[alternative]})}</button>}
 
-    {proposal&&<><p>{proposal.explanation}</p>{proposal.edits.map((edit,index)=><section className='lab-review-file' key={edit.path}>
+    {proposal&&<><p>{proposal.explanation}</p>
+    {proposal.notes&&<section className='az-ai-notes'><h3>{t('What you need to do yourself')}</h3>{proposal.notes.split(/\n{2,}/).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</section>}
+    {!proposal.edits.length&&<p className='az-fine-print'>{t('No automatic change was proposed for this.')}</p>}{proposal.edits.map((edit,index)=><section className='lab-review-file' key={edit.path}>
       <h3>{edit.path}</h3>
       {edit.current!==edit.base&&<p role='alert'>{t('A collaborator changed this file while AI was working. Check the result below before applying.')}</p>}
       <TextDifference before={edit.current??edit.base} after={edit.content} autoFocus={index===0}/>
@@ -275,5 +297,5 @@ export default function LocalAIConnect({id}:{id:string}) {
       {paired&&<button className='az-button' disabled={busy} onClick={()=>{forgetLocalAI();setToken('');setApiKey('');setProposal(undefined);setPaired(false);}}>{t('Disconnect this assistant')}</button>}
     </details>}
     </div>
-  </aside>,document.body)}</>;
+  </aside></>,document.body)}</>;
 }

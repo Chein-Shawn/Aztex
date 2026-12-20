@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor,act} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,act,within} from '@testing-library/react';
 import LocalAIConnect from '../../src/components/lab/LocalAIConnect';
 import {compileResultService} from '../../src/services/CompileResultService';
 import {cloudJSON} from '../../src/components/lab/cloudRuntime';
@@ -89,5 +89,35 @@ test('a compile that produced no PDF never offers to attach one',async()=>{
     fireEvent.click(screen.getByText('Fix compilation with AI'));
     await screen.findByText("Chrome's built-in AI · no install, no account");
     expect(screen.queryByText(/Attach the compiled PDF/)).toBeNull();
+  } finally {delete (globalThis as any).LanguageModel;}
+});
+
+test('the drawer closes while a request is still running, and on Escape',async()=>{
+  // A model that never answers: the reader must not be trapped waiting for it.
+  global.fetch=jest.fn(async()=>({ok:false,json:async()=>({})} as Response)) as any;
+  (globalThis as any).LanguageModel={
+    availability:async()=>'available',
+    create:async()=>({prompt:()=>new Promise(()=>{}),destroy(){}}),
+  };
+  try {
+    render(<LocalAIConnect id='report-id'/>);
+    act(()=>compileResultService.publish({status:1,log:'! Undefined control sequence.',logType:'latex',startedAt:Date.now()}));
+    fireEvent.click(screen.getByText('Fix compilation with AI'));
+    await screen.findByText("Chrome's built-in AI · no install, no account");
+
+    // Start a run that will never finish, then close out from under it. The
+    // toolbar icon carries the same label, so take the one inside the drawer.
+    const panel=within(screen.getByRole('dialog'));
+    fireEvent.click(panel.getByRole('button',{name:'Fix compilation with AI'}));
+    await panel.findByText('Preparing suggested edits…');
+
+    fireEvent.click(screen.getByLabelText('Close'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    // And again, closing with the keyboard.
+    fireEvent.click(screen.getByText('Fix compilation with AI'));
+    await screen.findByRole('dialog');
+    fireEvent.keyDown(document, {key:'Escape'});
+    expect(screen.queryByRole('dialog')).toBeNull();
   } finally {delete (globalThis as any).LanguageModel;}
 });

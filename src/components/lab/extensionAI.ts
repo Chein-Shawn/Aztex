@@ -35,10 +35,11 @@ export async function extensionPresent(timeout=1200):Promise<boolean> {
   try{return Boolean((await ask('ping',undefined,timeout))?.ready);}catch{return false;}
 }
 
-export function buildChatPrompt(files:SourceFile[],log:string,request?:string,withPdf=false):string {
+export function buildChatPrompt(files:SourceFile[],log:string,request?:string,withPdf=false,context=''):string {
   return [
     EDIT_CONTRACT,
     '',
+    ...(context?[context,'']:[]),
     ...(withPdf?['The attached PDF is what this source currently produces. Use it to see the layout; the edits still go in the source.','']:[]),
     request?.trim()?`Request: ${request.trim()}`:'Fix the LaTeX compilation errors below.',
     '',
@@ -58,15 +59,16 @@ export async function extensionRepair(
   log:string,
   request?:string,
   pdf?:AttachedPdf,
+  context='',
 ):Promise<ContractResult> {
   if(!EXTENSION_PROVIDERS[provider])throw new Error(`Unknown AI provider: ${provider}`);
-  const answer=await ask('repair',{provider,prompt:buildChatPrompt(files,log,request,Boolean(pdf)),pdf},300000);
+  const answer=await ask('repair',{provider,prompt:buildChatPrompt(files,log,request,Boolean(pdf),context),pdf},300000);
   const reply=typeof answer?.reply==='string'?answer.reply:'';
   if(!reply.trim())throw new Error('The chat returned nothing readable.');
   const result=parseContractReply(reply,files);
   if(!result.edits.length&&result.rejected.length) {
     // The chat reworded the source instead of copying it. Say so and ask once more.
-    const retry=await ask('repair',{provider,prompt:`${buildChatPrompt(files,log,request,Boolean(pdf))}\n\nYour previous answer was refused: ${result.rejected.join('; ')}. Copy the FIND lines character for character from the source above.`},300000);
+    const retry=await ask('repair',{provider,prompt:`${buildChatPrompt(files,log,request,Boolean(pdf),context)}\n\nYour previous answer was refused: ${result.rejected.join('; ')}. Copy the FIND lines character for character from the source above.`},300000);
     const second=parseContractReply(typeof retry?.reply==='string'?retry.reply:'',files);
     if(second.edits.length)return second;
     return {...second,rejected:[...result.rejected,...second.rejected]};
