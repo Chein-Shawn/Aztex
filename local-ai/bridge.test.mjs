@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {access} from 'node:fs/promises';
-import {startBridge,proposeRepair,reportPath,validateFiles} from './bridge.mjs';
+import {startBridge,proposeRepair,reportPath,validateFiles,describeCodexError} from './bridge.mjs';
 
 test('accepts report source paths and rejects credentials/configuration paths',()=>{
   assert.equal(reportPath('chapters/實驗.tex'),'chapters/實驗.tex');
@@ -64,4 +64,24 @@ test('pairing consent is bound to local origin, single use and the official retu
 test('valid cached ChatGPT login is reused without opening a sign-in page',async()=>{
   const rpc=new FakeRPC(),opened=[];const {server,token}=startBridge({port:0,rpcFactory:()=>rpc,openUrl:url=>opened.push(url)});await new Promise(resolve=>server.once('listening',resolve));const base=`http://127.0.0.1:${server.address().port}`;
   try{const result=await fetch(base+'/login',{method:'POST',headers:{Origin:'https://www.vocaldive.com',Authorization:`Bearer ${token}`}});assert.deepEqual(await result.json(),{state:'ready'});assert.equal(opened.length,0);assert.equal(rpc.calls.find(c=>c.method==='account/read').params.refreshToken,true);assert.ok(!rpc.calls.some(c=>c.method==='account/login/start'));}finally{await new Promise(resolve=>server.close(resolve));}
+});
+
+test('reports the official reason a Codex turn failed instead of a generic message',()=>{
+  assert.match(describeCodexError({message:'You’ve hit your usage limit.',codexErrorInfo:'usageLimitExceeded'}),/用量已達上限/);
+  assert.match(describeCodexError({message:'Model unavailable.'}),/Model unavailable\./);
+  assert.equal(describeCodexError(undefined),'Codex did not complete the requested edit');
+});
+
+test('status endpoint reports a running helper to the site without a pairing token',async()=>{
+  const {server}=startBridge({port:0,repair:async()=>({explanation:'',edits:[]})});
+  await new Promise(resolve=>server.once('listening',resolve));
+  const base=`http://127.0.0.1:${server.address().port}`;
+  const allowed=await fetch(`${base}/status`,{headers:{Origin:'https://www.vocaldive.com'}});
+  assert.equal(allowed.status,200);
+  const value=await allowed.json();
+  assert.equal(value.running,true);
+  assert.equal(Object.keys(value).includes('token'),false);
+  const blocked=await fetch(`${base}/status`,{headers:{Origin:'https://example.com'}});
+  assert.equal(blocked.status,403);
+  server.close();
 });

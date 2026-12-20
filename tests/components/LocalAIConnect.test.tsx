@@ -14,7 +14,9 @@ test('compiler failure offers AI repair; reviewed edits alone trigger a new comp
   render(<LocalAIConnect id='report-id'/>);
   act(()=>compileResultService.publish({status:1,log:'Missing brace',logType:'latex',startedAt:Date.now()}));
   fireEvent.click(screen.getByText('Fix compilation with AI'));
-  fireEvent.change(screen.getByLabelText('Temporary pairing token'),{target:{value:'temporary-pairing-token-for-test'}});
+  fireEvent.change(screen.getByLabelText('Temporary pairing code'),{target:{value:'temporary-pairing-token-for-test'}});
+  await waitFor(()=>expect(screen.getByLabelText('Requested changes')).toBeEnabled());
+  fireEvent.change(screen.getByLabelText('Requested changes'),{target:{value:'Repair the compile error'}});
   await waitFor(()=>expect(screen.getByText('Ask AI for suggested edits')).toBeEnabled());
   fireEvent.click(screen.getByText('Ask AI for suggested edits'));
   await screen.findByText('Added a missing brace');
@@ -22,7 +24,7 @@ test('compiler failure offers AI repair; reviewed edits alone trigger a new comp
   expect(cloudJSON).not.toHaveBeenCalledWith('/projects/report-id/patch',expect.anything());
   const compile=jest.fn();document.addEventListener('trigger-compile',compile);
   try{
-    fireEvent.click(screen.getByRole('checkbox',{name:'I reviewed this file and want to apply this result'}));fireEvent.click(screen.getByText('Apply reviewed edits'));
+    fireEvent.click(screen.getByText('Apply and recompile'));
     await waitFor(()=>expect(cloudJSON).toHaveBeenCalledWith('/projects/report-id/patch',{edits:[{path:'main.tex',base:'Original source',content:'Corrected source'}]}));
     await waitFor(()=>expect(compile).toHaveBeenCalledTimes(1));expect(compile.mock.calls[0][0].detail).toEqual({queue:true});
   }finally{document.removeEventListener('trigger-compile',compile);}

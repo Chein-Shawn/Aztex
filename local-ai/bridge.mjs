@@ -62,6 +62,15 @@ export class CodexRPC {
   close(){this.fail(new Error('Local AI request ended'));this.lines.close();this.child.kill();}
   async initialize(){await this.call('initialize',{clientInfo:{name:'aztex-local-report',title:'Aztex report assistant',version:'0.1.0'},capabilities:{experimentalApi:true,requiredHumanApproval:true,requestAttestation:false}});this.send({method:'initialized',params:{}});}
 }
+// Official Codex reports why a turn failed; show that instead of a generic message.
+export function describeCodexError(error) {
+  const message=typeof error?.message==='string'?error.message.trim():'';
+  const code=typeof error?.codexErrorInfo==='string'?error.codexErrorInfo:'';
+  if(code==='usageLimitExceeded')return `ChatGPT 帳戶的 Codex 用量已達上限，這不是報告或 Aztex 的問題。${message?' / '+message:''}`;
+  if(code==='rateLimitExceeded')return `官方服務目前限速，請稍後再試。${message?' / '+message:''}`;
+  if(message)return `官方 Codex 回報：${message}`;
+  return 'Codex did not complete the requested edit';
+}
 export async function proposeRepair({files,prompt,log},options={}) {
   validateFiles(files);
   if(typeof prompt!=='string'||prompt.length>20000||typeof log!=='string'||log.length>200000)throw new Error('Prompt or compiler log is too large');
@@ -83,7 +92,7 @@ export async function proposeRepair({files,prompt,log},options={}) {
         if(message.method==='item/completed'&&message.params.item?.type==='agentMessage')output=message.params.item.text||output;
         if(message.method==='turn/completed') {
           rpc.listeners.delete(listener);
-          if(message.params.turn.status!=='completed')reject(new Error('Codex did not complete the requested edit'));
+          if(message.params.turn.status!=='completed')reject(new Error(describeCodexError(message.params.turn.error)));
           else try{resolve(JSON.parse(output));}catch{reject(new Error('Codex returned an invalid edit proposal'));}
         }
       };
@@ -205,6 +214,8 @@ export function startBridge({port=9547,origin='https://www.vocaldive.com',repair
     response.setHeader('Access-Control-Allow-Headers','Authorization,Content-Type');response.setHeader('Access-Control-Allow-Methods','POST,GET,OPTIONS');
     response.setHeader('Access-Control-Allow-Private-Network','true');
     if(request.method==='OPTIONS'){response.writeHead(204).end();return;}
+    // Unauthenticated presence check so Aztex can offer one-click pairing instead of setup steps.
+    if(request.method==='GET'&&request.url==='/status'){response.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({running:true,version:2,connect:`http://127.0.0.1:${server.address()?.port}/connect`}));return;}
     const received=Buffer.from((request.headers.authorization||'').replace(/^Bearer /,'')),expected=Buffer.from(token);
     if(received.length!==expected.length||!timingSafeEqual(received,expected)){response.writeHead(401).end('Pair this website with the token shown in your terminal');return;}
     const send=(status,value)=>{response.writeHead(status,{'Content-Type':'application/json'}).end(JSON.stringify(value));};
