@@ -1,13 +1,15 @@
 # Validation status
 
-## 2026-12-20: current local revision, not deployed
+## 2026-12-20: published revision 084aaf4
 
-The latest confirmed live frontend is d9557aa (Pages run 50517276323). The new upload-before-login landing, template catalog, automatic compilation/fallback, version history, AI guide and revised five-step opening flow are local changes. An automatic approval review hit its usage limit while reviewing an external download command; that command was not executed. Remote publication has not been attempted through an alternate route. This was a review-service failure, not a safety determination.
+The new upload-before-login landing, template catalog, automatic compilation/fallback, version history, AI guide and five-step opening flow are now published at https://www.vocaldive.com/latex/. Source commit: 084aaf4b9e512b21afcd0976271e83f6eced0ca1. GitHub checks passed in [run 50566910119](https://github.com/Chein-Shawn/Aztex/actions/runs/50566910119); Pages published successfully in [run 50566918545](https://github.com/Chein-Shawn/shenghai/actions/runs/50566918545). The previous automatic-review usage block was cleared for this authorized publication.
+
+Live HTTP checks confirmed the new entry/bundle, exact Traditional Chinese first-backup copy, five-step counter, template entry, version-history resources, PNG installation icons and all four PDF preview URLs. The homepage SHA-256 remained f5dba0245e8bdd56508f38ad08d0876ca1e16d22b6f3e2bddf389f9d9ac3aef0. This verifies served assets and release identity, not interactive browser OAuth or report operations. A receipt is stored outside source in validation/deployment-50566918545.json.
 
 | Check | Result | Scope and limitation |
 |---|---|---|
 | Full frontend regression | 114 suites, 1,279 tests passed; 4 suites / 16 tests skipped | Includes direct Git mock, binary assets, stale updates, initialization recovery, metadata persistence, local draft staging and upload, auto compiler, history/copy, local AI review. Skipped inherited suites are not validated. |
-| Production build / TypeScript | Passed using pinned Node 24.13.1 | Build artifacts are local; approximately 789 MiB including four PDF previews and corresponding source. Existing bundler warnings about upstream libarchive Node modules remain. |
+| Production build / TypeScript | Passed using pinned Node 24.13.1 | Published through the existing Pages workflow; approximately 789 MiB including four PDF previews and corresponding source. Existing bundler warnings about upstream libarchive Node modules remain. |
 | Actual WebAssembly compilers | English PDF, pdfLaTeX to XeLaTeX fallback, fixed-engine failure and invalid-source failure behaved as expected | Node harness uses the same shipped WASM, not a browser-rendering or OAuth test. Logs: validation/actual-wasm-catalog.log and actual-wasm-template.log outside the source repository. |
 | Actual complete physics template | XeTeX produced 26 pages, 23,293,325 bytes | Downloaded missing class/package data on demand from configured public TeX endpoint. This is compilation verification, not a scientific-content review. |
 | Three additional templates | Article 67,375 bytes; math notes 106,554 bytes; Beamer 164,458 bytes | Actual PDFs produced offline with the shipped recommended WASM bundle. Upstream source/license notices retained in template archives. |
@@ -17,7 +19,7 @@ The latest confirmed live frontend is d9557aa (Pages run 50517276323). The new u
 | Favicon / install assets | PNG Sun Stone icon emitted by config generator | Checked output paths and manifest; this revision has no browser screenshot validation. |
 | Live OAuth, initialization and visual layout | Still pending for this revision | No available browser automation; do not infer end-to-end completion from component tests. |
 
-Remaining release prerequisites: the App owner must enable an appropriate repository-creation permission and accept the installation update before in-app creation/copy can work; existing contents-write access alone does not enable it. Setup URL must point to `/latex/` and Redirect on update must be enabled for installation updates to return automatically. The new frontend still needs push, Pages dispatch and live verification after publication is unblocked. Claude Code has a documented local-folder workflow, not a direct browser helper.
+Remaining release prerequisites: the App owner must enable an appropriate repository-creation permission and accept the installation update before in-app creation/copy can work; existing contents-write access alone does not enable it. Setup URL must point to `/latex/` and Redirect on update must be enabled for installation updates to return automatically. The frontend push, Pages dispatch and live asset verification are complete. Interactive OAuth/report verification remains pending. Claude Code has a documented local-folder workflow, not a direct browser helper.
 
 Reproduction: `node scripts/verify-local-workflow.mjs --offline --with-catalog` runs actual local engines. Optional `--with-template` can require package downloads; `--with-ai` makes a real request using the person's Codex subscription and must not run automatically in CI. The full report preview preserves the owner-approved covered-face cover.
 
