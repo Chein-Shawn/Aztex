@@ -146,6 +146,10 @@ class LaTeXService {
 		this.currentOperationId = operationId;
 
 		try {
+      const activeProject=fileStoreService.getCurrentProjectId();
+      await (await import('../components/lab/templateAssets')).ensureTemplateAssets(activeProject);
+      if(generation!==this.compileGeneration)return this.stoppedCompileResult();
+      if(fileStoreService.getCurrentProjectId()!==activeProject)throw new Error('Project changed while preparing compiler files.');
       const stored=await fileStoreService.getAllFiles(false,false,true);
       const nodes=await this.loadFileContents(stored.length?stored:this.collectAllFiles(fileTree),stored.length>0);
 			const sources=nodes.filter(n=>/\.(tex|ltx|latex|sty|cls)$/i.test(n.path)).map(n=>({path:n.path,content:typeof n.content==='string'?n.content:new TextDecoder().decode(n.content as ArrayBuffer)}));

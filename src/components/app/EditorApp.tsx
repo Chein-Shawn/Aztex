@@ -1,3 +1,5 @@
+import LocalWorkspaceBar from '../lab/LocalWorkspaceBar';
+import {isLocalWorkspace} from '../lab/localWorkspaceIndex';
 import {mergeProjectMetadata} from '../../utils/projectMetadataUtils';
 // src/components/app/EditorApp.tsx
 import type React from 'react';
@@ -594,6 +596,8 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 
 		const timer = setTimeout(() => {
 			if (activeTypesetterProvider.id === 'internal:latex') {
+				// The header scheduler owns initial compilation for automatic reports.
+				if(doc?.projectMetadata?.latexAutoCompileOnSave===true&&!location.hash.includes('&compile:'))return;
 				triggerAutoCompile();
 				return;
 			}
@@ -621,6 +625,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 		externalAutoCompileOnOpen,
 		triggerAutoCompile,
 		triggerTypstAutoCompile,
+		doc?.projectMetadata?.latexAutoCompileOnSave,
 	]);
 
 	useEffect(() => {
@@ -856,15 +861,15 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 					</div>
 					{projectDescription && (
 						<div className='project-description'>
-							<p>{projectDescription}</p>
+							<p>{projectDescription==='Local draft'?t('Local draft'):projectDescription}</p>
 						</div>
 					)}
 				</div>
 				<div className='header-right scroll-x ui-actions' ref={headerRightRef}>
-					<CompileButtons />
-					{cloudProject(docUrl) ? <LocalAIConnect id={docUrl.slice(4)}/> : <LocalAIHelp />}
+					{CompileButtons()}
+					<LocalAIConnect id={docUrl.slice(4)}/>
 
-					{!cloudProject(docUrl) && <ShareProjectButton
+					{!cloudProject(docUrl) && !isLocalWorkspace(docUrl.slice(4)) && <ShareProjectButton
 						className='header-share-button'
 						onOpenShareModal={() => setShowShareModal(true)}
 					/>}
@@ -876,13 +881,13 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 							isInEditor={true}
 						/>
 					)}
-					{!cloudProject(docUrl) && <CollabStatusIndicator
+					{!cloudProject(docUrl) && !isLocalWorkspace(docUrl.slice(4)) && <CollabStatusIndicator
 						className='header-collab-status'
 						docUrl={docUrl}
 					/>}
 					<SettingsButton className='header-settings-button' />
 					{cloudProject(docUrl) ? <button className='button' onClick={onLogout}>{t('Sign out')}</button> : <UserDropdown
-						username={user?.username || ''}
+						username={user?.username==='This device'?t('This device'):user?.username || ''}
 						onLogout={onLogout}
 						onOpenProfile={(tab) => {
 							setProfileTab(tab ?? 'account');
@@ -895,7 +900,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 					/>}
 				</div>
 			</header>
-			{cloudProject(docUrl) ? <CloudBar id={docUrl.slice(4)}/> : <ReportGuide editor onShare={() => setShowShareModal(true)} />}
+			{cloudProject(docUrl) ? <CloudBar id={docUrl.slice(4)}/> : isLocalWorkspace(docUrl.slice(4)) ? <LocalWorkspaceBar id={docUrl.slice(4)}/> : <ReportGuide editor onShare={() => setShowShareModal(true)} />}
 
 			{doc?.documents && (
 				<FileDocumentController

@@ -15,7 +15,31 @@ import {
 export { fileStorageEventEmitter } from './FileStoreOperations';
 export type { FileStorageChange } from './FileStoreOperations';
 
-class FileStoreService extends FileStoreOperations {
+export class FileStoreService extends FileStoreOperations {
+  /** Compare every base inside one IndexedDB transaction before writing any unlinked text. */
+  async replaceUnlinkedTexts(projectId:string,edits:{id:string;path:string;base:string;content:string}[]){
+    if(!edits.length)return;
+    if(new Set(edits.map(e=>e.id)).size!==edits.length)throw new Error('Duplicate reviewed file.');
+    await quotaService.ensureSpace(edits.reduce((sum,e)=>sum+new TextEncoder().encode(e.content).length,0));
+    if(this.projectId!==projectId)throw new Error('The workspace changed. Return to the original report and retry.');
+    const files:FileNode[]=[];
+    await this.guardWrite(async()=>{
+      const tx=this.requireDb().transaction(this.FILES_STORE,'readwrite'),store=tx.objectStore(this.FILES_STORE);
+      try{
+        for(const edit of edits){const file=await store.get(edit.id) as FileNode|undefined;
+          const text=typeof file?.content==='string'?file.content:new TextDecoder().decode(file?.content||new ArrayBuffer(0));
+          if(!file||file.path!==edit.path||file.isDeleted||file.documentId||file.isBinary||text!==edit.base)throw new Error('The report changed during review. Compare the latest version.');
+          files.push({...file,content:edit.content,size:new TextEncoder().encode(edit.content).length,lastModified:Date.now()});
+        }
+        for(const file of files)await store.put(file);
+        await tx.done;
+      }catch(error){try{tx.abort();}catch{}await tx.done.catch(()=>{});throw error;}
+    });
+    for(const file of files)this.contentCache.delete(file.id);
+    fileStorageEventEmitter.emitChange({kind:'content'});
+    await fileHandlerService.mirrorFiles(files);
+  }
+
 	async batchStoreFiles(
 		files: FileNode[],
 		options?: {

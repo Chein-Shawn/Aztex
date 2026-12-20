@@ -1,6 +1,6 @@
 // src/components/common/Modal.tsx
 import type React from 'react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 import { t } from '@/i18n';
@@ -30,6 +30,7 @@ const Modal: React.FC<ModalProps> = ({
 	closeOnClickOutside = true,
 }) => {
 	const modalRef = useRef<HTMLDivElement>(null);
+	const titleId = useId();
 	const IconComponent = icon;
 
 	useEffect(() => {
@@ -82,11 +83,14 @@ const Modal: React.FC<ModalProps> = ({
 			<div
 				className='ui-panel'
 				data-role='modal'
+				role='dialog'
+				aria-modal='true'
+				aria-labelledby={titleId}
 				data-size={size}
 				ref={modalRef}
 			>
 				<div className='ui-panel-header' data-role='modal'>
-					<h2 className='ui-panel-title'>
+					<h2 id={titleId} className='ui-panel-title'>
 						{IconComponent && (
 							<span>
 								<IconComponent />

@@ -11,17 +11,20 @@ function run(args) {
   if (result.status !== 0) throw new Error(`Build step failed: ${args.join(' ')}`);
 }
 run(['--import','tsx','scripts/generate-configs.ts']);
+run(['--import','tsx','scripts/update-sw-version.js']);
 run(['--import','tsx','scripts/generate-plugins-index.js']);
 run(['scripts/package-template.mjs']);
+run(['scripts/package-local-ai.mjs']);
 await fs.mkdir(path.join(root,'public','downloads'),{recursive:true});
 await fs.copyFile(path.join(root,'local-ai','bridge.mjs'),path.join(root,'public','downloads','aztex-local-ai.mjs'));
 await fs.copyFile(path.join(root,'local-ai','README.md'),path.join(root,'public','downloads','LOCAL-AI.md'));
 run(['scripts/setup-assets.cjs']);
+run(['scripts/patch-busytex.mjs']);
 run(['node_modules/typescript/bin/tsc','--noEmit']);
 run(['node_modules/vite/bin/vite.js','build']);
 // These standalone graphical editors are not enabled in the Lab plugin config.
 // Keep all TeX engines/packages, including TikZ support inside LaTeX itself.
-for (const name of ['drawio-embed','tikz-editor']) {
+for (const name of ['tikz-editor']) {
   await fs.rm(path.join(root,'dist','core',name), {recursive:true,force:true,maxRetries:3,retryDelay:100});
 }
 await fs.rm(path.join(root,'dist','__qa'), {recursive:true,force:true});
@@ -38,4 +41,6 @@ for (const name of tracked.stdout.split('\0').filter(Boolean)) {
   if ((await fs.stat(full)).isFile()) zip.file(name,await fs.readFile(full));
 }
 await fs.writeFile(path.join(root,'dist','source.zip'), await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'}));
+const sourceCommit=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).stdout.trim();
+await fs.writeFile(path.join(root,'dist','version.json'),JSON.stringify({sourceCommit,builtAt:new Date().toISOString(),storage:'user-owned',aiInference:'user-owned'},null,2)+'\n');
 console.log('Aztex ready in dist/ (corresponding source included).');

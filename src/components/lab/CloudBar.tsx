@@ -1,4 +1,6 @@
-import {useEffect,useState} from 'react';
+import VoicePanel from './VoicePanel';
+import Popover from '../common/Popover';
+import {useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {cloudJSON,peerSocket} from './cloudRuntime';
 import {peerReport,peerStatusEvent,startPeerSession} from './peerRepository';
@@ -7,12 +9,14 @@ import CloudReview from './CloudReview';
 import {WorkspaceIcon} from './WorkspaceChrome';
 import ReportHistory from './ReportHistoryPanel';
 export default function CloudBar({id}:{id:string}) {
-  const [history,setHistory]=useState(false);
+  const [merged,setMerged]=useState('');
+  const [history,setHistory]=useState(false),[menu,setMenu]=useState(false);const menuRef=useRef<HTMLButtonElement>(null);
   const {t}=useTranslation();const [status,setStatus]=useState<CloudStatus>(()=>peerReport(id).status());const [notices,setNotices]=useState(false);const [peers,setPeers]=useState(0);const [error,setError]=useState('');const [review,setReview]=useState(false);const [busy,setBusy]=useState(false);
   useEffect(()=>{
     const report=peerReport(id);let stopped=false,retry:ReturnType<typeof setTimeout>|undefined,ws:WebSocket|undefined;
     const changed=(event:Event)=>{const value=(event as CustomEvent<CloudStatus>).detail;if(value.id===id)setStatus(value);};
     window.addEventListener(peerStatusEvent,changed);
+    const mergeNotice=(event:Event)=>{const value=(event as CustomEvent).detail;if(value.id===id)setMerged(`已自動整合不重疊的修改：${value.paths.join('、')}。等待 Git 備份。`);};window.addEventListener('aztex-auto-merged',mergeNotice);
     const cleanup=startPeerSession(id);
     const count=()=>setPeers([...report.provider?.awareness.getStates().keys()||[]].filter(client=>client!==report.provider?.awareness.clientID).length);
     report.provider?.awareness.on('change',count);count();
@@ -28,22 +32,23 @@ export default function CloudBar({id}:{id:string}) {
     connect();
     const online=()=>{clearTimeout(retry);ws?.close();connect();};
     window.addEventListener('online',online);
-    return()=>{stopped=true;cleanup();clearTimeout(retry);ws?.close();report.provider?.awareness.off('change',count);window.removeEventListener(peerStatusEvent,changed);window.removeEventListener('aztex-access-stopped',stoppedAccess);window.removeEventListener('online',online);};
+    return()=>{stopped=true;cleanup();clearTimeout(retry);ws?.close();report.provider?.awareness.off('change',count);window.removeEventListener(peerStatusEvent,changed);window.removeEventListener('aztex-auto-merged',mergeNotice);window.removeEventListener('aztex-access-stopped',stoppedAccess);window.removeEventListener('online',online);};
   },[id,t]);
   async function backup(){setBusy(true);try{setStatus(await cloudJSON(`/projects/${id}/backup`,{}));setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
   return <><section className='lab-cloud-status' aria-label={t('Cloud backup status')}>
     <span className='az-connection' title={peers?'':t('No other browser connected. Edits stay local until a peer connects or Git backup succeeds.')}><i className={peers?'is-connected':''}/>{peers?t('{{count}} collaborators connected',{count:peers}):t('Only this browser')}</span>
     <strong className={`az-backup-state ${status.pending?'is-pending':''}`} role='status'><WorkspaceIcon name={status.pending?'refresh':'check'}/>{status.saving?t('Saving to GitHub…'):status.pending||!status.savedAt?t('Saved locally · GitHub backup pending'):t('Backed up to GitHub at {{time}}',{time:new Date(status.savedAt).toLocaleTimeString()})}</strong>
     {status.head&&!status.pending&&<a href={`https://github.com/${status.repo.full_name}/commit/${status.head}`} target='_blank' rel='noreferrer'>{status.head.slice(0,7)}</a>}
-    <div className='az-backup-actions'><button className='az-button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
-    <details className='az-project-menu'><summary className='az-button'><WorkspaceIcon name='github'/>{t('Share and history')}</summary><div>
-      <button onClick={()=>setHistory(true)}>{t('Version history')}</button>
+    <div className='az-backup-actions'><VoicePanel id={id}/><button className='az-button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
+    <button ref={menuRef} className='az-button' aria-expanded={menu} onClick={()=>setMenu(!menu)}><WorkspaceIcon name='github'/>{t('Share and history')}</button><Popover anchor={menuRef} open={menu} onClose={()=>setMenu(false)} clampHeight className='az-project-popover'><div>
+      <button onClick={()=>{setMenu(false);setHistory(true);}}>{t('Version history')}</button>
       <a href={`https://github.com/${status.repo.full_name}`} target='_blank' rel='noreferrer'>{t('Open private repository')}</a>
       <a href={`https://github.com/${status.repo.full_name}/settings/access`} target='_blank' rel='noreferrer'>{t('Invite collaborators on GitHub')}</a>
       <button onClick={()=>navigator.clipboard.writeText(`${location.origin}${location.pathname}#report:${status.repo.full_name}`).then(()=>setError(t('Invitation link copied. Repository permission is still required.'))).catch(()=>setError(t('Could not copy the invitation link')))}>{t('Copy invitation link')}</button>
-    </div></details></div>
+    </div></Popover></div>
     {status.conflict&&<button className='button primary' onClick={()=>setReview(true)}>{t('Review GitHub changes')}</button>}
     {!notices&&<p className='az-notification-warning'>{t('GitHub notifications disconnected. Backup still checks the latest GitHub version.')}</p>}
+    {merged&&<p role='status'>{merged}</p>}
     {(error||status.error)&&<p role='alert'>{t(error||status.error||'')}</p>}
   </section>{review&&<CloudReview id={id} onClose={()=>setReview(false)}/>} {history&&<ReportHistory id={id} onClose={()=>setHistory(false)}/>}</>;
 }

@@ -49,3 +49,4 @@ src/plugins/
 *.sln
 *.sw?
 public/downloads/
+src/__qa/

@@ -29,20 +29,32 @@ sandbox.fetch=async url=>{
 const load=async filename=>{vm.runInContext(await fs.readFile(filename,'utf8'),sandbox,{filename});};
 await load(path.join(assets,'busytex_pipeline.js'));
 const Pipeline=sandbox.BusytexPipeline;
+const engineStarted=performance.now();
 const pipeline=new Pipeline(path.join(assets,'busytex.js'),path.join(assets,'busytex.wasm'),[],[path.join(assets,'texlive-recommended.js')],[],()=>{},()=>{},true,load);
 await pipeline.on_initialized_promise;
+const engineInitMs=performance.now()-engineStarted;
 const drivers={'busytex-pdftex':'pdftex_bibtex8','busytex-xetex':'xetex_bibtex8_dvipdfmx','busytex-luatex':'luahbtex_bibtex8'};
 async function run(name,files,plan,main='main.tex'){
+  const started=performance.now(),requestsBefore=remoteCache.size;
   const result=await executeEnginePlan(plan,async engine=>{
     if(!drivers[engine])throw new Error('This Node harness supports BusyTeX engines only');
-    const compiled=await pipeline.compile(files.map(f=>({path:f.path,contents:f.content})),main,null,null,null,true,'silent',drivers[engine],[],process.argv.includes('--offline')?'':'https://texlive2026.texlyre.org',false);
+    const compiled=await pipeline.compile([...files.map(f=>({path:f.path,contents:f.content})),{path:'.aztex-project',contents:name.replace(/-(first|repeat)$/,'')}],main,null,null,null,true,'silent',drivers[engine],[],process.argv.includes('--offline')?'':'https://texlive2026.texlyre.org',false);
     return {status:compiled.exit_code,log:compiled.log,pdf:compiled.pdf||undefined};
   });
   await fs.writeFile(path.join(output,`${name}.log`),result.log);
   if(result.status===0&&result.pdf){assert.equal(Buffer.from(result.pdf).subarray(0,5).toString(),'%PDF-');await fs.writeFile(path.join(output,`${name}.pdf`),result.pdf);}
-  console.log(JSON.stringify({test:name,status:result.status,engine:result.engine,pdfBytes:result.pdf?.length||0,attempts:result.attempts}));
+  console.log(JSON.stringify({test:name,status:result.status,engine:result.engine,pdfBytes:result.pdf?.length||0,engineInitMs,totalMs:performance.now()-started,newPackageRequests:remoteCache.size-requestsBefore,attempts:result.attempts}));
   return result;
 }
+if(process.argv.includes('--benchmark-template')){
+  for(const template of ['article','superconductor']){
+    const base=path.join(root,'templates',template),manifest=JSON.parse(await fs.readFile(path.join(base,'manifest.json'),'utf8'));
+    const files=await Promise.all(manifest.files.map(async name=>({path:name,content:/\.(tex|bib|txt)$/i.test(name)?await fs.readFile(path.join(base,name),'utf8'):new Uint8Array(await fs.readFile(path.join(base,name)))})));
+    const plan=planEngines(files.filter(f=>typeof f.content==='string'),'main.tex','busytex-xetex',true);
+    for(const kind of ['first','repeat'])assert.equal((await run(`${template}-${kind}`,files,plan)).status,0);
+  }
+  pipeline.terminate();process.exitCode=0;
+}else{
 const english='\\documentclass{article}\n\\begin{document}\nAztex workflow test. $E=mc^2$.\n\\end{document}';
 assert.equal((await run('english',[{path:'main.tex',content:english}],planEngines([{path:'main.tex',content:english}],'main.tex','busytex-pdftex',true))).status,0);
 const unicode='\\documentclass{article}\n\\usepackage{fontspec}\n\\setmainfont{Latin Modern Roman}\n\\begin{document}\nUnicode engine test.\n\\end{document}';
@@ -74,3 +86,4 @@ if(process.argv.includes('--with-catalog')){
 pipeline.terminate();globalThis.fetch=nativeFetch;
 
 process.exitCode=0; // Intentional negative compilation cases set Emscripten's process exit code.
+}

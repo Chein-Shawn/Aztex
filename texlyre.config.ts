@@ -64,7 +64,7 @@ const config: TexlyreConfig = {
 
     plugins: {
         collaborative_viewers: ['bibtex', 'milkdown'],
-        viewers: ['bibtex', 'image', 'media', 'pdf', 'milkdown'],
+        viewers: ['bibtex', 'image', 'media', 'pdf', 'milkdown', 'drawio'],
         renderers: ['pdf', 'canvas'],
         loggers: ['latex_visualizer', 'typst_visualizer'],
         bibliography: ['zotero', 'openalex'], // 'jabref'

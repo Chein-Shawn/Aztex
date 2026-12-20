@@ -141,6 +141,7 @@ export class BusyTeXEngine {
 			rerun?: boolean;
 			remoteEndpoint?: string;
 			cachedMisses?: string[];
+			projectKey?: string;
 		} = {},
 	): Promise<CompileResult> {
 		if (!this.runner?.isInitialized()) {
@@ -151,6 +152,7 @@ export class BusyTeXEngine {
 
 		try {
 			const { mainTexPath, files } = this.prepareFiles(mainFileName, fileNodes);
+			if(options.projectKey)files.push({path:'.aztex-project',content:options.projectKey});
 
 			if (options.cachedMisses?.length) {
 				await this.runner!.writeTexliveRemoteMisses(options.cachedMisses);

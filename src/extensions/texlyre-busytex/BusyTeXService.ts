@@ -148,6 +148,7 @@ class BusyTeXService {
 			rerun: true,
 			remoteEndpoint: this.texliveEndpoint || undefined,
 			cachedMisses,
+			projectKey:fileStoreService.getCurrentProjectId()||undefined,
 		});
 
 		await this.persistMisses();

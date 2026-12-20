@@ -336,10 +336,13 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 		};
 	}, [setIsDropdownOpen]);
 
+	const initialAutoCompile=useRef({key:'',queued:false});
 	useEffect(() => {
-        if(!sharedReportSettings||!effectiveAutoCompileOnSave||!effectiveMainFile)return;
-        return watchAutoCompile(projectId,()=>document.dispatchEvent(new CustomEvent('trigger-compile',{detail:{queue:true}})));
-    },[sharedReportSettings,effectiveAutoCompileOnSave,effectiveMainFile,projectId]);
+        if(!effectiveAutoCompileOnSave)initialAutoCompile.current={key:'',queued:false};
+        if(!acceptsCompileRequests||!sharedReportSettings||!effectiveAutoCompileOnSave||!effectiveMainFile)return;
+        const key=projectId+'/'+effectiveMainFile.replace(/^\//,'');if(initialAutoCompile.current.key!==key)initialAutoCompile.current={key,queued:false};
+        return watchAutoCompile(projectId,()=>{initialAutoCompile.current.queued=true;document.dispatchEvent(new CustomEvent('trigger-compile',{detail:{queue:true}}));},1200,!initialAutoCompile.current.queued);
+    },[acceptsCompileRequests,sharedReportSettings,effectiveAutoCompileOnSave,effectiveMainFile,projectId]);
 
 	useEffect(() => {
 		if (!sharedReportSettings) return;

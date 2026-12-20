@@ -1,5 +1,7 @@
+import VisualTools from './VisualTools';
 // src/components/editor/Editor.tsx
 import { t } from '@/i18n';
+import EditorContextMenu from './EditorContextMenu';
 import { Trans } from 'react-i18next';
 import React from 'react';
 import {
@@ -955,7 +957,9 @@ const EditorContent: React.FC<{
 						/>
 					)}
 
+					{(/\.(tex|ltx|latex)$/i.test(fileName||linkedFileInfo?.fileName||linkedFileInfo?.filePath||documents?.find(d=>d.id===documentId)?.name||'')||(!fileName&&doc?.projectMetadata?.type==='latex'))&&<VisualTools viewRef={viewRef} disabled={isViewOnly} projectId={docUrl.replace(/^yjs:/,'')}/>}
 					<div ref={editorRef} className='codemirror-editor-container' />
+					<EditorContextMenu container={editorRef} viewRef={viewRef} readOnly={isViewOnly} projectId={docUrl.replace(/^yjs:/,'')} path={filePath||fileInfo.filePath}/>
 
 					{showSaveIndicator && (
 						<div

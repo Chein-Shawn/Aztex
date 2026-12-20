@@ -182,6 +182,7 @@ const FileDocumentControllerContent: React.FC<FileDocumentControllerProps> = ({
 
 	useEffect(() => () => editorFocusService.setFocus(null), []);
 
+	const [mobilePane,setMobilePane]=useState('edit');
 	const currentProjectId = sessionStorage.getItem('currentProjectId');
 	const hideOutputs =
 		navigation.activeView === 'history' && gitDiffView !== null;
@@ -189,6 +190,7 @@ const FileDocumentControllerContent: React.FC<FileDocumentControllerProps> = ({
 	return (
 		<div
 			className='main-content'
+            data-az-pane={mobilePane}
 			data-mobile-outline-preview={
 				layout.hasOutlinePreview &&
 				navigation.activeView !== 'history' &&
@@ -206,6 +208,7 @@ const FileDocumentControllerContent: React.FC<FileDocumentControllerProps> = ({
 					: undefined
 			}
 		>
+			<nav className="az-mobile-panes" aria-label="工作區切換">{[["files","檔案"],["edit","編輯"],["pdf","PDF"]].map(([pane,label])=><button key={pane} aria-pressed={mobilePane===pane} onClick={()=>setMobilePane(pane)}>{label}</button>)}</nav>
 			<EditorSidebar
 				activeView={navigation.activeView}
 				sidebarWidth={layout.sidebarWidth}

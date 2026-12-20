@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 // scripts/update-sw-version.js
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -27,7 +28,8 @@ function getHostname(value) {
 const packageJson = JSON.parse(
 	readFileSync(join(__dirname, '..', 'package.json'), 'utf8'),
 );
-const version = packageJson.version;
+const sourceCommit=execFileSync('git',['rev-parse','--short=12','HEAD'],{cwd:join(__dirname,'..'),encoding:'utf8'}).trim();
+const version = `${packageJson.version}-${sourceCommit}`;
 
 const config = await loadConfig();
 const basePath = config.baseUrl;
@@ -47,9 +49,9 @@ const airgapAllowedProtocols = unique([
 
 const generatedBlock = `// These constants are automatically generated. Do not edit directly.
 // Generated on: ${generatedAt}
-const CACHE_NAME = \`texlyre-v${version}\`;
+const CACHE_NAME = \`aztex-v${version}\`;
 const BASE_PATH = '${basePath}';
-const FONTS_CACHE_NAME = 'fonts-cache-v1';
+const FONTS_CACHE_NAME = 'aztex-fonts-v1';
 const AIRGAP_ALLOWED_DOMAINS = ${JSON.stringify(airgapAllowedDomains, null, '\t')};
 const AIRGAP_ALLOWED_PROTOCOLS = ${JSON.stringify(airgapAllowedProtocols, null, '\t')};
 // *** End automatic generation ***`;

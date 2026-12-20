@@ -9,7 +9,7 @@ import {seedReport} from '../../src/components/lab/reportStarter';
 
 const mockFiles=new Map<string,FileNode>();
 const mockDocs=new Map<string,Y.Doc>();
-jest.mock('../../src/services/FileStoreService',()=>({fileStoreService:{initialize:jest.fn(),getAllFiles:async()=>[...mockFiles.values()],getFileByPath:async(p:string)=>mockFiles.get(p),createDirectoryPath:jest.fn(),storeFile:async(f:FileNode)=>{mockFiles.set(f.path,f);},deleteFile:async(id:string)=>{for(const f of mockFiles.values())if(f.id===id)f.isDeleted=true;}},fileStorageEventEmitter:{onChange:()=>()=>{}}}));
+jest.mock('../../src/services/FileStoreService',()=>({fileStoreService:{initialize:jest.fn(),getAllFiles:async()=>[...mockFiles.values()],replaceUnlinkedTexts:async(_id:string,edits:any[])=>{for(const e of edits){const file=mockFiles.get(e.path);if(!file||file.content!==e.base)throw new Error("changed");}for(const e of edits)mockFiles.set(e.path,{...mockFiles.get(e.path)!,content:e.content});},getFileByPath:async(p:string)=>mockFiles.get(p),createDirectoryPath:jest.fn(),storeFile:async(f:FileNode)=>{mockFiles.set(f.path,f);},deleteFile:async(id:string)=>{for(const f of mockFiles.values())if(f.id===id)f.isDeleted=true;}},fileStorageEventEmitter:{onChange:()=>()=>{}}}));
 jest.mock('../../src/services/AuthService',()=>({authService:{createProject:jest.fn()}}));
 jest.mock('../../src/services/CollabService',()=>({collabService:{connect:(_id:string,name:string)=>{if(!mockDocs.has(name))mockDocs.set(name,new (require('yjs').Doc)());return {doc:mockDocs.get(name)};},getDocContainer:()=>({provider:{awareness:{clientID:9,getStates:()=>new Map([[9,{aztexBackup:'00000000-0000-4000-8000-00000000002a'}]]),setLocalStateField:jest.fn()}}}),disconnect:jest.fn()}}));
 jest.mock('../../src/components/lab/reportStarter',()=>({seedReport:jest.fn()}));
@@ -70,15 +70,16 @@ test('browser restores linked text and writes source plus Yjs recovery in one no
 });
 test('external Git changes pause backup and review protects concurrent shared edits',async()=>{
   await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();
+  mockDocs.get(`yjs_${docId}`)!.getText('codemirror').insert(0,'local ');
   const old=branch,tree={...trees.get(commits.get(branch)!.tree)!,'main.tex':blob(encode('external Git edit'))};branch=commit(tree);
   const status=await report.backup();expect(status.conflict).toBeTruthy();expect(branch).not.toBe(old);
-  const comparison=await report.compare();expect(comparison.files[0]).toMatchObject({path:'main.tex',ours:'first version',theirs:'external Git edit'});
+  const comparison=await report.compare();expect(comparison.files[0]).toMatchObject({path:'main.tex',ours:'local first version',theirs:'external Git edit'});
   mockDocs.get(`yjs_${docId}`)!.getText('codemirror').insert(0,'concurrent ');
   await expect(report.resolve({...comparison,decisions:[{path:'main.tex',action:'incoming'}]})).rejects.toThrow(/changed/i);
-  expect(await report.text('main.tex')).toBe('concurrent first version');
+  expect(await report.text('main.tex')).toBe('concurrent local first version');
 });
 test('reviewed combination preserves the external commit as parent',async()=>{
-  await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();branch=commit({...trees.get(commits.get(branch)!.tree)!,'main.tex':blob(encode('incoming'))});const external=branch;
+  await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();mockDocs.get(`yjs_${docId}`)!.getText('codemirror').insert(0,'local ');branch=commit({...trees.get(commits.get(branch)!.tree)!,'main.tex':blob(encode('incoming'))});const external=branch;
   const comparison=await report.compare();await report.resolve({...comparison,decisions:[{path:'main.tex',action:'merge',content:'combined'}]});
   expect(commits.get(branch)!.parent).toBe(external);expect(await report.text('main.tex')).toBe('combined');
 });
@@ -186,4 +187,20 @@ test('an unrelated GitHub validation rejection is not hidden by race retries',as
   (github as jest.Mock).mockImplementation(async(path:string,body?:any,method?:string)=>{if(method==='PATCH')throw new CloudError(422,'GitHub (422): Protected branch rule rejected this commit');return fakeGithub(path,body,method);});
   await expect(report.backup()).rejects.toThrow(/Protected branch/);
   expect((github as jest.Mock).mock.calls.filter(c=>c[2]==='PATCH')).toHaveLength(1);
+});
+
+test('non-overlapping local and Git edits merge automatically and preserve both versions',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id),text=mockDocs.get(`yjs_${docId}`)!.getText('codemirror');
+  text.delete(0,text.length);text.insert(0,'first\nmiddle\nlast');await report.backup();
+  text.delete(0,5);text.insert(0,'local first');
+  branch=commit({...trees.get(commits.get(branch)!.tree)!,'main.tex':blob(encode('first\nmiddle\nremote last'))});const external=branch;
+  const status=await report.backup();expect(status.conflict).toBeNull();expect(await report.text('main.tex')).toBe('local first\nmiddle\nremote last');expect(commits.get(branch)!.parent).toBe(external);
+});
+
+test('unopened plain text merges disjoint local and GitHub changes without linking a Yjs document',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);
+  mockFiles.set('/notes.tex',{id:'notes',name:'notes.tex',path:'/notes.tex',type:'file',content:'first\nmiddle\nlast'});await report.backup();
+  mockFiles.get('/notes.tex')!.content='local first\nmiddle\nlast';
+  branch=commit({...trees.get(commits.get(branch)!.tree)!,['notes.tex']:blob(encode('first\nmiddle\nremote last'))});
+  const status=await report.backup();expect(status.conflict).toBeNull();expect(mockFiles.get('/notes.tex')!.content).toBe('local first\nmiddle\nremote last');expect(await report.text('notes.tex')).toBe('local first\nmiddle\nremote last');expect(mockFiles.get('/notes.tex')!.documentId).toBeUndefined();
 });

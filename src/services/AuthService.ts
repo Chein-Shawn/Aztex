@@ -508,6 +508,17 @@ class AuthService {
 	}
 
 	// A local cache identity only. GitHub permissions are always checked by the cloud API.
+	async cacheLocalIdentity(): Promise<User> {
+		const db = await this.getDatabase();
+		const id = 'aztex-local-device';
+		const existing = await this.getUserById(id);
+		const user: User = { ...existing, id, username: 'This device', passwordHash: '!local-device-only', createdAt: existing?.createdAt ?? Date.now(), lastLogin: Date.now(), isGuest: false };
+		await db.put(this.USER_STORE, user);
+		this.currentUser = user;
+		localStorage.setItem('texlyre-current-user', id);
+		return user;
+	}
+
 	async cacheGithubIdentity(identity: {id: string; login: string}): Promise<User> {
 		const db = await this.getDatabase();
 		const id = `github_${identity.id}`;

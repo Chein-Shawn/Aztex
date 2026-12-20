@@ -7,6 +7,8 @@ const manifest=JSON.parse(await fs.readFile(path.join(dir,'manifest.json'),'utf8
 const zip=new JSZip();
 for(const name of [...manifest.files,'manifest.json']) zip.file(name,await fs.readFile(path.join(dir,name)));
 await fs.mkdir('public/templates',{recursive:true});
+await fs.mkdir('public/templates/entries',{recursive:true});
+await fs.copyFile(path.join(dir,'main.tex'),`public/templates/entries/${template}.tex`);
 await fs.writeFile(`public/templates/${template}.zip`,await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'}));
 console.log(`${template} template archived.`);
 }

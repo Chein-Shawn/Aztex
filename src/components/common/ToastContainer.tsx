@@ -1,6 +1,6 @@
 // src/components/common/ToastContainer.tsx
 import type React from 'react';
-import { useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 
 import type {
 	NotificationType,
@@ -73,7 +73,7 @@ const ToastContainer: React.FC = () => {
 			document.removeEventListener('toast-notification', handleToastEvent);
 	}, []);
 
-	const handleDismiss = (id: string, operationId?: string) => {
+	const handleDismiss = useCallback((id: string, operationId?: string) => {
 		setNotifications((prev) => prev.filter((n) => n.id !== id));
 		if (operationId) {
 			document.dispatchEvent(
@@ -82,7 +82,7 @@ const ToastContainer: React.FC = () => {
 				}),
 			);
 		}
-	};
+	}, []);
 
 	if (notifications.length === 0) return null;
 

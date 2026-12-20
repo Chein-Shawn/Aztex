@@ -8,6 +8,7 @@ export default {
 	  "viewers/media",
 	  "viewers/pdf",
 	  "viewers/milkdown",
+	  "viewers/drawio",
 	  "renderers/pdf",
 	  "renderers/canvas",
 	  "loggers/latex_visualizer",

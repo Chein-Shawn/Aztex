@@ -50,3 +50,18 @@ test('local HTTP bridge requires the exact site origin and temporary pairing tok
     assert.equal(calls,0);
   }finally{await new Promise(resolve=>server.close(resolve));}
 });
+
+test('pairing consent is bound to local origin, single use and the official return site',async()=>{
+  const {server}=startBridge({port:0});await new Promise(resolve=>server.once('listening',resolve));const base=`http://127.0.0.1:${server.address().port}`;
+  try{
+    const page=await fetch(base+'/connect?project=00000000-0000-4000-8000-000000000001');assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/form-action 'self'/);const html=await page.text(),nonce=html.match(/name="nonce" value="([\w-]+)"/)[1];
+    assert.equal((await fetch(base+'/connect',{method:'POST',headers:{Origin:'https://evil.example'},body:'nonce='+nonce})).status,403);
+    const allowed=await fetch(base+'/connect',{method:'POST',headers:{Origin:base},body:'nonce='+nonce,redirect:'manual'});assert.equal(allowed.status,303);const url=new URL(allowed.headers.get('location'));assert.equal(url.origin,'https://www.vocaldive.com');assert.equal(url.pathname,'/latex/');assert.match(url.hash,/project=00000000-0000-4000-8000-000000000001/);
+    assert.equal((await fetch(base+'/connect',{method:'POST',headers:{Origin:base},body:'nonce='+nonce,redirect:'manual'})).status,403);
+    assert.equal((await fetch(base+'/connect?project=../../auth.json')).status,400);
+  }finally{await new Promise(resolve=>server.close(resolve));}
+});
+test('valid cached ChatGPT login is reused without opening a sign-in page',async()=>{
+  const rpc=new FakeRPC(),opened=[];const {server,token}=startBridge({port:0,rpcFactory:()=>rpc,openUrl:url=>opened.push(url)});await new Promise(resolve=>server.once('listening',resolve));const base=`http://127.0.0.1:${server.address().port}`;
+  try{const result=await fetch(base+'/login',{method:'POST',headers:{Origin:'https://www.vocaldive.com',Authorization:`Bearer ${token}`}});assert.deepEqual(await result.json(),{state:'ready'});assert.equal(opened.length,0);assert.equal(rpc.calls.find(c=>c.method==='account/read').params.refreshToken,true);assert.ok(!rpc.calls.some(c=>c.method==='account/login/start'));}finally{await new Promise(resolve=>server.close(resolve));}
+});

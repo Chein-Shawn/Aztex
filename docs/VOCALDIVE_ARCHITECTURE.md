@@ -151,3 +151,7 @@ C4 review：新增瀏覽器內的 StartReport／ReportDraft、AutomaticLaTeXComp
 C4 review：變動限於瀏覽器 GitHubClient／PeerReport 的讀寫一致性，沒有增加後端容器或資料庫。API 查詢不再被 HTTP 快取省略，因此使用者 GitHub API 用量可能比舊行為高，但查詢時機不變，未新增持續輪詢。Local regression：17 個 PeerReport 測試通過；完整前端 1,282 項通過、16 項跳過。
 
 本地化 review：英文／繁中權限說明新增 Repository creation 對應新報告／私人副本。網站擁有者的設定提示列出 App 設定與安裝更新兩個入口；其他使用者不會被要求到開發者設定修改 App。App 的請求權限必須先由開發者設定，之後才能在首次安裝確認，既有安裝接受一次更新。既有授權報告的內容讀寫不需要建立權限。這不改變原生 App 的語系。
+
+## 2026-12-20 新工作階段更新
+
+以上正式版本記錄屬於 `39e91e0` 的歷史。正在開發的匿名視覺編輯、多供應商 AI、draw.io、暫時語音與 Git 自動整合，以 [本輪架構](IMPLEMENTATION_2026-12-20.md) 及 [進度與驗收](PROGRESS.md) 為準；待正式部署核對後才標示已上線。新版不再要求登入才開始編輯，舊 AI「僅 Codex」描述也不代表本輪功能範圍。

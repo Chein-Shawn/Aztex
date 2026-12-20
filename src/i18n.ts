@@ -36,7 +36,7 @@ i18next.use(initReactI18next).init({
 		//     translation: zhCNTranslations,
 		// },
 		zh: {
-			translation: aztexCopy(zhCNTranslations),
+			translation: aztexCopy({...zhHantTranslations,...labZhHantTranslations}),
 		},
 	},
 	lng: 'en',

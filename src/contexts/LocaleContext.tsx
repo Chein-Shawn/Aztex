@@ -1,5 +1,6 @@
 // src/contexts/LocaleContext.tsx
 import i18next from 'i18next';
+import {aztexLanguage} from '../utils/aztexLanguage';
 import type React from 'react';
 import {
 	type ReactNode,
@@ -69,6 +70,7 @@ export const LanguageProvider: React.FC<LocaleProviderProps> = ({
 			if (!language) return;
 
 			await i18next.changeLanguage(languageCode);
+			localStorage.setItem('vocaldive-language',languageCode);
 			document.documentElement.lang = languageCode;
 			setCurrentLanguage(language);
 
@@ -81,7 +83,7 @@ export const LanguageProvider: React.FC<LocaleProviderProps> = ({
 		[availableLanguages],
 	);
 
-	const languageCode = (getSetting('language')?.value as string) || 'en';
+	const languageCode = aztexLanguage(getSetting('language')?.value as string);
 	const directionValue =
 		(getSetting('text-direction')?.value as string) || 'auto';
 

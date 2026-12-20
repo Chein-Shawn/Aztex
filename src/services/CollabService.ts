@@ -18,6 +18,7 @@ import type { YjsDocUrl } from '../types/yjs';
 import { parseUrlFragments } from '../utils/urlUtils';
 import { offlineService } from './OfflineService';
 import {cloudRuntime, peerSocket} from '../components/lab/cloudRuntime';
+import {isLocalWorkspace} from '../components/lab/localWorkspaceIndex';
 
 const moduleLog = createNamedLogger('CollabService');
 
@@ -120,7 +121,7 @@ class CollabService {
 			`Creating new connection for: ${containerId} (offline: ${this.isOfflineMode()})`,
 		);
 
-		if (this.forceLocalConnections || (this.isOfflineMode() && !cloudRuntime.projects.has(docId))) {
+		if (this.forceLocalConnections || isLocalWorkspace(docId) || (this.isOfflineMode() && !cloudRuntime.projects.has(docId))) {
 			return this.createOfflineConnection(docId, collectionName, containerId);
 		}
 		return this.createOnlineConnection(

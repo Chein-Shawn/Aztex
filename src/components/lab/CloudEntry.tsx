@@ -1,4 +1,8 @@
+import {startOpenMeasurement} from './performance';
+import {createLocalWorkspace} from './localWorkspace';
+import {isLocalWorkspace} from './localWorkspaceIndex';
 import StartReport from './StartReport';
+import {consumeLocalAIPair} from './localAIConnection';
 import {activeReportDraft} from './reportDraft';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -18,25 +22,31 @@ import '../../styles/vocaldive-lab.css';
 const App=lazy(()=>import('../../App'));
 export default function CloudEntry() {
   const {t}=useTranslation();
-  const [state,setState]=useState<'loading'|'login'|'ready'|'error'>('loading');
+  const [state,setState]=useState<'loading'|'login'|'ready'|'error'>('login');
   const [message,setMessage]=useState('');
   const [configured,setConfigured]=useState(false);
   const [progress,setProgress]=useState<ReportProgress>();
   const [setupError,setSetupError]=useState<ReportSetupError>();
   const started=useRef(false);
+  const localFlow=useRef(false);
   useEffect(()=>{
     if(started.current)return;started.current=true;
+    consumeLocalAIPair();
     void (async()=>{
       await i18next.changeLanguage(localStorage.getItem('vocaldive-language')||'zh-Hant');
       const join=location.hash.match(/^#report:([\w.-]+\/[\w.-]+)$/)?.[1];
       if(join)sessionStorage.setItem('vocaldive-pending-report',join);
+      const cachedLocal=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];
+      if(cachedLocal&&isLocalWorkspace(cachedLocal)&&!join){await authService.cacheLocalIdentity();setState('ready');return;}
       try {
-        const health=await cloudJSON('/health');setConfigured(health.configured);
-        if(!health.configured){setMessage(t('GitHub sign-in is being configured. Please return later.'));setState('login');return;}
+        const health=await cloudJSON('/health').catch(()=>({configured:false,mode:'peer'}));setConfigured(health.configured);
+        if(localFlow.current)return;
+        if(!health.configured){await authService.cacheLocalIdentity();if(location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1]&&isLocalWorkspace(location.hash.slice(5).split('&')[0]))setState('ready');else setState('login');return;}
         if(health.mode!=='peer')throw new Error('This deployment does not support browser-owned report storage.');
         enablePeerRepositories();
         let user;
-        try{user=await cloudJSON('/me');}catch(error){if(error instanceof CloudError&&error.status===401){setState('login');return;}throw error;}
+        try{user=await cloudJSON('/me');}catch(error){if(error instanceof CloudError&&error.status===401){await authService.cacheLocalIdentity();const local=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];setState(local&&isLocalWorkspace(local)?'ready':'login');return;}throw error;}
+        if(localFlow.current)return;
         cloudRuntime.user=user;
         await authService.cacheGithubIdentity(user);
         const wanted=sessionStorage.getItem('vocaldive-pending-report');
@@ -55,10 +65,10 @@ export default function CloudEntry() {
         } else if(current) {
           // Verify cloud permission before exposing any cached report content.
           const fullName=repositoryName(current);
-          if(fullName)await openCloudProject(fullName,setProgress);else history.replaceState(null,'','#');
+          if(fullName)await openCloudProject(fullName,setProgress);else if(!isLocalWorkspace(current))history.replaceState(null,'','#');
         }
         setState('ready');
-      }catch(error){if(error instanceof ReportSetupError)setSetupError(error);setMessage(error instanceof Error?error.message:t('Could not open the cloud workspace'));setState('error');}
+      }catch(error){if(localFlow.current)return;if(error instanceof ReportSetupError)setSetupError(error);setMessage(error instanceof Error?error.message:t('Could not open the cloud workspace'));setState('error');}
     })();
   },[t]);
   if(import.meta.env.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<p>Loading…</p>}><App/></Suspense>;
@@ -67,7 +77,7 @@ export default function CloudEntry() {
     <header className='az-page-header az-landing-header'><span className='az-breadcrumb'>{t('LaTeX workspace')}</span><div className='az-header-actions'><GitHubPermissionHelp/><a className='az-button' href={configured?`${LAB_API}/auth/start`:undefined}>{t('Sign in')}</a></div></header>
     <main className='az-start-layout'>
       {message&&<p className='az-error' role='alert'>{t(message)}</p>}
-      <StartReport onPrepared={()=>{void activeReportDraft().then(draft=>{if(!draft)return;saveWorkspaceIntent({kind:'create',title:draft.name});if(configured)location.assign(`${LAB_API}/auth/start`);else setMessage(t('GitHub sign-in is being configured. Please return later.'));});}}/>
+      <StartReport onPrepared={async()=>{localFlow.current=true;try{const draft=await activeReportDraft();if(!draft)return;startOpenMeasurement(draft.template?'template':'upload');setState('loading');const id=await createLocalWorkspace(draft,setProgress);history.replaceState(null,'',`#yjs:${id}`);setState('ready');}catch(error){setMessage((error as Error).message);setState('login');}}}/>
       <div className='az-login-help'><GitHubPermissionHelp/></div>
     </main>
   </WorkspaceChrome>;

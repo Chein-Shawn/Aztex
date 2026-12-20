@@ -13,6 +13,7 @@ import {github,bytes64,from64,digest} from './githubClient';
 import {reportTitle} from './repositoryService';
 import {ReportSetupError,waitForLocalStorage,type ReportProgress,type ReportProgressListener} from './reportProgress';
 import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
+import {threeWayMerge,computeReplacementChange} from '../../utils/textDiffUtils';
 import {isReportPath,projectId,remoteChanges,assertReviewFresh,type Tree} from './gitProtocol';
 
 interface Repo{id:number;full_name:string;name?:string;description?:string|null;default_branch:string;private:boolean;permissions?:{push?:boolean};}
@@ -250,10 +251,40 @@ export class PeerReport{
     // A newer Aztex checkpoint can be CRDT-merged, preserving this browser's offline edits.
     if(manifest&&(!this.manifest||tree[MANIFEST]!==this.tree[MANIFEST])&&remoteChanges(Object.fromEntries(manifest.files.map(f=>[f.path,f.sha])),tree).length===0){await this.hydrate(manifest);await this.downloadFiles();}
     const base=Object.fromEntries((this.manifest?.files||[]).map(f=>[f.path,f.sha]));
-    const changed=this.manifest?remoteChanges(base,tree):[];
+    let changed=this.manifest?remoteChanges(base,tree):[];
+    if(changed.length&&head){const merged=await this.mergeNonOverlapping(changed,tree,head);changed=changed.filter(path=>!merged.has(path));}
     this.head=head;this.tree=tree;
     this.conflict=changed.length?'GitHub has changes to review':null;
     this.emit();return changed;
+  }
+  private async mergeNonOverlapping(paths:string[],tree:Tree,head:string){
+    const prepared:{path:string;doc?:Y.Doc;local?:FileNode;ours:string;result:string;sha:string;asset?:{sha:string;hash:string}}[]=[];
+    for(const path of paths){
+      const base=this.manifest?.files.find(f=>f.path===path),entry=this.files.get(path);
+      // Deletions and binary replacements still need explicit review.
+      if(!base||!tree[path]||!entry||entry.deleted||!textPath(path))continue;
+      const doc=entry.documentId?await this.recoverDocument(entry):undefined;
+      const local=doc?undefined:await fileStoreService.getFileByPath('/'+path);
+      if(!doc&&(!local||local.isDeleted||local.isBinary||local.documentId))continue;
+      const ours=doc?doc.getText('codemirror').toString():new TextDecoder().decode(bytes(local!));
+      const original=new TextDecoder().decode(await this.blob(base.sha)),theirs=new TextDecoder().decode(await this.blob(tree[path]));
+      const result=threeWayMerge(original,ours,theirs);
+      if(!result.hasConflicts)prepared.push({path,doc,local,ours,result:result.merged,sha:tree[path],asset:doc?undefined:await this.putBlob(new TextEncoder().encode(result.merged))});
+    }
+    const generation=this.generation;
+    if(!prepared.length||await this.currentHead()!==head||this.generation!==generation)return new Set<string>();
+    if(prepared.some(p=>p.doc&&p.doc.getText('codemirror').toString()!==p.ours))return new Set<string>();
+    const plain=prepared.filter(p=>!p.doc);
+    if(plain.length)await this.localWrite(()=>fileStoreService.replaceUnlinkedTexts(this.id,plain.map(p=>({id:p.local!.id,path:p.local!.path,base:p.ours,content:p.result}))));
+    const merged=new Set<string>();
+    for(const p of prepared){
+      if(p.doc){const text=p.doc.getText('codemirror');if(text.toString()!==p.ours)continue;p.doc.transact(()=>{for(const change of computeReplacementChange(p.ours,p.result).slice().reverse()){text.delete(change.from,change.to-change.from);text.insert(change.from,change.insert);}},'github-auto-merge');}
+      else {const entry=this.files.get(p.path)!;this.files.set(p.path,{...entry,sha:p.asset!.sha,sourceHash:p.asset!.hash,size:new TextEncoder().encode(p.result).length,lastModified:Date.now()});}
+      merged.add(p.path);
+    }
+    this.manifest={...this.manifest!,fingerprint:'',files:this.manifest!.files.map(f=>{const p=prepared.find(p=>merged.has(p.path)&&p.path===f.path);return p?{...f,sha:p.sha}:f;})};
+    this.pending=true;window.dispatchEvent(new CustomEvent('aztex-auto-merged',{detail:{id:this.id,paths:[...merged]}}));
+    return merged;
   }
   async backup(initial=false,message='Aztex: automatic report backup'):Promise<CloudStatus>{
     if(this.backupTask)return this.backupTask;

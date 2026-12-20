@@ -16,6 +16,7 @@
  * along with this program. If not, see <https://www.gnu.org/licenses/>.
  */
 // src/App.tsx
+import {aztexLanguage} from './utils/aztexLanguage';
 import '@picocss/pico/css/pico.min.css';
 import i18next from 'i18next';
 import { useEffect, useState } from 'react';
@@ -84,7 +85,7 @@ function App() {
 	useEffect(() => {
 		const initTimer = setTimeout(() => {
 			setIsInitializing(false);
-		}, 1200);
+		}, 0);
 
 		return () => clearTimeout(initTimer);
 	}, []);
@@ -112,7 +113,7 @@ function App() {
 			}
 		}
 
-		i18next.changeLanguage(targetLanguage).then(() => {
+		i18next.changeLanguage(aztexLanguage(targetLanguage)).then(() => {
 			setIsI18nReady(true);
 		});
 	}, []);

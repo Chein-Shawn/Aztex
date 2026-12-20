@@ -1,3 +1,4 @@
+import LocalHome from '../lab/LocalHome';
 // src/components/app/AppRouter.tsx
 import type React from 'react';
 import {
@@ -490,7 +491,7 @@ const AppRouter: React.FC = () => {
 			{!isAuthenticated ? (
 				<AuthApp onAuthSuccess={handleAuthSuccess} />
 			) : currentView === 'projects' ? (
-				cloudRuntime.user ? <CloudHome onOpenProject={handleOpenProject} onLogout={handleLogout}/> : <ProjectApp onOpenProject={handleOpenProject} onLogout={handleLogout} />
+				cloudRuntime.user ? <CloudHome onOpenProject={handleOpenProject} onLogout={handleLogout}/> : <LocalHome onOpenProject={handleOpenProject} />
 			) : currentView === 'editor' && docUrl ? (
 				<EditorApp
 					docUrl={docUrl}
@@ -500,7 +501,7 @@ const AppRouter: React.FC = () => {
 					targetFilePath={targetFilePath}
 				/>
 			) : (
-				cloudRuntime.user ? <CloudHome onOpenProject={handleOpenProject} onLogout={handleLogout}/> : <ProjectApp onOpenProject={handleOpenProject} onLogout={handleLogout} />
+				cloudRuntime.user ? <CloudHome onOpenProject={handleOpenProject} onLogout={handleLogout}/> : <LocalHome onOpenProject={handleOpenProject} />
 			)}
 
 			<PrivacyModal isOpen={showPrivacy} onClose={handleClosePrivacy} />
