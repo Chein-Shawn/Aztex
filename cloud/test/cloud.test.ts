@@ -17,7 +17,7 @@ test('project IDs are stable and repository paths remain bounded',()=>{
 });
 
 test('GitHub-backed collaboration, push notifications and conflict recovery',async t=>{
-  let writable=true,branch:string|null=null,counter=0;
+  let writable=true,admin=true,branch:string|null=null,counter=0;
   const next=()=> (++counter).toString(16).padStart(40,'0');
   const blobs=new Map<string,Uint8Array>(),trees=new Map<string,Map<string,{sha:string;size:number}>>(),commits=new Map<string,{tree:{sha:string};parents:string[]}>();
   const repo={id:42,full_name:'student/report',private:true,default_branch:'main',permissions:{push:true,admin:true}};
@@ -28,7 +28,7 @@ test('GitHub-backed collaboration, push notifications and conflict recovery',asy
     const ok=(data:unknown,status=200)=>Response.json(data,{status});
     if(path==='/user/installations')return ok({installations:[{id:1}]});
     if(path==='/user/installations/1/repositories')return ok({repositories:[{...repo,permissions:{push:writable}}]});
-    if(path==='/repos/student/report')return ok({...repo,permissions:{push:writable}});
+    if(path==='/repos/student/report')return ok({...repo,permissions:{push:writable,admin}});
     if(path==='/app/installations/1/access_tokens')return ok({token:'installation-test-token'});
     if(path==='/repos/student/report/git/ref/heads/main')return branch?ok({object:{sha:branch}}):ok({message:'Not Found'},404);
     if(path==='/repos/student/report/contents/.vocaldive/README.md') {
@@ -48,6 +48,13 @@ test('GitHub-backed collaboration, push notifications and conflict recovery',asy
     if(path==='/repos/student/report/git/commits'&&method==='POST') {const data=await request.json() as any,sha=next();commits.set(sha,{tree:{sha:data.tree},parents:data.parents});return ok({sha});}
     const cm=path.match(/\/git\/commits\/([a-f0-9]{40})$/);
     if(cm)return commits.has(cm[1])?ok(commits.get(cm[1])):ok({},404);
+    const invited=path.match(/^\/repos\/student\/report\/collaborators\/([^/]+)$/);
+    if(invited&&method==='PUT') {
+      if(invited[1]==='alreadythere')return new Response(null,{status:204});
+      return ok({id:909,repository:{full_name:'student/report'},inviter:{login:'student'}},201);
+    }
+    if(path==='/user/repository_invitations'&&method==='GET')return ok([{id:909,repository:{full_name:'student/report'},inviter:{login:'student'}}]);
+    if(path==='/user/repository_invitations/909'&&method==='PATCH')return new Response(null,{status:204});
     if(path==='/repos/student/report/git/refs/heads/main'&&method==='PATCH') {const data=await request.json() as any;if(data.force||commits.get(data.sha)?.parents[0]!==branch)return ok({},422);branch=data.sha;return ok({object:{sha:branch}});}
     throw new Error(`Unexpected outbound request ${method} ${path}`);
   };
@@ -148,6 +155,20 @@ test('GitHub-backed collaboration, push notifications and conflict recovery',asy
       await waitUntil(()=>clients.every(d=>d.getText('codemirror').toString()==='Reviewed AI result\n'));
       const recoveryId=(await response.json() as any).recoveryId;
       const recovery=await (await request(`${prefix}/recovery/${recoveryId}`)).json() as any;assert.ok(recovery.states[`yjs_${docId}`]);
+    });
+    await t.test('invites a collaborator from inside Aztex and accepts the invitation',async()=>{
+      assert.equal((await post(`${prefix}/invite`,{login:'not a name'})).status,400);
+      assert.equal((await post(`${prefix}/invite`,{login:'../../admin'})).status,400);
+      const invited=await post(`${prefix}/invite`,{login:'labmate'});
+      assert.equal(invited.status,200,await invited.clone().text());
+      assert.deepEqual(await invited.json(),{state:'invited',login:'labmate',repo:'student/report'});
+      assert.equal((await (await post(`${prefix}/invite`,{login:'alreadythere'})).json() as any).state,'member');
+      const pending=await (await request('/invitations')).json() as any;
+      assert.deepEqual(pending.invitations,[{id:909,full_name:'student/report',inviter:'student'}]);
+      assert.equal((await post('/invitations/909')).status,200);
+    });
+    await t.test('only a repository admin can invite',async()=>{
+      admin=false;assert.equal((await post(`${prefix}/invite`,{login:'labmate'})).status,403);admin=true;
     });
     await t.test('revoked repository membership blocks new requests',async()=>{writable=false;assert.equal((await request(`${prefix}/status`)).status,403);writable=true;});
     clients.forEach(d=>d.destroy());mainDoc.destroy();metadata.destroy();

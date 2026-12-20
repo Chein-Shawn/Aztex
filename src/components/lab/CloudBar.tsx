@@ -11,6 +11,7 @@ import ReportHistory from './ReportHistoryPanel';
 export default function CloudBar({id}:{id:string}) {
   const [merged,setMerged]=useState('');
   const [history,setHistory]=useState(false),[menu,setMenu]=useState(false);const menuRef=useRef<HTMLButtonElement>(null);
+  const [invitee,setInvitee]=useState(''),[inviteState,setInviteState]=useState(''),[inviteFallback,setInviteFallback]=useState(false);
   const {t}=useTranslation();const [status,setStatus]=useState<CloudStatus>(()=>peerReport(id).status());const [notices,setNotices]=useState(false);const [peers,setPeers]=useState(0);const [error,setError]=useState('');const [review,setReview]=useState(false);const [busy,setBusy]=useState(false);
   useEffect(()=>{
     const report=peerReport(id);let stopped=false,retry:ReturnType<typeof setTimeout>|undefined,ws:WebSocket|undefined;
@@ -43,8 +44,21 @@ export default function CloudBar({id}:{id:string}) {
     <button ref={menuRef} className='az-button' aria-expanded={menu} onClick={()=>setMenu(!menu)}><WorkspaceIcon name='github'/>{t('Share and history')}</button><Popover anchor={menuRef} open={menu} onClose={()=>setMenu(false)} clampHeight className='az-project-popover'><div>
       <button onClick={()=>{setMenu(false);setHistory(true);}}>{t('Version history')}</button>
       <a href={`https://github.com/${status.repo.full_name}`} target='_blank' rel='noreferrer'>{t('Open private repository')}</a>
-      <a href={`https://github.com/${status.repo.full_name}/settings/access`} target='_blank' rel='noreferrer'>{t('Invite collaborators on GitHub')}</a>
-      <button onClick={()=>navigator.clipboard.writeText(`${location.origin}${location.pathname}#report:${status.repo.full_name}`).then(()=>setError(t('Invitation link copied. Repository permission is still required.'))).catch(()=>setError(t('Could not copy the invitation link')))}>{t('Copy invitation link')}</button>
+      <form className='az-invite' onSubmit={event=>{
+        event.preventDefault();
+        const name=invitee.trim();if(!name||busy)return;
+        setBusy(true);setInviteState(t('Inviting {{login}}…',{login:name}));setInviteFallback(false);
+        void cloudJSON(`/projects/${id}/invite`,{login:name})
+          .then(result=>{setInviteState(result.state==='member'?t('{{login}} already has access. Send them the report link.',{login:name}):t('Invited {{login}}. They accept it inside Aztex.',{login:name}));setInvitee('');})
+          .catch(e=>{setInviteState(e.message||t('Could not send the invitation.'));setInviteFallback(true);})
+          .finally(()=>setBusy(false));
+      }}>
+        <label>{t('Invite a collaborator')}<input value={invitee} autoComplete='off' spellCheck={false} placeholder={t('GitHub username')} onChange={event=>setInvitee(event.target.value)} disabled={busy}/></label>
+        <button type='submit' disabled={busy||!invitee.trim()}>{t('Invite')}</button>
+        {inviteState&&<p role='status'>{inviteState}</p>}
+        {inviteFallback&&<a href={`https://github.com/${status.repo.full_name}/settings/access`} target='_blank' rel='noreferrer'>{t('Invite on GitHub instead')}</a>}
+      </form>
+      <button onClick={()=>navigator.clipboard.writeText(`${location.origin}${location.pathname}#report:${status.repo.full_name}`).then(()=>setError(t('Report link copied.'))).catch(()=>setError(t('Could not copy the invitation link')))}>{t('Copy report link')}</button>
     </div></Popover></div>
     {status.conflict&&<button className='button primary' onClick={()=>setReview(true)}>{t('Review GitHub changes')}</button>}
     {!notices&&<p className='az-notification-warning'>{t('GitHub notifications disconnected. Backup still checks the latest GitHub version.')}</p>}

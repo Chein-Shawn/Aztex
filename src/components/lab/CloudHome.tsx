@@ -2,7 +2,7 @@ import StartReport from './StartReport';
 import {activeReportDraft,clearReportDraft,seedDraft,type ReportDraft} from './reportDraft';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {cloudRuntime,LAB_API} from './cloudRuntime';
+import {cloudJSON,cloudRuntime,LAB_API} from './cloudRuntime';
 import {openCloudProject} from './cloudProjects';
 import {createReportRepository,listReportRepositories,listSelectableRepositories,reportTitle,repositoryCapabilities,type RepositoryCapabilities,type WorkspaceRepository} from './repositoryService';
 import {saveWorkspaceIntent,readWorkspaceIntent,clearWorkspaceIntent,consumeGithubReturn,githubInstallationUrl,safeRepository} from './workspaceFlow';
@@ -55,6 +55,16 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
     }catch(error){setError((error as Error).message);}finally{setLoading(false);}
   },[]);
   useEffect(()=>{void refresh();const focus=()=>void refresh();window.addEventListener('focus',focus);return()=>window.removeEventListener('focus',focus);},[refresh]);
+  // Invitations are accepted here, so nobody has to go to GitHub to join a report.
+  const [invitations,setInvitations]=useState<{id:number;full_name:string;inviter:string}[]>([]),[joining,setJoining]=useState(0);
+  const loadInvitations=useCallback(()=>{void cloudJSON('/invitations').then(result=>setInvitations(result.invitations||[])).catch(()=>setInvitations([]));},[]);
+  useEffect(()=>{loadInvitations();const focus=()=>loadInvitations();window.addEventListener('focus',focus);return()=>window.removeEventListener('focus',focus);},[loadInvitations]);
+  const acceptInvitation=useCallback(async(invitation:{id:number;full_name:string})=>{
+    setJoining(invitation.id);setError('');
+    try{await cloudJSON(`/invitations/${invitation.id}`,{});setInvitations(list=>list.filter(entry=>entry.id!==invitation.id));await refresh();setNotice(`已加入 ${invitation.full_name}，可以開啟了。`);}
+    catch(e){setError((e as Error).message||'Could not accept the invitation.');}
+    finally{setJoining(0);}
+  },[refresh]);
   useEffect(()=>{if(dialog!=='connect')return;let active=true;void listSelectableRepositories().then(repos=>{if(active)setSelectable(repos);}).catch(()=>{if(active)setSelectable(repos);});return()=>{active=false;};},[dialog]);
   function authorize(kind:'create'|'connect'){
     saveWorkspaceIntent({kind,title,repository});
@@ -83,6 +93,14 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
       {error&&!dialog&&<div className='az-error' role='alert'>{t(error)}</div>}
       {setupFailure&&!dialog&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository)}/>}
       <div className='az-summary'><span><WorkspaceIcon name='report'/>{t('{{count}} linked reports',{count:repos.length})}</span><span><WorkspaceIcon name='lock'/>{t('Private on your GitHub')}</span><span className='az-muted'>{t('Compilation on this device')}</span></div>
+      {invitations.length>0&&<section className='az-invitations' aria-label={t('Report invitations')}>
+        <h2>{t('You were invited to a report')}</h2>
+        {invitations.map(invitation=><div className='az-option-card' key={invitation.id}>
+          <WorkspaceIcon name='report'/>
+          <div><strong>{invitation.full_name}</strong><p>{t('Invited by {{login}}',{login:invitation.inviter})}</p></div>
+          <button className='az-button az-primary' disabled={Boolean(joining)} onClick={()=>void acceptInvitation(invitation)}>{t(joining===invitation.id?'Joining…':'Join this report')}</button>
+        </div>)}
+      </section>}
       <section className='az-report-panel' aria-label={t('Your reports')}>
         <div className='az-list-toolbar'><div className='az-tabs'><button className={filter==='all'?'is-active':''} onClick={()=>setFilter('all')}>{t('All reports')}</button><button className={filter==='recent'?'is-active':''} onClick={()=>setFilter('recent')}>{t('Recently opened')}</button></div><div className='az-list-tools'><label className='az-search'><WorkspaceIcon name='search'/><input aria-label={t('Search reports')} placeholder={t('Search reports')} value={search} onChange={e=>setSearch(e.target.value)}/></label><select aria-label={t('Sort reports')} value={sort} onChange={e=>setSort(e.target.value)}><option value='updated'>{t('Last updated')}</option><option value='name'>{t('Report name')}</option></select><button className='az-icon-button' aria-label={t('Refresh list')} disabled={loading} onClick={()=>void refresh()}><WorkspaceIcon name='refresh'/></button></div></div>
         {loading&&!repos.length?<div className='az-empty' role='status'><span className='az-spinner'/><p>{t('Loading your reports…')}</p></div>:displayed.length?<div className='az-report-list'>

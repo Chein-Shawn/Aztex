@@ -1,6 +1,6 @@
-import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,within} from '@testing-library/react';
 import CloudHome from '../../src/components/lab/CloudHome';
-import {cloudRuntime} from '../../src/components/lab/cloudRuntime';
+import {cloudJSON,cloudRuntime} from '../../src/components/lab/cloudRuntime';
 import {openCloudProject} from '../../src/components/lab/cloudProjects';
 import {listReportRepositories,repositoryCapabilities,createReportRepository} from '../../src/components/lab/repositoryService';
 import {saveWorkspaceIntent,readWorkspaceIntent} from '../../src/components/lab/workspaceFlow';
@@ -8,6 +8,7 @@ let mockDraft:any;
 jest.mock('../../src/components/lab/reportDraft',()=>({...jest.requireActual('../../src/components/lab/reportDraft'),activeReportDraft:jest.fn(async()=>mockDraft),clearReportDraft:jest.fn(async()=>{mockDraft=undefined;}),seedDraft:jest.fn(),saveReportDraft:jest.fn(async(value:any)=>{mockDraft={...value,id:'draft-id',created:Date.now()};return mockDraft;})}));
 jest.mock('react-i18next',()=>({useTranslation:()=>({t:(key:string)=>key})}));
 jest.mock('../../src/components/lab/cloudProjects',()=>({openCloudProject:jest.fn()}));
+jest.mock('../../src/components/lab/cloudRuntime',()=>({...jest.requireActual('../../src/components/lab/cloudRuntime'),cloudJSON:jest.fn()}));
 jest.mock('../../src/components/lab/repositoryService',()=>({...jest.requireActual('../../src/components/lab/repositoryService'),listReportRepositories:jest.fn(),repositoryCapabilities:jest.fn(),listSelectableRepositories:jest.fn().mockResolvedValue([]),createReportRepository:jest.fn()}));
 jest.mock('../../src/components/lab/WorkspaceChrome',()=>({__esModule:true,default:({children}:any)=><div>{children}</div>,WorkspaceIcon:()=>null}));
 jest.mock('../../src/components/common/Modal',()=>({__esModule:true,default:({isOpen,title,children}:any)=>isOpen?<section aria-label={title}>{children}</section>:null}));
@@ -19,6 +20,19 @@ beforeEach(()=>{
   (listReportRepositories as jest.Mock).mockResolvedValue({repositories:[repo],installationCount:1});
   (repositoryCapabilities as jest.Mock).mockResolvedValue({canCreate:true,owner:'owner'});
   (openCloudProject as jest.Mock).mockResolvedValue({id:'project-id'});
+  (cloudJSON as jest.Mock).mockResolvedValue({invitations:[]});
+});
+test('a pending invitation is accepted inside Aztex and the report list refreshes',async()=>{
+  (cloudJSON as jest.Mock).mockImplementation(async(path:string)=>path==='/invitations'?{invitations:[{id:909,full_name:'owner/shared',inviter:'owner'}]}:{ok:true});
+  (listReportRepositories as jest.Mock).mockResolvedValueOnce({repositories:[],installationCount:1}).mockResolvedValue({repositories:[{id:2,name:'shared',full_name:'owner/shared',private:true}],installationCount:1});
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);
+  const panel=await screen.findByLabelText('Report invitations');
+  await within(panel).findByText('owner/shared');
+  expect(within(panel).getByText('Invited by {{login}}')).toBeTruthy();
+  fireEvent.click(within(panel).getByText('Join this report'));
+  await waitFor(()=>expect(cloudJSON).toHaveBeenCalledWith('/invitations/909',{}));
+  await waitFor(()=>expect(screen.queryByText('Join this report')).toBeNull());
+  await screen.findByText('shared');
 });
 test('verified authorization return automatically opens the chosen report once',async()=>{
   saveWorkspaceIntent({kind:'connect',repository:repo.full_name});history.replaceState(null,'','/?installation_id=1');const open=jest.fn();
