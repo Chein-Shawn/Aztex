@@ -529,5 +529,7 @@
   "Report text file not found.": "找不到報告文字檔。",
   "Open this report before using AI.": "請先開啟這份報告，再使用 AI。",
   "Project changed while preparing compiler files.": "準備編譯檔案時工作區已切換，請回到原報告後重試。",
-  "Local draft": "裝置草稿"
+  "Local draft": "裝置草稿",
+  "Reuse the official tool’s valid login. Sign in only for initial setup or when it expires; Aztex does not store AI login credentials on its servers.": "沿用官方工具的有效登入，只在首次設定或登入失效時需要授權。Aztex 不在伺服器保存 AI 登入憑證。",
+  "Return to Aztex and allow the local connection. Use your selected tool’s login or your own API key.": "返回 Aztex 並允許本機連接，使用所選工具的既有登入或個人 API 金鑰。"
 }
