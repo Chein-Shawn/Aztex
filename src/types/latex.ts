@@ -39,11 +39,13 @@ export interface LaTeXContextType {
 	compileWithClearCache: (
 		mainFileName: string,
 		format?: LaTeXOutputFormat,
+		automatic?: boolean,
 	) => Promise<void>;
 	compileLog: string;
 	compileDocument: (
 		mainFileName: string,
 		format?: LaTeXOutputFormat,
+		automatic?: boolean,
 	) => Promise<void>;
 	stopCompilation: () => void;
 	toggleOutputView: () => void;

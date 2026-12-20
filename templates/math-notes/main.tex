@@ -1,0 +1,23 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\newtheorem{theorem}{Theorem}
+\title{Mathematics Notes}
+\author{Author}
+\date{\today}
+\begin{document}
+\maketitle
+\section{Definitions}
+Write definitions and assumptions here.
+\begin{theorem}
+For a real number $x$, the square $x^2$ is nonnegative.
+\end{theorem}
+\begin{proof}
+If $x\geq0$, then $x\cdot x\geq0$. If $x<0$, then $(-x)^2=x^2\geq0$.
+\end{proof}
+\section{Worked example}
+\begin{align}
+\int_0^1 x^2\,dx &= \left[\frac{x^3}{3}\right]_0^1 \\
+                 &= \frac13.
+\end{align}
+\end{document}

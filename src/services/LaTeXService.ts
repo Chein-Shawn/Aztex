@@ -11,8 +11,11 @@ import { busyTexService } from '../extensions/texlyre-busytex/BusyTeXService';
 import type { BusyTeXEngineType } from '../extensions/texlyre-busytex/BusyTeXEngine';
 import type { CompileResult } from '../types/compilation';
 import type { FileNode } from '../types/files';
+import type {LaTeXEngine} from '../types/latex';
 import { downloadFiles } from '../utils/archiveUtils';
 import { fileStoreService } from './FileStoreService';
+import {collabService} from './CollabService';
+import {executeEnginePlan,planEngines,engineName} from './AutomaticLaTeXCompiler';
 import {
 	notificationService,
 	shouldShowNotification,
@@ -21,7 +24,7 @@ import {
 
 const moduleLog = createNamedLogger('LaTeXService');
 
-export type EngineType = SwiftEngineType | BusyTeXEngineType;
+export type EngineType = LaTeXEngine;
 
 type LaTeXNotificationOptions = NotificationOptions<string>;
 type ExportFile = { content: Uint8Array; name: string; mimeType: string };
@@ -44,6 +47,7 @@ class LaTeXService {
 	private currentOperationId: string | null = null;
 	private compileGeneration = 0;
 	private texliveEndpoint = '';
+	private successfulEngines=new Map<string,EngineType>();
 
 	setTexliveEndpoint(endpoint: string): void {
 		this.texliveEndpoint = endpoint;
@@ -96,7 +100,8 @@ class LaTeXService {
 
 	async setEngine(engineType: EngineType): Promise<void> {
 		if (this.currentEngineType === engineType) return;
-		await this.initialize(engineType);
+		this.currentEngineType=engineType;
+		this.notifyStatusChange();
 	}
 
 	getCurrentEngineType(): EngineType {
@@ -134,17 +139,18 @@ class LaTeXService {
 		mainFileName: string,
 		fileTree: FileNode[],
 		format: string = 'pdf',
+		automatic=false,
 	): Promise<CompileResult> {
 		const generation = ++this.compileGeneration;
 		const operationId = `latex-compile-${nanoid()}`;
 		this.currentOperationId = operationId;
 
-		await this.ensureEngineReady(this.currentEngineType, operationId, format);
-		if (generation !== this.compileGeneration) {
-			return this.stoppedCompileResult();
-		}
-
 		try {
+      const stored=await fileStoreService.getAllFiles(false,false,true);
+      const nodes=await this.loadFileContents(stored.length?stored:this.collectAllFiles(fileTree),stored.length>0);
+			const sources=nodes.filter(n=>/\.(tex|ltx|latex|sty|cls)$/i.test(n.path)).map(n=>({path:n.path,content:typeof n.content==='string'?n.content:new TextDecoder().decode(n.content as ArrayBuffer)}));
+			const key=`${fileStoreService.getCurrentProjectId()}/${mainFileName}`;
+			const plan=planEngines(sources,mainFileName,this.currentEngineType,automatic,this.successfulEngines.get(key));
 			this.showLoadingNotification(
 				t('Compiling {typesetter} to {format}...', {
 					typesetter: t('LaTeX'),
@@ -153,11 +159,18 @@ class LaTeXService {
 				operationId,
 				format,
 			);
-			const result = await this.runCompile(
-				this.currentEngineType,
-				mainFileName,
-				fileTree,
-			);
+			const result=await executeEnginePlan(plan,async engine=>{
+				this.currentEngineType=engine;
+				await this.ensureEngineReady(engine,operationId,format);
+				if(generation!==this.compileGeneration)return this.stoppedCompileResult();
+				return isBusyTeXEngine(engine)?busyTexService.compile(mainFileName,nodes):swiftLaTeXService.compile(mainFileName,nodes);
+			},{cancelled:()=>generation!==this.compileGeneration,onAttempt:(engine,index,total)=>{
+				this.showLoadingNotification(t('Trying {{engine}} ({{index}}/{{total}})…',{engine:engineName(engine),index,total}),operationId,format);
+				document.dispatchEvent(new CustomEvent('aztex-compiler-attempt',{detail:{engine,index,total}}));
+			}});
+			if(result.status===0&&result.pdf?.length&&automatic&&plan.reason!=='directive'){
+				this.successfulEngines.set(key,this.currentEngineType);if(this.successfulEngines.size>50)this.successfulEngines.delete(this.successfulEngines.keys().next().value!);
+			}
 
 			if (generation !== this.compileGeneration) {
 				return this.stoppedCompileResult();
@@ -186,7 +199,7 @@ class LaTeXService {
 				t('Clearing {typesetter} cache...', { typesetter: t('LaTeX') }),
 				operationId,
 			);
-			await swiftLaTeXService.clearCache();
+			await this.activeEngine().clearCache();
 			this.showSuccessNotification(
 				t('{typesetter} cache cleared successfully', {
 					typesetter: t('LaTeX'),
@@ -527,23 +540,11 @@ class LaTeXService {
 		operationId: string,
 		format: string,
 	): CompileResult {
-		if (engineStatus === 'error' || engineStatus === 'unloaded') {
-			this.showInfoNotification(t('Compilation stopped by user'), {
-				operationId,
-				duration: 2000,
-				format,
-			});
-			return {
-				pdf: undefined,
-				status: -1,
-				log: 'Compilation failed or was stopped by user.',
-			};
-		}
 		this.showErrorNotification(
 			`Compilation error: ${error instanceof Error ? error.message : t('Unknown error')}`,
 			{ operationId, duration: 5000, format },
 		);
-		throw error;
+    return {status:-1,log:error instanceof Error?error.message:String(error)};
 	}
 
 	private stoppedCompileResult(): CompileResult {
@@ -563,17 +564,17 @@ class LaTeXService {
 		return result;
 	}
 
-	private async loadFileContents(nodes: FileNode[]): Promise<FileNode[]> {
+  private async loadFileContents(nodes: FileNode[],fresh=false): Promise<FileNode[]> {
 		const result: FileNode[] = [];
 		for (const node of nodes) {
-			if (node.content !== undefined) {
-				result.push(node);
-				continue;
-			}
 			try {
-				const raw = await fileStoreService.getFile(node.id);
-				if (raw?.content) result.push({ ...node, content: raw.content });
-			} catch {}
+        const raw = fresh?node:await fileStoreService.getFile(node.id);
+				const file=raw||node;
+				if(file.isDeleted)continue;
+				const live=file.documentId?collabService.getDocContainer(fileStoreService.getCurrentProjectId(),`yjs_${file.documentId}`)?.doc:undefined;
+				if(live)result.push({...file,content:live.getText('codemirror').toString()});
+				else if(file.content!==undefined)result.push({...node,...file});
+			} catch(error) {if(node.content!==undefined)result.push(node);else throw error;}
 		}
 		return result;
 	}

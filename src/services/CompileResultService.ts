@@ -11,6 +11,8 @@ export interface CompileOutcome {
 	logType: string;
 	startedAt: number;
 	finishedAt: number;
+	engine?:string;
+	attempts?:{engine:string;status:number;durationMs:number}[];
 }
 
 type CompileOutcomeListener = (outcome: CompileOutcome) => void;

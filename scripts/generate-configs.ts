@@ -197,7 +197,7 @@ function generateIndexHtml(config: any) {
 
 	indexContent = indexContent.replace(
 		/rel="icon"[^>]*>/,
-		`rel="icon" type="${config.favicon.endsWith('.svg')?'image/svg+xml':'image/x-icon'}" href="${config.favicon}" />`,
+		`rel="icon" type="${config.favicon.endsWith('.svg')?'image/svg+xml':config.favicon.endsWith('.png')?'image/png':'image/x-icon'}" href="${config.favicon}" />`,
 	);
 
 	if (config.pwa?.enabled) {

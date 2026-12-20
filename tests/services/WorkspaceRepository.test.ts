@@ -1,5 +1,5 @@
 import {github} from '../../src/components/lab/githubClient';
-import {CloudError} from '../../src/components/lab/cloudRuntime';
+import {CloudError,cloudRuntime} from '../../src/components/lab/cloudRuntime';
 import {createReportRepository,listReportRepositories,repositoryCapabilities} from '../../src/components/lab/repositoryService';
 import {saveWorkspaceIntent,readWorkspaceIntent,clearWorkspaceIntent,consumeGithubReturn,safeRepository} from '../../src/components/lab/workspaceFlow';
 jest.mock('../../src/components/lab/githubClient',()=>({github:jest.fn()}));
@@ -30,6 +30,14 @@ test('contents write alone does not advertise repository creation',async()=>{
   api.mockResolvedValueOnce({owner:{login:'owner'},permissions:{contents:'write'}});
   expect(await repositoryCapabilities('app')).toEqual({canCreate:false,owner:'owner'});
   api.mockResolvedValueOnce({permissions:{repository_creation:'write'}});expect((await repositoryCapabilities('app')).canCreate).toBe(true);
+});
+test('a repeated creation request recovers only the expected writable private repository',async()=>{
+  cloudRuntime.user={id:'7',login:'student',appSlug:'app'};
+  api.mockRejectedValueOnce(new CloudError(422,'Already exists')).mockResolvedValueOnce({id:1,full_name:'student/aztex-report-12345678',private:true,description:'[Aztex] report',permissions:{push:true}});
+  expect((await createReportRepository('report','12345678-0000-4000-8000-000000000000')).private).toBe(true);
+  expect(api).toHaveBeenLastCalledWith('/repos/student/aztex-report-12345678');
+  api.mockRejectedValueOnce(new CloudError(422,'Already exists')).mockResolvedValueOnce({private:false,description:'[Aztex] report',permissions:{push:true}});
+  await expect(createReportRepository('report','12345678-0000-4000-8000-000000000000')).rejects.toMatchObject({status:422});
 });
 test('authorization roundtrip retains the report draft but never treats URL parameters as permission',()=>{
   saveWorkspaceIntent({kind:'connect',repository:'student/report'});

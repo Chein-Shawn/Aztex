@@ -1,0 +1,44 @@
+import type {LaTeXEngine} from '../types/latex';
+import type {CompileResult} from '../types/compilation';
+export interface TexSource {path:string;content:string;}
+export interface EnginePlan {engines:LaTeXEngine[];reason:'manual'|'directive'|'source'|'default';}
+export const engineName=(engine:string)=>({'busytex-pdftex':'pdfLaTeX','busytex-xetex':'XeLaTeX','busytex-luatex':'LuaLaTeX',pdftex:'pdfLaTeX (2020)',xetex:'XeLaTeX (2020)'}[engine]||engine);
+export function chooseMainTexFile(files:TexSource[]):string|undefined{
+  const tex=files.filter(f=>/\.(tex|ltx|latex)$/i.test(f.path));
+  const roots=tex.filter(f=>/\\documentclass(?:\s*\[[^\]]*\])?\s*\{/.test(f.content.replace(/(?<!\\)%.*$/gm,'')));
+  return (roots.find(f=>/(^|\/)main\.(tex|ltx|latex)$/i.test(f.path))||roots[0]||tex.find(f=>/(^|\/)main\.tex$/i.test(f.path))||tex[0])?.path;
+}
+export function planEngines(sources:TexSource[],main:string,preferred:LaTeXEngine,automatic:boolean,previous?:LaTeXEngine):EnginePlan{
+  if(!automatic)return {engines:[preferred],reason:'manual'};
+  const root=sources.find(f=>f.path.replace(/^\//,'')===main.replace(/^\//,''))?.content||'';
+  const directive=root.split('\n').slice(0,30).join('\n').match(/^\s*%\s*!\s*TeX\s+program\s*=\s*([\w-]+)/im)?.[1]?.toLowerCase();
+  const named:Record<string,LaTeXEngine>={pdflatex:'busytex-pdftex',pdftex:'busytex-pdftex',xelatex:'busytex-xetex',xetex:'busytex-xetex',lualatex:'busytex-luatex',luatex:'busytex-luatex',luahbtex:'busytex-luatex'};
+  if(directive){if(!named[directive])throw new Error(`The document requests the unsupported compiler ${directive}. Choose a supported compiler explicitly.`);return {engines:[named[directive]],reason:'directive'};}
+  const source=sources.map(f=>f.content.replace(/(?<!\\)%.*$/gm,'')).join('\n');
+  let engines:LaTeXEngine[],reason:EnginePlan['reason']='source';
+  if(/\\(?:directlua|latelua)\b|\{(?:luacode|luatexja|luatexja-fontspec)\}/i.test(source))engines=['busytex-luatex'];
+  else if(/xeCJK|\\XeTeX\w*|\{xltxtra\}/i.test(source))engines=['busytex-xetex','xetex'];
+  else if(/fontspec|unicode-math|ctex|[\u2e80-\u9fff]/i.test(source))engines=['busytex-xetex','busytex-luatex'];
+  else {engines=['busytex-pdftex','busytex-xetex','busytex-luatex'];reason='default';}
+  if(previous&&engines.includes(previous))engines=[previous,...engines.filter(e=>e!==previous)];
+  return {engines,reason};
+}
+export const isSourceError=(log:string)=>/Undefined control sequence|Missing \$ inserted|Runaway argument|File ended while scanning|Extra }, or forgotten|Emergency stop.*missing|I can't find file|LaTeX Error: File [`'][^\n]+not found/i.test(log);
+export async function executeEnginePlan(plan:EnginePlan,compile:(engine:LaTeXEngine)=>Promise<CompileResult>,options:{cancelled?:()=>boolean;onAttempt?:(engine:LaTeXEngine,index:number,total:number)=>void}={}):Promise<CompileResult>{
+  const attempts:{engine:string;status:number;durationMs:number}[]=[];
+  let result:CompileResult={status:-1,log:'No compiler was attempted.'};
+  for(const engine of plan.engines){
+    if(options.cancelled?.())return {status:-1,log:'Compilation stopped by user.',attempts};
+    options.onAttempt?.(engine,attempts.length+1,plan.engines.length);const started=Date.now();
+    try{result=await compile(engine);}catch(error){result={status:-1,log:error instanceof Error?error.message:String(error)};}
+    if(result.status===0&&!result.pdf?.length)result={...result,status:-1,log:`Compiler returned no PDF.\n${result.log}`};
+    if(options.cancelled?.())return {status:-1,log:'Compilation stopped by user.',attempts};
+    attempts.push({engine,status:result.status,durationMs:Date.now()-started});
+    result={...result,engine,attempts:[...attempts]};
+    if(result.status===0&&result.pdf?.length)break;
+    // Changing engines cannot repair a missing brace, missing source file or unknown user command.
+    if(isSourceError(result.log))break;
+  }
+  const summary=attempts.map(a=>`${engineName(a.engine)}: ${a.status===0?'OK':`failed (${a.status})`}`).join(' → ');
+  return {...result,log:`[Aztex ${plan.reason==='manual'?'compiler':'automatic compiler'}: ${summary}]\n${result.log}`};
+}

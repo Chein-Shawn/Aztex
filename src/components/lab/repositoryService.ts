@@ -1,5 +1,5 @@
 import {github} from './githubClient';
-import {CloudError} from './cloudRuntime';
+import {CloudError,cloudRuntime} from './cloudRuntime';
 export interface WorkspaceRepository {id:number;name?:string;full_name:string;description?:string|null;private:boolean;archived?:boolean;disabled?:boolean;pushed_at?:string;updated_at?:string;permissions?:{push?:boolean;admin?:boolean};owner?:{login:string};}
 export interface RepositoryCatalog {repositories:WorkspaceRepository[];installationCount:number;}
 export interface RepositoryCapabilities {canCreate:boolean;owner:string;}
@@ -29,12 +29,15 @@ export async function listReportRepositories():Promise<RepositoryCatalog>{
   }
   return {repositories:[...repositories.values()].sort((a,b)=>(b.pushed_at||b.updated_at||'').localeCompare(a.pushed_at||a.updated_at||'')),installationCount};
 }
-export async function createReportRepository(title:string):Promise<WorkspaceRepository>{
+export async function createReportRepository(title:string,creationId?:string):Promise<WorkspaceRepository>{
   const cleaned=title.trim();if(!cleaned||cleaned.length>100)throw new Error('Use a report name between 1 and 100 characters.');
   const slug=cleaned.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,45)||'report';
+  const name=`aztex-${slug}-${(creationId||crypto.randomUUID()).slice(0,8)}`;
   try{
-    const repo=await github<WorkspaceRepository>('/user/repos',{name:`aztex-${slug}-${crypto.randomUUID().slice(0,8)}`,description:`[Aztex] ${cleaned}`,private:true,auto_init:false,has_issues:false,has_wiki:false,has_projects:false});
+    const repo=await github<WorkspaceRepository>('/user/repos',{name,description:`[Aztex] ${cleaned}`,private:true,auto_init:false,has_issues:false,has_wiki:false,has_projects:false});
     if(!repo.private)throw new Error('GitHub did not create a private repository. The report was not uploaded.');
     return repo;
-  }catch(error){if(error instanceof CloudError&&error.status===403)throw new CloudError(403,'Repository creation permission is required.');throw error;}
+  }catch(error){
+    if(creationId&&error instanceof CloudError&&error.status===422&&cloudRuntime.user){const repo=await github<WorkspaceRepository>(`/repos/${cloudRuntime.user.login}/${name}`);if(repo.private&&repo.description===`[Aztex] ${cleaned}`&&repo.permissions?.push)return repo;}
+    if(error instanceof CloudError&&error.status===403)throw new CloudError(403,'Repository creation was denied. Check app creation permission and GitHub API quota.');throw error;}
 }

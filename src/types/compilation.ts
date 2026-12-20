@@ -52,6 +52,8 @@ export interface CompileResult {
 	status: number;
 	log: string;
 	artifacts?: CompileArtifact[];
+	engine?: string;
+	attempts?: {engine:string;status:number;durationMs:number}[];
 }
 
 export type TypesetterTransportConfig = TransportConfig;

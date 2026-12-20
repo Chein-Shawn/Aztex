@@ -2,10 +2,11 @@
 
 Requires Node.js 20+ and the official Codex CLI, already signed in with ChatGPT.
 Start the downloaded helper with `node aztex-local-ai.mjs`, keep its terminal open,
-then paste the displayed temporary pairing token into VocalDive Lab's local AI panel.
-If Codex is not on PATH, set `AZTEX_CODEX_BIN` to the official executable location.
+then paste the displayed temporary pairing token into Aztex's local AI panel.
+On macOS the helper also detects the Codex bundled with ChatGPT.app.
+If Codex is elsewhere, set `AZTEX_CODEX_BIN` to the official executable location.
 
-The helper listens only on `127.0.0.1:9547` and accepts the VocalDive website origin
+The helper listens only on `127.0.0.1:9547` and accepts the Aztex website origin
 with its random per-run token. Browser local-network permission may be required.
 It sends selected report text and the compiler log to the user's local Codex
 app-server, which uses its own ChatGPT login. It does not read or export login tokens.

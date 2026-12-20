@@ -54,6 +54,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 	const [activeCompiler, setActiveCompiler] = useState<string | null>(null);
 	const compileInProgressRef = useRef(false);
 	const requestRef = useRef(0);
+  useEffect(()=>()=>{requestRef.current++;compileInProgressRef.current=false;latexService.stopCompilation();},[]);
 
 	const latexEngine =
 		(getSetting('latex-engine')?.value as LaTeXEngine) ?? 'pdftex';
@@ -105,6 +106,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 	const compileDocument = async (
 		mainFileName: string,
 		format: LaTeXOutputFormat = currentFormat,
+		automatic=false,
 	): Promise<void> => {
 		if (compileInProgressRef.current) return;
 
@@ -112,26 +114,8 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		const startedAt = Date.now();
 		compileInProgressRef.current = true;
 
-		try {
-			const engineToUse = latexService.getCurrentEngineType();
-			if (!latexService.isReady()) {
-				await latexService.initialize(engineToUse);
-			}
-
-			if (requestId !== requestRef.current) return;
-		} catch (error) {
-			if (requestId !== requestRef.current) return;
-			compileInProgressRef.current = false;
-			throw error;
-		} finally {
-			if (requestId === requestRef.current) {
-				setIsInitializing(false);
-			}
-		}
-
-		if (requestId !== requestRef.current) return;
-
 		setIsCompiling(true);
+		document.dispatchEvent(new CustomEvent('aztex-compile-start'));
 		setCompileError(null);
 		setActiveCompiler('latex');
 
@@ -143,6 +127,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 				mainFileName,
 				fileTree,
 				format,
+				automatic,
 			);
 
 			if (requestId !== requestRef.current) return;
@@ -150,6 +135,8 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			setCompileLog(result.log);
 			compileResultService.publish({
 				status: result.status,
+				engine: result.engine,
+				attempts: result.attempts,
 				log: result.log,
 				logType: 'latex',
 				startedAt,
@@ -223,6 +210,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		} finally {
 			if (requestId === requestRef.current) {
 				setIsCompiling(false);
+				setIsInitializing(false);
 				compileInProgressRef.current = false;
 			}
 		}
@@ -307,6 +295,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 	const compileWithClearCache = async (
 		mainFileName: string,
 		format: LaTeXOutputFormat = currentFormat,
+		automatic=false,
 	): Promise<void> => {
 		if (compileInProgressRef.current) return;
 
@@ -314,26 +303,8 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		const startedAt = Date.now();
 		compileInProgressRef.current = true;
 
-		try {
-			const engineToUse = latexService.getCurrentEngineType();
-			if (!latexService.isReady()) {
-				await latexService.initialize(engineToUse);
-			}
-
-			if (requestId !== requestRef.current) return;
-		} catch (error) {
-			if (requestId !== requestRef.current) return;
-			compileInProgressRef.current = false;
-			throw error;
-		} finally {
-			if (requestId === requestRef.current) {
-				setIsInitializing(false);
-			}
-		}
-
-		if (requestId !== requestRef.current) return;
-
 		setIsCompiling(true);
+		document.dispatchEvent(new CustomEvent('aztex-compile-start'));
 		setCompileError(null);
 		setActiveCompiler('latex');
 
@@ -348,6 +319,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 				mainFileName,
 				fileTree,
 				format,
+				automatic,
 			);
 
 			if (requestId !== requestRef.current) return;
@@ -355,6 +327,8 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			setCompileLog(result.log);
 			compileResultService.publish({
 				status: result.status,
+				engine: result.engine,
+				attempts: result.attempts,
 				log: result.log,
 				logType: 'latex',
 				startedAt,
@@ -428,6 +402,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		} finally {
 			if (requestId === requestRef.current) {
 				setIsCompiling(false);
+				setIsInitializing(false);
 				compileInProgressRef.current = false;
 			}
 		}

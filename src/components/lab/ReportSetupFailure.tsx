@@ -3,7 +3,7 @@ import {useTranslation} from 'react-i18next';
 import {ReportSetupError,setupLabels} from './reportProgress';
 export default function ReportSetupFailure({error,onRetry}:{error:Error;onRetry:()=>void}){
   const {t}=useTranslation(),[now,setNow]=useState(Date.now());
-  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
+  useEffect(()=>{const until=error instanceof ReportSetupError?error.retryAt:undefined;if(!until)return;const timer=setTimeout(()=>setNow(Date.now()),Math.max(0,until-Date.now())+25);return()=>clearTimeout(timer);},[error]);
   const setup=error instanceof ReportSetupError?error:undefined,waiting=Boolean(setup?.retryAt&&setup.retryAt>now);
   return <div className='az-setup-error' role='alert'>
     <strong>{t('Could not prepare report')}</strong>
@@ -13,6 +13,6 @@ export default function ReportSetupFailure({error,onRetry}:{error:Error;onRetry:
       {setup?.status===403&&<p>{t('GitHub rejected this operation. Check repository write permission or the API quota below.')}</p>}
       <p>{t(error.message)}</p>
     </>}
-    <button className='az-button' disabled={waiting} onClick={onRetry}>{waiting?t('Retry in {{seconds}} seconds',{seconds:Math.ceil((setup!.retryAt!-now)/1000)}):t('Try again')}</button>
+    <button className='az-button' disabled={waiting} onClick={onRetry}>{t(waiting?'Waiting for the setup reservation to expire':'Try again')}</button>
   </div>;
 }

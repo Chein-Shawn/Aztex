@@ -1,6 +1,13 @@
 import {CloudError} from './cloudRuntime';
 export type SetupStage='verify'|'inspect'|'lock'|'template'|'unpack'|'local'|'restore'|'download'|'upload'|'backup'|'finish';
-export interface ReportProgress {stage:SetupStage;completed?:number;total?:number;loadedBytes?:number;totalBytes?:number;file?:string;}
+export interface ReportProgress {stage:SetupStage;completed?:number;total?:number;loadedBytes?:number;totalBytes?:number;file?:string;firstOpening?:boolean;message?:string;}
+export const setupSteps=[
+  {label:'Check GitHub access',stages:['verify']},
+  {label:'Read report status',stages:['inspect','lock']},
+  {label:'Prepare report files',stages:['template','unpack','local','restore','download']},
+  {label:'Confirm GitHub backup',stages:['upload','backup']},
+  {label:'Open editor',stages:['finish']},
+];
 export type ReportProgressListener=(progress:ReportProgress)=>void;
 export const setupLabels:Record<SetupStage,string>={verify:'Checking GitHub access',inspect:'Reading repository',lock:'Reserving report setup',template:'Downloading report template',unpack:'Extracting report template',local:'Saving files on this device',restore:'Restoring shared report',download:'Downloading report files',upload:'Uploading report files to GitHub',backup:'Creating Git backup',finish:'Preparing editor'};
 export class ReportSetupError extends CloudError {

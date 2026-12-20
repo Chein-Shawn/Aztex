@@ -24,6 +24,7 @@ export interface DocumentList {
 		compilerId?: string;
 		mainFile?: string;
 		latexEngine?: LaTeXEngine;
+		latexEngineMode?: 'auto'|'manual';
 		typstEngine?: string;
 		latexOutputFormat?: LaTeXOutputFormat;
 		typstOutputFormat?: TypstOutputFormat;

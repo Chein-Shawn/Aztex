@@ -8,6 +8,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
+import {existsSync} from 'node:fs';
 
 export const MAX_INPUT=5*1024*1024;
 export function reportPath(value) {
@@ -23,6 +24,10 @@ export function validateFiles(files) {
 }
 export class CodexRPC {
   constructor(binary='codex') {
+    if(binary==='codex'&&process.platform==='darwin'){
+      const bundled='/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex';
+      if(existsSync(bundled))binary=bundled;
+    }
     this.next=0;this.pending=new Map();this.listeners=new Set();
     this.child=spawn(binary,['app-server','--listen','stdio://'],{stdio:['pipe','pipe','pipe'],windowsHide:true});
     this.child.on('error',()=>this.fail(new Error('Install the official Codex CLI and sign in with ChatGPT first')));

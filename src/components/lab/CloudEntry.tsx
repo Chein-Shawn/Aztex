@@ -1,3 +1,5 @@
+import StartReport from './StartReport';
+import {activeReportDraft} from './reportDraft';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import i18next from '@/i18n';
@@ -61,6 +63,14 @@ export default function CloudEntry() {
   },[t]);
   if(import.meta.env.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<p>Loading…</p>}><App/></Suspense>;
   if(state==='ready')return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><App/></Suspense>;
+  if(state==='login')return <WorkspaceChrome login>
+    <header className='az-page-header az-landing-header'><span className='az-breadcrumb'>{t('LaTeX workspace')}</span><div className='az-header-actions'><GitHubPermissionHelp/><a className='az-button' href={configured?`${LAB_API}/auth/start`:undefined}>{t('Sign in')}</a></div></header>
+    <main className='az-start-layout'>
+      {message&&<p className='az-error' role='alert'>{t(message)}</p>}
+      <StartReport onPrepared={()=>{void activeReportDraft().then(draft=>{if(!draft)return;saveWorkspaceIntent({kind:'create',title:draft.name});if(configured)location.assign(`${LAB_API}/auth/start`);else setMessage(t('GitHub sign-in is being configured. Please return later.'));});}}/>
+      <div className='az-login-help'><GitHubPermissionHelp/></div>
+    </main>
+  </WorkspaceChrome>;
   return <WorkspaceChrome login>
     <header className='az-page-header'><div><span className='az-breadcrumb'>Aztex / {t('Workspace')}</span><h1>{t('Sign in')}</h1></div><span className='az-private'><WorkspaceIcon name='lock'/>{t('Private reports')}</span></header>
     <main className='az-login-content'>
@@ -71,8 +81,6 @@ export default function CloudEntry() {
         <ol className='az-steps'><li className='is-current'><span>1</span>{t('GitHub sign-in')}</li><li><span>2</span>{t('Choose or create report')}</li><li><span>3</span>{t('Open editor')}</li></ol>
         {state==='loading'?progress?<ReportOpeningProgress repository={sessionStorage.getItem('vocaldive-pending-report')||t('Opening report')} progress={progress}/>:<p className='az-loading' role='status'><span className='az-spinner'/>{t('Opening your workspace…')}</p>:<>
           {setupError?<ReportSetupFailure error={setupError} onRetry={()=>location.reload()}/>:message&&<div className='az-error' role='alert'>{t(message)}</div>}
-          {state==='login'&&<a className={`az-button az-primary az-login-button ${!configured?'disabled':''}`} aria-disabled={!configured} href={configured?`${LAB_API}/auth/start`:undefined}><WorkspaceIcon name='github'/>{t('Continue with GitHub')}<WorkspaceIcon name='arrow'/></a>}
-          {state==='login'&&<div className='az-login-help'><GitHubPermissionHelp/></div>}
           {state==='error'&&!setupError&&<button className='az-button' onClick={()=>location.reload()}>{t('Try again')}</button>}
           <p className='az-fine-print'>{t('After GitHub authorization, you will return here to choose or create a report.')}</p>
         </>}

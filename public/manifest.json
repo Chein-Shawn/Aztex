@@ -1,17 +1,23 @@
 {
   "name": "Aztex",
   "short_name": "Aztex",
-  "description": "Write together. Compile on your own computer.",
+  "description": "Private LaTeX reports, live collaboration and local compilation.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#11191f",
   "theme_color": "#11191f",
   "icons": [
     {
-      "src": "./aztex-mark.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "src": "./aztex-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./aztex-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
   "share_target": {

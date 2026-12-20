@@ -1,0 +1,35 @@
+import {chooseMainTexFile,planEngines,executeEnginePlan} from '../../src/services/AutomaticLaTeXCompiler';
+const source=(content:string)=>[{path:'/main.tex',content}];
+const ok={status:0,pdf:new Uint8Array([37,80,68,70]),log:'PDF written'};
+test('recognizes Unicode, Xe-only packages, Lua-only commands and a root document',()=>{
+  expect(planEngines(source('\\usepackage{fontspec} 中文'),'/main.tex','pdftex',true).engines).toEqual(['busytex-xetex','busytex-luatex']);
+  expect(planEngines(source('\\usepackage{xeCJK}'),'/main.tex','pdftex',true).engines).toEqual(['busytex-xetex','xetex']);
+  expect(planEngines(source('\\directlua{print(1)}'),'/main.tex','pdftex',true).engines).toEqual(['busytex-luatex']);
+  expect(chooseMainTexFile([{path:'chapter.tex',content:'\\section{Text}'},{path:'report.tex',content:'\\documentclass{article}'}])).toBe('report.tex');
+});
+test('explicit manual choice and TeX program directives disable automatic switching',()=>{
+  expect(planEngines(source('% !TeX program = xelatex'),'/main.tex','busytex-pdftex',false)).toMatchObject({engines:['busytex-pdftex'],reason:'manual'});
+  expect(planEngines(source('% !TeX program = lualatex'),'/main.tex','pdftex',true)).toMatchObject({engines:['busytex-luatex'],reason:'directive'});
+  expect(()=>planEngines(source('% !TeX program = unknown'),'/main.tex','pdftex',true)).toThrow(/unsupported/);
+});
+test('retries each compatible engine at most once and retains attempt evidence',async()=>{
+  const compile=jest.fn().mockRejectedValueOnce(new Error('Engine failed to initialize')).mockResolvedValue(ok);
+  const result=await executeEnginePlan(planEngines(source('Hello'),'/main.tex','pdftex',true),compile);
+  expect(compile.mock.calls.map(([engine])=>engine)).toEqual(['busytex-pdftex','busytex-xetex']);
+  expect(result).toMatchObject({status:0,engine:'busytex-xetex',attempts:[{status:-1},{status:0}]});
+});
+test('source syntax errors stop retrying and remain available for AI repair',async()=>{
+  const compile=jest.fn().mockResolvedValue({status:1,log:'! Undefined control sequence. \\missingcommand'});
+  const result=await executeEnginePlan(planEngines(source('Hello'),'/main.tex','pdftex',true),compile);
+  expect(compile).toHaveBeenCalledTimes(1);expect(result.status).toBe(1);expect(result.log).toContain('Undefined control sequence');
+});
+test('stop cancels fallback and a missing PDF is not reported as success',async()=>{
+  let stopped=false;const compile=jest.fn(async()=>{stopped=true;return {status:1,log:'driver failed'};});
+  expect((await executeEnginePlan(planEngines(source('Hi'),'/main.tex','pdftex',true),compile,{cancelled:()=>stopped})).status).toBe(-1);
+  expect(compile).toHaveBeenCalledTimes(1);
+  const noPdf=jest.fn().mockResolvedValue({status:0,log:'empty output'});expect((await executeEnginePlan({engines:['busytex-pdftex'],reason:'manual'},noPdf)).status).toBe(-1);
+});
+test('reuses a successful compatible engine without overriding new document requirements',()=>{
+  expect(planEngines(source('Hello'),'/main.tex','pdftex',true,'busytex-xetex').engines[0]).toBe('busytex-xetex');
+  expect(planEngines(source('\\directlua{print(1)}'),'/main.tex','pdftex',true,'busytex-xetex').engines).toEqual(['busytex-luatex']);
+});

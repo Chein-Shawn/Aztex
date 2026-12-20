@@ -14,7 +14,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run generate:configs && pnpm run generate:plugins
       - run: pnpm exec tsc --noEmit
-      - run: pnpm exec jest tests/services/PeerRepository.test.ts tests/services/AuthService.test.ts tests/services/DocumentFileSyncService.test.ts tests/services/GitBackupSyncService.test.ts tests/services/ProjectMCPServer.test.ts tests/services/GenericACPService.test.ts tests/services/WorkspaceRepository.test.ts tests/services/ReportStarter.test.ts tests/components/CloudHome.test.tsx tests/components/ReportOpeningProgress.test.tsx tests/components/GitHubPermissionHelp.test.tsx --runInBand --silent
+      - run: pnpm exec jest tests/services/PeerRepository.test.ts tests/services/AuthService.test.ts tests/services/DocumentFileSyncService.test.ts tests/services/GitBackupSyncService.test.ts tests/services/ProjectMCPServer.test.ts tests/services/GenericACPService.test.ts tests/services/WorkspaceRepository.test.ts tests/services/ReportStarter.test.ts tests/components/CloudHome.test.tsx tests/components/ReportOpeningProgress.test.tsx tests/components/GitHubPermissionHelp.test.tsx tests/components/LocalAIConnect.test.tsx tests/services/ReportDraft.test.ts tests/services/ReportHistory.test.ts tests/services/AutomaticLaTeXCompiler.test.ts tests/services/AutoCompileScheduler.test.ts tests/services/LaTeXWorkflow.test.ts tests/unit/utils/projectMetadataUtils.test.ts --runInBand --silent
       - run: npm ci
         working-directory: cloud
       - run: npm run check && npm test

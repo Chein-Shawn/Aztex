@@ -12,21 +12,23 @@ import {CloudError,cloudRuntime,repositoryKey,setProjectTransport} from './cloud
 import {github,bytes64,from64,digest} from './githubClient';
 import {reportTitle} from './repositoryService';
 import {ReportSetupError,waitForLocalStorage,type ReportProgress,type ReportProgressListener} from './reportProgress';
+import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
 import {isReportPath,projectId,remoteChanges,assertReviewFresh,type Tree} from './gitProtocol';
 
 interface Repo{id:number;full_name:string;name?:string;description?:string|null;default_branch:string;private:boolean;permissions?:{push?:boolean};}
 interface Entry extends CloudFile{sourceHash:string;}
-interface Manifest{schema:2;savedAt:number;fingerprint:string;files:Entry[];states:Record<string,string>;}
+interface Manifest{schema:2;savedAt:number;fingerprint:string;files:Entry[];states:Record<string,string>;originDraft?:string;}
 interface Snapshot{files:Entry[];fingerprint:string;}
 interface ReviewFile{path:string;binary:boolean;deleted:boolean;base:string;ours:string;theirs:string;}
 interface Comparison{generation:number;remoteHead:string;fingerprint:string;files:ReviewFile[];tree:Tree;}
 const MANIFEST='.vocaldive/project.json',LOCK='.vocaldive/initializing.json';
-const textPath=(p:string)=>/\.(tex|bib|sty|cls|txt|csv|md)$/i.test(p);
+const textPath=(p:string)=>/\.(tex|ltx|latex|bib|bst|sty|cls|txt|csv|md)$/i.test(p);
 const bytes=(f:FileNode)=>typeof f.content==='string'?new TextEncoder().encode(f.content):new Uint8Array(f.content||new ArrayBuffer(0));
 const encode=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value));
 const stable=(value:any):any=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value;
 const sessions=new Map<string,PeerReport>();
 const openingTasks=new Map<string,Promise<CloudStatus>>();
+class BackupRace extends Error {constructor(readonly base:Tree){super('GitHub received a newer commit during backup.');}}
 export const peerReport=(id:string)=>{const report=sessions.get(id);if(!report)throw new Error('Open the repository from your report list first.');return report;};
 export const peerStatusEvent='aztex-peer-status';
 
@@ -50,12 +52,19 @@ export class PeerReport{
   private review?:Comparison;
   private backupTask?:Promise<CloudStatus>;
   private scanTask?:Promise<void>;
+  private downloadTask?:Promise<void>;
+  private downloadQueued=false;
+  private downloadFailed=false;
+  private localWrites=new Set<Promise<unknown>>();
+  private assertOpen(){if(this.closed)throw new Error('Report closed. Pending background work was stopped.');}
+  private async localWrite<T>(write:()=>Promise<T>):Promise<T>{this.assertOpen();const task=write();this.localWrites.add(task);try{return await task;}finally{this.localWrites.delete(task);}}
+  async finishLocalWrites(){await Promise.allSettled([...this.localWrites]);}
   private initialized=false;
   private checking?:Promise<string[]>;
   private onMutation=()=>{this.generation++;this.pending=true;this.emit();};
   progressState:ReportProgress={stage:'inspect'};
-  constructor(readonly repo:Repo,private onProgress?:ReportProgressListener){this.id=projectId(repo.id);}
-  progress=(value:ReportProgress)=>{this.progressState=value;this.onProgress?.(value);};
+  constructor(readonly repo:Repo,private onProgress?:ReportProgressListener,private initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,private initializationId?:string){this.id=projectId(repo.id);}
+  progress=(value:ReportProgress)=>{this.progressState={...value,firstOpening:this.progressState.firstOpening||value.stage==='lock'};this.onProgress?.(this.progressState);};
   get base(){return `/repos/${this.repo.full_name}`;}
   get files(){return this.metadata.getMap<Entry>('cloudFiles');}
   get metadata(){return this.docs.get('yjs_metadata')!.doc;}
@@ -73,8 +82,9 @@ export class PeerReport{
     const persistence=collabService.getDocContainer(this.id,name)?.persistence;
     if(persistence){try{await waitForLocalStorage(persistence.whenSynced);}catch(error){collabService.disconnect(this.id,name);throw error;}}
     if(this.closed){collabService.disconnect(this.id,name);throw new Error('Report closed');}
-    doc.on('update',this.onMutation);
-    this.docs.set(name,{doc,release:()=>{doc.off('update',this.onMutation);collabService.disconnect(this.id,name);}});
+    const changed=()=>{this.onMutation();if(name!=='yjs_metadata')document.dispatchEvent(new CustomEvent('aztex-source-changed',{detail:{projectId:this.id}}));};
+    doc.on('update',changed);
+    this.docs.set(name,{doc,release:()=>{doc.off('update',changed);collabService.disconnect(this.id,name);}});
     return doc;
   }
   async currentHead():Promise<string|null>{try{return (await github(`${this.base}/git/ref/heads/${encodeURIComponent(this.repo.default_branch||'main')}`)).object.sha;}catch(e){if(e instanceof CloudError&&[404,409].includes(e.status))return null;throw e;}}
@@ -116,6 +126,7 @@ export class PeerReport{
     this.progress({stage:'inspect'});
     this.head=await this.currentHead();this.tree=await this.remoteTree(this.head);
     const manifest=await this.readManifest(this.tree);
+    if(manifest&&this.initializer&&manifest.originDraft!==this.initializationId)throw new Error('Choose an empty private repository for this upload or template. Existing report files are preserved.');
     await this.doc('yjs_metadata');
     if(manifest){this.progress({stage:'restore'});await this.hydrate(manifest);await this.downloadFiles();this.initialized=true;}
     else{
@@ -129,16 +140,21 @@ export class PeerReport{
       this.head=await this.currentHead();this.tree=await this.remoteTree(this.head);
       // Import an existing LaTeX repository; only an empty report uses the sample template.
       const existing=Object.keys(this.tree).filter(isReportPath);
+      if(this.initializer&&existing.some(p=>!/^((readme|license|licence)(\.[\w-]+)?)$/i.test(p)))throw new Error('Choose an empty private repository for this upload or template. Existing report files are preserved.');
       if(existing.length){
         if(existing.length>500)throw new Error('Report limit: 500 files.');
         let completed=0;for(const path of existing){this.progress({stage:'download',file:path,completed,total:existing.length});const content=await this.blob(this.tree[path]);await this.store(path,content);this.progress({stage:'download',file:path,completed:++completed,total:existing.length});}
-      }else await seedReport(`yjs:${this.id}`,this.progress);
+      }
+      if(this.initializer)await this.initializer(this.id,this.progress);
+      else if(!existing.length)await seedReport(`yjs:${this.id}`,this.progress);
       // seedReport writes through another IndexedDB handle; wait for its persisted metadata.
       const persisted=new Y.Doc(),db=new IndexeddbPersistence(`texlyre-project-${this.id}-yjs_metadata`,persisted);
       try{await waitForLocalStorage(db.whenSynced);Y.applyUpdate(this.metadata,Y.encodeStateAsUpdate(persisted));}finally{await db.destroy();persisted.destroy();}
-      const main=(await fileStoreService.getAllFiles(false,false,true)).find(f=>f.path==='/main.tex')||(await fileStoreService.getAllFiles(false,false,true)).find(f=>f.path.endsWith('.tex'));
+      const localFiles=await fileStoreService.getAllFiles(false,false,true);
+      const root=chooseMainTexFile(localFiles.filter(f=>f.type==='file'&&/\.(tex|ltx|latex)$/i.test(f.path)).map(f=>({path:f.path,content:typeof f.content==='string'?f.content:new TextDecoder().decode(f.content as ArrayBuffer)})));
+      const main=localFiles.find(f=>f.path===root);
       if(!main)throw new Error('The repository needs a .tex file.');
-      this.metadata.getMap('data').set('projectMetadata',{name:reportTitle(this.repo),type:'latex',mainFile:main.path,latexEngine:'busytex-xetex'});
+      this.metadata.getMap('data').set('projectMetadata',{name:reportTitle(this.repo),type:'latex',mainFile:main.path,latexEngine:'busytex-xetex',latexEngineMode:'auto',latexAutoCompileOnSave:true});
       await this.scanFiles(true);
       await this.link(main.path.replace(/^\//,''));
       // Verify the initializer still owns the claim before its first commit.
@@ -154,32 +170,37 @@ export class PeerReport{
     }
     this.provider?.awareness.setLocalStateField('aztexBackup',this.id);
     this.metadata.getMap('cloudCheckpoint').observe(()=>void this.verifyCheckpoint());
-    await this.checkRemote();
+    this.progress({stage:'backup'});await this.checkRemote();
     await this.refreshPending();
-    this.progress({stage:'finish'});this.onProgress=undefined;
+    this.progress({stage:'finish'});this.onProgress=undefined;this.initializer=undefined;
   }
   async store(path:string,content:Uint8Array,entry?:Entry){
+    this.assertOpen();
     if(!isReportPath(path))throw new Error('Invalid report file path');
     const local=await fileStoreService.getFileByPath(`/${path}`,true),parent=path.slice(0,path.lastIndexOf('/'));
-    if(path.includes('/'))await fileStoreService.createDirectoryPath(`/${parent}/file`);
-    await fileStoreService.storeFile({id:local?.id||crypto.randomUUID(),name:path.split('/').pop()!,path:`/${path}`,type:'file',content:textPath(path)?new TextDecoder().decode(content):Uint8Array.from(content).buffer,isBinary:!textPath(path),documentId:entry?.documentId,lastModified:entry?.lastModified||Date.now(),size:content.length},{showConflictDialog:false});
+    await this.localWrite(async()=>{if(path.includes('/'))await fileStoreService.createDirectoryPath(`/${parent}/file`);this.assertOpen();await fileStoreService.storeFile({id:local?.id||crypto.randomUUID(),name:path.split('/').pop()!,path:`/${path}`,type:'file',content:textPath(path)?new TextDecoder().decode(content):Uint8Array.from(content).buffer,isBinary:!textPath(path),documentId:entry?.documentId,lastModified:entry?.lastModified||Date.now(),size:content.length},{showConflictDialog:false});});
   }
-  async downloadFiles(){
+  downloadFiles():Promise<void>{
+    if(this.downloadTask){this.downloadQueued=true;return this.downloadTask;}
     this.syncing=true;
-    try{
+    this.downloadTask=(async()=>{do{this.downloadQueued=false;await this.downloadCurrentFiles();}while(this.downloadQueued&&!this.closed);this.downloadFailed=false;})().catch(error=>{this.downloadFailed=true;throw error;}).finally(()=>{this.syncing=false;this.downloadTask=undefined;});
+    return this.downloadTask;
+  }
+  private async downloadCurrentFiles(){
       let completed=0;const entries=[...this.files.values()];
       for(const entry of entries){
         if(!this.initialized)this.progress({stage:'download',file:entry.path,completed:++completed,total:entries.length});
         const local=await fileStoreService.getFileByPath(`/${entry.path}`,true);
-        if(entry.deleted){if(local&&!local.isDeleted)await fileStoreService.deleteFile(local.id);continue;}
+        if(entry.deleted){if(local&&!local.isDeleted)await this.localWrite(()=>fileStoreService.deleteFile(local.id,{showDeleteDialog:false,allowLinkedFileDelete:true}));continue;}
         if(entry.documentId){await this.recoverDocument(entry);if(local?.documentId===entry.documentId&&!local.isDeleted)continue;}
         const content=await this.blob(entry.sha);if(local&&!local.isDeleted&&!entry.documentId&&await digest(bytes(local))===entry.sourceHash)continue;
         await this.store(entry.path,content,entry);
       }
-    }finally{this.syncing=false;}
   }
   async scanFiles(showProgress=false){
+    this.assertOpen();
     if(this.syncing)return;
+    if(this.downloadFailed)throw new Error('Incoming files could not be downloaded. Retry backup to reconnect before sending local files.');
     if(this.scanTask)return this.scanTask;
     this.scanTask=(async()=>{
       const files=(await fileStoreService.getAllFiles(true,true,true)).filter(f=>f.type==='file'&&isReportPath(f.path.replace(/^\//,'')));
@@ -234,30 +255,47 @@ export class PeerReport{
     this.conflict=changed.length?'GitHub has changes to review':null;
     this.emit();return changed;
   }
-  async backup(initial=false):Promise<CloudStatus>{
+  async backup(initial=false,message='Aztex: automatic report backup'):Promise<CloudStatus>{
     if(this.backupTask)return this.backupTask;
-    this.backupTask=this.performBackup(initial).catch(e=>{this.fail(e);throw e;}).finally(()=>{this.saving=false;this.backupTask=undefined;this.emit();});
+    this.backupTask=this.backupWithRetry(initial,message).catch(e=>{this.fail(e);throw e;}).finally(()=>{this.saving=false;this.backupTask=undefined;this.emit();}).then(()=>this.status());
     return this.backupTask;
   }
-  private async performBackup(initial:boolean){
-    this.saving=true;this.emit();await this.scanFiles();
+  private async backupWithRetry(initial:boolean,message:string):Promise<CloudStatus>{
+    for(let attempt=0;attempt<3;attempt++){
+      try{return await this.performBackup(initial,message);}catch(error){
+        if(!(error instanceof BackupRace))throw error;
+        this.progress({stage:'backup',message:'GitHub received an update. Checking differences before retrying.'});
+        if(initial){
+          const head=await this.currentHead(),tree=await this.remoteTree(head);
+          if(remoteChanges(error.base,tree).length)throw new Error('Report files changed while the first backup was being created. Your local files are preserved. Reopen the report to load the latest version.');
+          if(tree[LOCK]!==error.base[LOCK])throw new Error('Another tab changed the report setup reservation. Your local files are preserved. Reopen the report.');
+          this.head=head;this.tree=tree;
+        }else if((await this.checkRemote()).length)return this.status();
+      }
+    }
+    throw new Error('GitHub is still changing after three backup attempts. Your files remain saved locally. Try backup again when the updates settle.');
+  }
+  private async performBackup(initial:boolean,message:string){
+    this.assertOpen();this.saving=true;this.emit();if(this.downloadTask)await this.downloadTask;if(this.downloadFailed)await this.downloadFiles();await this.scanFiles();
+    if(initial){const head=await this.currentHead();if(head!==this.head)throw new BackupRace({...this.tree});}
     if(!initial&& (await this.checkRemote()).length)return this.status();
     await this.refreshPending();if(!this.pending&&!initial)return this.status();
-    const parent=this.head,source=await this.snapshot(true),states:Record<string,string>={};
+    const parent=this.head,base={...this.tree},source=await this.snapshot(true),states:Record<string,string>={};
     for(const [name,{doc}]of this.docs)states[name]=(await this.putBlob(Y.encodeStateAsUpdate(doc))).sha;
-    const manifest:Manifest={schema:2,savedAt:Date.now(),fingerprint:source.fingerprint,files:source.files,states};
+    const manifest:Manifest={schema:2,savedAt:Date.now(),fingerprint:source.fingerprint,files:source.files,states,originDraft:this.manifest?.originDraft||this.initializationId};
     const updates:{path:string;mode:string;type:string;sha:string|null}[]=source.files.map(f=>({path:f.path,mode:'100644',type:'blob',sha:f.sha}));
     const sources=new Set(source.files.map(f=>f.path));
-    for(const path of Object.keys(this.tree))if(isReportPath(path)&&!sources.has(path))updates.push({path,mode:'100644',type:'blob',sha:null});
+    for(const path of Object.keys(base))if(isReportPath(path)&&!sources.has(path))updates.push({path,mode:'100644',type:'blob',sha:null});
     for(const [name,sha]of Object.entries(states))updates.push({path:`.vocaldive/state/${name}.bin`,mode:'100644',type:'blob',sha});
     updates.push({path:MANIFEST,mode:'100644',type:'blob',sha:(await this.putBlob(encode(manifest))).sha});
-    if(this.tree[LOCK])updates.push({path:LOCK,mode:'100644',type:'blob',sha:null});
+    if(base[LOCK])updates.push({path:LOCK,mode:'100644',type:'blob',sha:null});
     const baseTree=parent?(this.treeIds.get(parent)||(await github(`${this.base}/git/commits/${parent}`)).tree.sha):undefined;
     const tree=await github(`${this.base}/git/trees`,{...(baseTree?{base_tree:baseTree}:{}),tree:updates});
-    const commit=await github(`${this.base}/git/commits`,{message:'Aztex: automatic report backup',tree:tree.sha,parents:parent?[parent]:[]});
+    const commit=await github(`${this.base}/git/commits`,{message,tree:tree.sha,parents:parent?[parent]:[]});
     // A fresh parent check plus force:false rejects races; never rewrite Git history.
-    if(await this.currentHead()!==parent)throw new Error('GitHub changed during backup. Check the latest version and retry.');
-    await github(`${this.base}/git/refs/heads/${encodeURIComponent(this.repo.default_branch||'main')}`,{sha:commit.sha,force:false},'PATCH');
+    if(await this.currentHead()!==parent)throw new BackupRace(base);
+    try{await github(`${this.base}/git/refs/heads/${encodeURIComponent(this.repo.default_branch||'main')}`,{sha:commit.sha,force:false},'PATCH');}
+    catch(error){if(error instanceof CloudError&&[409,422].includes(error.status)&&await this.currentHead()!==parent)throw new BackupRace(base);throw error;}
     this.treeIds.set(commit.sha,tree.sha);this.head=commit.sha;this.manifest=manifest;this.tree={...this.tree,...Object.fromEntries(updates.filter(e=>e.sha).map(e=>[e.path,e.sha!]))};
     for(const e of updates)if(!e.sha)delete this.tree[e.path];
     this.metadata.getMap('cloudCheckpoint').set('saved',{head:this.head,savedAt:manifest.savedAt,fingerprint:manifest.fingerprint});
@@ -271,6 +309,32 @@ export class PeerReport{
     const fingerprint=(await this.snapshot()).fingerprint;
     if(generation!==this.generation)throw new Error('Report changed while comparing. Compare again.');
     this.review={generation:this.generation,remoteHead:this.head!,fingerprint,files,tree:{...this.tree}};return this.review;
+  }
+  async versionFiles(sha:string){
+    if(!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(sha))throw new Error('Invalid version.');
+    const tree=await this.remoteTree(sha),paths=Object.keys(tree).filter(isReportPath);if(!paths.some(p=>/\.(tex|ltx|latex)$/i.test(p)))throw new Error('This version has no LaTeX report files.');
+    if(paths.length>500)throw new Error('Report limit: 500 files.');
+    const files=[];let size=0;
+    for(const path of paths){const content=await this.blob(tree[path]);size+=content.length;if(size>100*1048576)throw new Error('Report limit: 100 MiB.');files.push({path,content,sha:tree[path]});}
+    const manifest=await this.readManifest(tree);let metadata;
+    if(manifest?.states.yjs_metadata){const doc=new Y.Doc();try{Y.applyUpdate(doc,await this.blob(manifest.states.yjs_metadata));metadata=doc.getMap('data').get('projectMetadata');}finally{doc.destroy();}}
+    return {files,metadata};
+  }
+  async restoreVersion(sha:string){
+    await this.refreshPending();if(this.pending||this.saving||this.conflict)throw new Error('Back up current edits and resolve GitHub differences before restoring a version.');
+    const before=(await this.snapshot()).fingerprint,head=this.head!,historical=await this.versionFiles(sha),prepared=[];
+    for(const file of historical.files){const old=this.files.get(file.path),sourceHash=await digest(file.content);let documentId=old?.documentId,recoverySha=old?.recoverySha;
+      if(textPath(file.path)&&(!documentId||old?.deleted)){documentId=crypto.randomUUID();const doc=await this.doc(`yjs_${documentId}`);doc.getText('codemirror').insert(0,new TextDecoder().decode(file.content));recoverySha=(await this.putBlob(Y.encodeStateAsUpdate(doc))).sha;}
+      if(documentId)await this.doc(`yjs_${documentId}`);prepared.push({...file,sourceHash,documentId,recoverySha});this.sourceBlobs.set(sourceHash,file.sha);}
+    assertReviewFresh(before,(await this.snapshot()).fingerprint,head,(await this.currentHead())||'');
+    const paths=new Set(prepared.map(f=>f.path));
+    for(const entry of this.files.values())if(!paths.has(entry.path))this.files.set(entry.path,{...entry,deleted:true});
+    for(const file of prepared){if(file.documentId){const text=this.docs.get(`yjs_${file.documentId}`)!.doc.getText('codemirror');text.doc!.transact(()=>{text.delete(0,text.length);text.insert(0,new TextDecoder().decode(file.content));});}
+      this.files.set(file.path,{path:file.path,sha:file.sha,sourceHash:file.sourceHash,size:file.content.length,documentId:file.documentId,recoverySha:file.recoverySha,lastModified:Date.now()});}
+    const data=this.metadata.getMap('data');if(historical.metadata)data.set('projectMetadata',historical.metadata);
+    const documents=[...this.files.values()].filter(f=>!f.deleted&&f.documentId).map(f=>({id:f.documentId!,name:`/${f.path}`,createdAt:Date.now()}));data.set('documents',documents);
+    if(!documents.some(d=>d.id===data.get('currentDocId')))data.set('currentDocId',documents[0]?.id);
+    await this.downloadFiles();return this.backup(false,`Aztex: restore report to ${sha.slice(0,8)}`);
   }
   async resolve(body:any){
     const review=this.review;if(!review)throw new Error('Compare the versions first.');
@@ -308,36 +372,37 @@ export class PeerReport{
     entry={...entry,documentId:id,recoverySha};this.files.set(path,entry);
     const data=this.metadata.getMap('data'),documents=data.get('documents') as {id:string;name:string}[]||[];
     if(!documents.some(d=>d.id===id))data.set('documents',[...documents,{id,name:`/${path}`,createdAt:Date.now()}]);
-    const local=await fileStoreService.getFileByPath(`/${path}`);if(local)await fileStoreService.storeFile({...local,documentId:id},{showConflictDialog:false});
+    const local=await fileStoreService.getFileByPath(`/${path}`);if(local)await this.localWrite(()=>fileStoreService.storeFile({...local,documentId:id},{showConflictDialog:false}));
     return id;
   }
   close(){this.closed=true;this.provider?.awareness.setLocalStateField('aztexBackup',null);for(const {release}of this.docs.values())release();this.docs.clear();sessions.delete(this.id);}
 }
 
-export function openPeerProject(fullName:string,onProgress?:ReportProgressListener):Promise<CloudStatus>{
+export function openPeerProject(fullName:string,onProgress?:ReportProgressListener,initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,initializationId?:string):Promise<CloudStatus>{
   const existing=openingTasks.get(fullName);if(existing)return existing;
+  if(openingTasks.size)return Promise.reject(new Error('Another report is opening. Wait for it to finish before switching reports.'));
   let progress:ReportProgress={stage:'verify'};
-  const task=preparePeerProject(fullName,value=>{progress=value;onProgress?.(value);}).catch(error=>{if(error instanceof ReportSetupError)throw error;throw new ReportSetupError((error as Error).message,progress,undefined,error instanceof CloudError?error.status:0);}).finally(()=>openingTasks.delete(fullName));openingTasks.set(fullName,task);return task;
+  const task=preparePeerProject(fullName,value=>{progress=value;onProgress?.(value);},initializer,initializationId).catch(error=>{if(error instanceof ReportSetupError)throw error;throw new ReportSetupError((error as Error).message,progress,undefined,error instanceof CloudError?error.status:0);}).finally(()=>openingTasks.delete(fullName));openingTasks.set(fullName,task);return task;
 }
-async function preparePeerProject(fullName:string,onProgress?:ReportProgressListener):Promise<CloudStatus>{
+async function preparePeerProject(fullName:string,onProgress?:ReportProgressListener,initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,initializationId?:string):Promise<CloudStatus>{
   if(!/^[\w.-]+\/[\w.-]+$/.test(fullName))throw new Error('Use owner/repository.');
   onProgress?.({stage:'verify'});
   const repo=await github<Repo>(`/repos/${fullName}`);
   if(!repo.private||!repo.permissions?.push)throw new Error('A private repository with write access is required.');
   const id=projectId(repo.id);
-  if(sessions.has(id))return peerReport(id).status();
-  for(const report of sessions.values())report.close();
+  if(sessions.has(id)){const report=peerReport(id);if(initializer&&report.manifest?.originDraft!==initializationId)throw new Error('Choose an empty private repository for this upload or template. Existing report files are preserved.');return report.status();}
+  for(const report of [...sessions.values()]){report.close();await report.finishLocalWrites();}
   localStorage.setItem(repositoryKey(id),repo.full_name);cloudRuntime.projects.add(id);
   await fileStoreService.initialize(`yjs:${id}`);
-  const report=new PeerReport(repo,onProgress);sessions.set(id,report);
+  const report=new PeerReport(repo,onProgress,initializer,initializationId);sessions.set(id,report);
   try{await report.initialize();await authService.createProject({name:reportTitle(repo),description:repo.full_name,type:'latex',tags:[],isFavorite:false,docUrl:`yjs:${id}`});return report.status();}catch(e){report.close();cloudRuntime.projects.delete(id);if(e instanceof ReportSetupError)throw e;throw new ReportSetupError((e as Error).message,report.progressState,undefined,e instanceof CloudError?e.status:0);}
 }
 export function startPeerSession(id:string){
   const report=peerReport(id);let stopped=false,scanning=false,retry=false,timer:ReturnType<typeof setTimeout>|undefined,lastBackup=0;
   const scan=async()=>{if(scanning){retry=true;return;}scanning=true;try{await report.scanFiles();await report.refreshPending();}catch(e){report.fail(e);}finally{scanning=false;if(retry&&!stopped){retry=false;void scan();}}};
   const changed=()=>{clearTimeout(timer);timer=setTimeout(()=>void scan(),500);};
-  const unsubscribe=fileStorageEventEmitter.onChange(()=>{if(!report.syncing)changed();});
-  const receive=()=>{void report.downloadFiles().then(()=>report.refreshPending()).catch(e=>report.fail(e));};
+  const unsubscribe=fileStorageEventEmitter.onChange(()=>{if(!report.syncing){report.pending=true;report.emit();changed();}});
+  const receive=()=>{document.dispatchEvent(new CustomEvent('aztex-source-changed',{detail:{projectId:id}}));void report.downloadFiles().then(()=>report.refreshPending()).catch(e=>report.fail(e));};
   report.files.observe(receive);
   const tick=setInterval(()=>{void (async()=>{await scan();if(report.pending&&report.leader&&!report.conflict&&!report.saving&&Date.now()-lastBackup>60000){lastBackup=Date.now();try{await report.backup();}catch{}}})()},5000);
   const unload=(event:BeforeUnloadEvent)=>{if(report.pending||report.saving){event.preventDefault();event.returnValue='';}};

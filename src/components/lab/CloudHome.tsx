@@ -1,3 +1,5 @@
+import StartReport from './StartReport';
+import {activeReportDraft,clearReportDraft,seedDraft,type ReportDraft} from './reportDraft';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {cloudRuntime,LAB_API} from './cloudRuntime';
@@ -24,15 +26,16 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
   const [installationCount,setInstallationCount]=useState(0);
   const [progress,setProgress]=useState<ReportProgress>();
   const [setupFailure,setSetupFailure]=useState<{repository:string;error:Error}>();
+  const [draft,setDraft]=useState<ReportDraft>();
   const restored=useRef(false),busy=loading||creating||Boolean(opening);
 
-  async function open(repo:WorkspaceRepository|string){
+  async function open(repo:WorkspaceRepository|string,source?:ReportDraft){
     const fullName=typeof repo==='string'?repo:repo.full_name;
     setOpening(fullName);setError('');setSetupFailure(undefined);setProgress({stage:'verify'});
     try{
-      const status=await openCloudProject(fullName,setProgress);
+      const status=await openCloudProject(fullName,setProgress,source?(id,progress)=>seedDraft(source,id,progress):undefined,source?.id);
       localStorage.setItem(recentKey(),JSON.stringify({...recentReports(),[fullName]:Date.now()}));
-      clearWorkspaceIntent();
+      clearWorkspaceIntent();if(source){try{await clearReportDraft();}catch{}setDraft(undefined);}
       onOpenProject(`yjs:${status.id}`,typeof repo==='string'?fullName.split('/')[1]:reportTitle(repo),fullName,'latex',undefined,status.id);
     }catch(error){setSetupFailure({repository:fullName,error:error as Error});}finally{setOpening('');}
   }
@@ -42,11 +45,12 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
       const [catalog,cap]=await Promise.all([listReportRepositories(),repositoryCapabilities(cloudRuntime.user!.appSlug).catch(()=>null)]);
       setRepos(catalog.repositories);setInstallationCount(catalog.installationCount);setCapability(cap);
       if(!restored.current){
-        restored.current=true;const returned=consumeGithubReturn(),intent=readWorkspaceIntent();
+        restored.current=true;const returned=consumeGithubReturn(),intent=readWorkspaceIntent(),source=await activeReportDraft();setDraft(source);
         if(returned)setNotice('GitHub access updated. Continue with your report below.');
-        if(intent?.createdRepository){const found=catalog.repositories.find(r=>r.full_name===intent.createdRepository);if(found){void open(found);return;}}
-        if(intent?.kind==='connect'&&intent.repository){const found=catalog.repositories.find(r=>r.full_name===intent.repository);if(found){void open(found);return;}}
-        if(intent){setDialog(intent.kind);setTitle(intent.title||'');setRepository(intent.repository||'');}
+        if(intent?.createdRepository){const found=catalog.repositories.find(r=>r.full_name===intent.createdRepository);if(found){void open(found,source);return;}}
+        if(intent?.kind==='connect'&&intent.repository){const found=catalog.repositories.find(r=>r.full_name===intent.repository);if(found){void open(found,source);return;}setDialog('connect');setRepository(intent.repository);return;}
+        if(source){const name=intent?.title||source.name;setDialog('create');setTitle(name);if(cap?.canCreate){void create(source,name,catalog.installationCount);return;}}
+        if(intent){setDialog(intent.kind);setTitle(intent.title||source?.name||'');setRepository(intent.repository||'');}
       }
     }catch(error){setError((error as Error).message);}finally{setLoading(false);}
   },[]);
@@ -56,16 +60,16 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
     saveWorkspaceIntent({kind,title,repository});
     location.assign(githubInstallationUrl(cloudRuntime.user!.appSlug));
   }
-  async function create(){
-    if(!title.trim()||creating)return;
-    if(!installationCount){authorize('create');return;}
+  async function create(source=draft,reportName=title,installations=installationCount){
+    if(!reportName.trim()||creating)return;
+    if(!installations){saveWorkspaceIntent({kind:'create',title:reportName});location.assign(githubInstallationUrl(cloudRuntime.user!.appSlug));return;}
     setCreating(true);setError('');setPermissionError(false);
-    const pending=readWorkspaceIntent();if(!pending?.createdRepository)saveWorkspaceIntent({kind:'create',title});
-    try{if(pending?.createdRepository){await open(pending.createdRepository);return;}const repo=await createReportRepository(title);saveWorkspaceIntent({kind:'create',title,createdRepository:repo.full_name});await open(repo);}
+    const pending=readWorkspaceIntent();if(!pending?.createdRepository)saveWorkspaceIntent({kind:'create',title:reportName});
+    try{if(pending?.createdRepository){await open(pending.createdRepository,source);return;}const repo=await createReportRepository(reportName,source?.id);saveWorkspaceIntent({kind:'create',title:reportName,createdRepository:repo.full_name});await open(repo,source);}
     catch(error){setPermissionError((error as {status?:number}).status===403);setError((error as Error).message);}finally{setCreating(false);}
   }
   async function connect(){
-    try{const name=safeRepository(repository);const found=repos.find(r=>r.full_name.toLowerCase()===name.toLowerCase());if(found){await open(found);return;}setRepository(name);saveWorkspaceIntent({kind:'connect',repository:name});location.assign(githubInstallationUrl(cloudRuntime.user!.appSlug));}
+    try{const name=safeRepository(repository);const found=repos.find(r=>r.full_name.toLowerCase()===name.toLowerCase());if(found){await open(found,draft);return;}setRepository(name);saveWorkspaceIntent({kind:'connect',repository:name});location.assign(githubInstallationUrl(cloudRuntime.user!.appSlug));}
     catch(error){setError((error as Error).message);}
   }
   const recent=recentReports();
@@ -92,15 +96,17 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
       <div className='az-dialog'><ol className='az-steps'><li className='is-done'><span>1</span>{t('GitHub sign-in')}</li><li className='is-current'><span>2</span>{t(dialog==='create'?'Create report':'Choose project')}</li><li><span>3</span>{t('Open editor')}</li></ol>
       {notice&&<p className='az-notice'>{t(notice)}</p>}
       {setupFailure&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository)}/>}
-      {dialog==='create'?<form onSubmit={e=>{e.preventDefault();void create();}}>
-        <label className='az-field'>{t('Report name')}<input autoFocus value={title} onChange={e=>setTitle(e.target.value)} placeholder={t('For example: Physics lab report')} maxLength={100} required disabled={creating||Boolean(createdRepository)}/></label>
-        <div className='az-option-card'><WorkspaceIcon name='lock'/><div><strong>{t('Private report')}</strong><p>{t('Only you and invited collaborators can access it.')}</p><small>{t('Saved in your GitHub account. Aztex creates the repository for you.')}</small></div></div>
-        <div className='az-option-card'><WorkspaceIcon name='report'/><div><strong>{t('Physics report template')}</strong><p>{t('Includes LaTeX source, example figures and Chinese fonts. You can replace them in the editor.')}</p></div></div>
+      {dialog==='create'?<div>
+        {draft?<>
+          <label className='az-field'>{t('Report name')}<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={100} disabled={creating||Boolean(createdRepository)}/></label>
+          <div className='az-option-card'><WorkspaceIcon name='report'/><div><strong>{draft.name}</strong><p>{draft.files?t('{{count}} files selected',{count:draft.files.length}):t('Selected template')}</p><small>{t('Only you and invited collaborators can access it.')}</small></div></div>
+        </>:<StartReport compact onPrepared={()=>{void activeReportDraft().then(source=>{if(!source)return;setDraft(source);setTitle(source.name);if(capability?.canCreate)void create(source,source.name);});}}/>}
         {capability?.canCreate===false&&<div className='az-notice' role='status'>{t('In-app repository creation has not been enabled by the site administrator yet. You can still connect an existing private project.')}{capability.owner===cloudRuntime.user?.login&&<a href={`https://github.com/settings/apps/${cloudRuntime.user?.appSlug}/permissions`}>{t('Review app creation permission')}</a>}</div>}
         {error&&<div className='az-error' role='alert'>{t(error)}</div>}
-        {permissionError&&<button type='button' className='az-button' onClick={()=>{saveWorkspaceIntent({kind:'create',title});location.assign(`${LAB_API}/auth/start`);}}>{t('Review GitHub authorization')}</button>}
-        <div className='az-dialog-actions'><button type='button' className='az-button' disabled={creating} onClick={()=>setDialog('connect')}>{t('Use an existing project')}</button><button className='az-button az-primary' disabled={creating||!title.trim()||(capability?.canCreate===false&&!createdRepository)}>{creating?<span className='az-spinner'/>:<WorkspaceIcon name='plus'/>}{t(creating?'Creating report…':createdRepository?'Open created report':'Create private report')}</button></div>
-      </form>:<div>
+        {permissionError&&<button type='button' className='az-button' onClick={()=>authorize('create')}>{t('Review GitHub authorization')}</button>}
+        {draft&&!creating&&<button className='az-permission-help' onClick={()=>void clearReportDraft().then(()=>{clearWorkspaceIntent();setDraft(undefined);setTitle('');})}>{t('Change selection')}</button>}
+        <div className='az-dialog-actions'><button className='az-button' disabled={creating} onClick={()=>setDialog('connect')}>{t('Use an existing project')}</button>{draft&&<button className='az-button az-primary' disabled={creating||!title.trim()||(capability?.canCreate===false&&!createdRepository)} onClick={()=>void create()}>{t(creating?'Creating report…':createdRepository?'Open created report':'Create private report')}</button>}</div>
+      </div>:<div>
         <p className='az-dialog-intro'>{t('Choose a private LaTeX project from your GitHub account.')}</p>
         <label className='az-search az-search-wide'><WorkspaceIcon name='search'/><input aria-label={t('Search GitHub projects')} placeholder={t('Search GitHub projects')} value={selectionSearch} onChange={e=>setSelectionSearch(e.target.value)}/></label>
         <div className='az-repository-picker' role='listbox' aria-label={t('GitHub projects')}>{choices.map(repo=><button role='option' aria-selected={repository===repo.full_name} key={repo.id} onClick={()=>setRepository(repo.full_name)}><WorkspaceIcon name='report'/><div><strong>{reportTitle(repo)}</strong><span>{repo.full_name}</span></div><WorkspaceIcon name={repository===repo.full_name?'check':'lock'}/></button>)}{!choices.length&&<p>{t('No authorized private projects found. Add GitHub access below, then you will return here.')}</p>}</div>

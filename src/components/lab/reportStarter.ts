@@ -31,7 +31,8 @@ State what the evidence supports.
 \end{document}
 `;
 
-export async function seedReport(docUrl: string,onProgress?:ReportProgressListener): Promise<void> {
+export async function seedReport(docUrl: string,onProgress?:ReportProgressListener,template='superconductor'): Promise<void> {
+  if(!['superconductor','article','math-notes','beamer'].includes(template))throw new Error('Unknown report template.');
   const projectId = docUrl.replace(/^yjs:/, '');
   const metadata = new Y.Doc();
   const persistence = new IndexeddbPersistence(`texlyre-project-${projectId}-yjs_metadata`, metadata);
@@ -41,7 +42,7 @@ export async function seedReport(docUrl: string,onProgress?:ReportProgressListen
     if ((data.get('documents') as unknown[] | undefined)?.length) return;
     await fileStoreService.initialize(docUrl);
     onProgress?.({stage:'template',loadedBytes:0});
-    const archiveBytes=await downloadTemplate(`${__BASE_PATH__}/templates/superconductor.zip`,onProgress);
+    const archiveBytes=await downloadTemplate(`${__BASE_PATH__}/templates/${template}.zip`,onProgress);
     onProgress?.({stage:'unpack'});
     const archive = await JSZip.loadAsync(archiveBytes);
     const source = await archive.file('main.tex')?.async('string');
@@ -72,7 +73,7 @@ export async function seedReport(docUrl: string,onProgress?:ReportProgressListen
         data.set('documents', [{id: documentId, name: '/main.tex', content: source, createdAt: Date.now()}]);
         data.set('currentDocId', documentId);
         const project = data.get('projectMetadata') as Record<string,unknown>;
-        data.set('projectMetadata',{...project,mainFile:'/main.tex',latexEngine:'busytex-xetex'});
+        data.set('projectMetadata',{...project,mainFile:'/main.tex',latexEngine:'busytex-xetex',latexEngineMode:'auto',latexAutoCompileOnSave:true});
       });
     } finally { await textPersistence.destroy(); textDoc.destroy(); }
   } finally { await persistence.destroy(); metadata.destroy(); }

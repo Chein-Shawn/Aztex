@@ -1,3 +1,4 @@
+import {mergeProjectMetadata} from '../../utils/projectMetadataUtils';
 // src/components/app/EditorApp.tsx
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -628,16 +629,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 			if (projectMetadata) {
 				const parsedMetadata = JSON.parse(projectMetadata);
 				changeDoc((d) => {
-					d.projectMetadata = {
-						name: parsedMetadata.name || 'Untitled Project',
-						description: parsedMetadata.description || '',
-						type: parsedMetadata.type || 'latex',
-						compilerId: parsedMetadata.compilerId,
-						mainFile: parsedMetadata.mainFile,
-						latexEngine: parsedMetadata.latexEngine,
-						typstEngine: parsedMetadata.typstEngine,
-						typstOutputFormat: parsedMetadata.typstOutputFormat,
-					};
+					d.projectMetadata=mergeProjectMetadata(d.projectMetadata,parsedMetadata);
 					sessionStorage.removeItem('projectMetadata');
 				});
 			}

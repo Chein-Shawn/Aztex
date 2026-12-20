@@ -185,6 +185,10 @@ class BusyTeXService {
 	terminate(): void {
 		busyTeXEngine.terminate();
 	}
+	async clearCache():Promise<void>{
+		await fileStoreService.cleanupDirectory(BUSYTEX_CACHE_DIR);
+		busyTeXEngine.terminate();
+	}
 
 	async isBundleCached(bundleId: string): Promise<boolean> {
 		const url = BUSYTEX_BUNDLE_URLS[bundleId];

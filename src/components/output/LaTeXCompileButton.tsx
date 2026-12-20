@@ -1,3 +1,4 @@
+import {watchAutoCompile} from '../../services/AutoCompileScheduler';
 // src/components/output/LaTeXCompileButton.tsx
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,6 +27,8 @@ import {
 import { filePathCacheService } from '../../services/FilePathCacheService';
 import { fileStoreService } from '../../services/FileStoreService';
 import { latexService } from '../../services/LaTeXService';
+import {compileResultService,type CompileOutcome} from '../../services/CompileResultService';
+import {engineName} from '../../services/AutomaticLaTeXCompiler';
 import { BUSYTEX_BUNDLE_LABELS } from '../../extensions/texlyre-busytex/BusyTeXService';
 import {
 	ChevronDownIcon,
@@ -114,6 +117,8 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 		false,
 	);
 	const propertiesRegistered = useRef(false);
+	const [lastCompile,setLastCompile]=useState<CompileOutcome|null>(null);
+	useEffect(()=>compileResultService.subscribe(value=>{if(value.logType==='latex')setLastCompile(value);}),[]);
 
 	const projectId = fileStoreService.getCurrentProjectId() || undefined;
 
@@ -124,6 +129,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	const settingBundle =
 		(getSetting('latex-busytex-bundles')?.value as string) ?? 'recommended';
 	const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
+	useEffect(()=>{const listener=(event:Event)=>{const detail=(event as CustomEvent).detail;setAttemptLabel(t('Trying {{engine}} ({{index}}/{{total}})…',detail));};document.addEventListener('aztex-compiler-attempt',listener);return()=>document.removeEventListener('aztex-compiler-attempt',listener);},[]);
 
 	const propMainFile = getProperty('latex-main-file', {
 		scope: 'project',
@@ -155,24 +161,30 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 
 	const effectiveMainFile = projectMainFile || propMainFile || autoMainFile;
 	const effectiveEngine = projectEngine || propEngine || settingEngine;
+	const projectEngineMode=sharedReportSettings?doc?.projectMetadata?.latexEngineMode:undefined;
+	const propEngineMode=getProperty('latex-engine-mode',{scope:'project',projectId}) as 'auto'|'manual'|undefined;
+	const automatic=(projectEngineMode||propEngineMode||(projectEngine?'manual':'auto'))==='auto';
+	const [attemptLabel,setAttemptLabel]=useState('');
 	const effectiveFormat = projectFormat || propFormat || settingFormat;
 	const effectiveBundle = propBundle || settingBundle;
-	const effectiveAutoCompileOnSave = useSharedSettings
+	const effectiveAutoCompileOnSave = sharedReportSettings
 		? (doc?.projectMetadata?.latexAutoCompileOnSave ?? false)
 		: false;
 
-	const isBusyTeX = effectiveEngine.startsWith('busytex-');
+	const isBusyTeX = automatic||effectiveEngine.startsWith('busytex-');
 
 	const compileStateRef = useRef({
 		mainFile: effectiveMainFile,
 		format: effectiveFormat,
 		engine: effectiveEngine,
+		automatic,
 		isCompiling,
 	});
 	compileStateRef.current = {
 		mainFile: effectiveMainFile,
 		format: effectiveFormat,
 		engine: effectiveEngine,
+		automatic,
 		isCompiling,
 	};
 
@@ -187,6 +199,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 			defaultValue: undefined,
 		});
 
+		registerProperty({id:'latex-engine-mode',category:'Compilation',subcategory:'LaTeX',defaultValue:undefined});
 		registerProperty({
 			id: 'latex-engine',
 			category: 'Compilation',
@@ -297,12 +310,12 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	}, [effectiveMainFile]);
 
 	useEffect(() => {
-		if (!useSharedSettings || !projectEngine) return;
+		if (!sharedReportSettings || !projectEngine || automatic || isCompiling) return;
 		if (projectEngine === latexService.getCurrentEngineType()) return;
 		latexService.setEngine(projectEngine as LaTeXEngine).catch((err) => {
 			moduleLog.error('Failed to sync shared engine:', err);
 		});
-	}, [projectEngine, useSharedSettings]);
+	}, [projectEngine, sharedReportSettings, automatic, isCompiling]);
 
 	useEffect(() => {
 		const handleClickOutside = (event: MouseEvent) => {
@@ -324,37 +337,12 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	}, [setIsDropdownOpen]);
 
 	useEffect(() => {
-		if (!useSharedSettings || !effectiveAutoCompileOnSave) return;
-
-		const handleFileSaved = async () => {
-			const state = compileStateRef.current;
-			if (state.isCompiling) return;
-			if (!state.mainFile) return;
-
-			if (onExpandLatexOutput) {
-				onExpandLatexOutput();
-			}
-
-			if (state.engine !== latexService.getCurrentEngineType()) {
-				await latexService.setEngine(state.engine);
-			}
-
-			await compileDocument(state.mainFile, state.format);
-		};
-
-		document.addEventListener('file-saved', handleFileSaved);
-		return () => {
-			document.removeEventListener('file-saved', handleFileSaved);
-		};
-	}, [
-		useSharedSettings,
-		effectiveAutoCompileOnSave,
-		compileDocument,
-		onExpandLatexOutput,
-	]);
+        if(!sharedReportSettings||!effectiveAutoCompileOnSave||!effectiveMainFile)return;
+        return watchAutoCompile(projectId,()=>document.dispatchEvent(new CustomEvent('trigger-compile',{detail:{queue:true}})));
+    },[sharedReportSettings,effectiveAutoCompileOnSave,effectiveMainFile,projectId]);
 
 	useEffect(() => {
-		if (!useSharedSettings) return;
+		if (!sharedReportSettings) return;
 
 		const handleCompileWithEngine = async (
 			event: CustomEvent<{ engine: LaTeXEngine }>,
@@ -371,6 +359,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 
 			isInitializingRef.current = true;
 			setIsInitializing(true);
+			compileStateRef.current={...compileStateRef.current,engine:requestedEngine,automatic:false};
 
 			try {
 				if (projectEngine) {
@@ -379,8 +368,10 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 							d.projectMetadata = { name: '', description: '' };
 						}
 						d.projectMetadata.latexEngine = requestedEngine;
+						d.projectMetadata.latexEngineMode = 'manual';
 					});
 				} else {
+					setProperty('latex-engine-mode','manual',{scope:'project',projectId});
 					setProperty('latex-engine', requestedEngine, {
 						scope: 'project',
 						projectId,
@@ -413,7 +404,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 			);
 		};
 	}, [
-		useSharedSettings,
+		sharedReportSettings,
 		projectEngine,
 		projectId,
 		changeDoc,
@@ -438,6 +429,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	const handleResetProperties = () => {
 		unregisterProperty('latex-main-file', { scope: 'project', projectId });
 		unregisterProperty('latex-engine', { scope: 'project', projectId });
+		unregisterProperty('latex-engine-mode', { scope: 'project', projectId });
 		unregisterProperty('latex-output-format', { scope: 'project', projectId });
 		unregisterProperty('latex-busytex-bundle', { scope: 'project', projectId });
 		latexService.setBusyTeXBundles([settingBundle]);
@@ -504,14 +496,15 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 			}
 		}
 
-		if (effectiveEngine !== latexService.getCurrentEngineType()) {
-			await latexService.setEngine(effectiveEngine);
+		const state=compileStateRef.current;
+		if (!state.automatic && state.engine !== latexService.getCurrentEngineType()) {
+			await latexService.setEngine(state.engine);
 		}
 
 		if (clean) {
-			await compileWithClearCache(mainFile, effectiveFormat);
+			await compileWithClearCache(mainFile, state.format, state.automatic);
 		} else {
-			await compileDocument(mainFile, effectiveFormat);
+			await compileDocument(mainFile, state.format, state.automatic);
 		}
 	};
 
@@ -599,7 +592,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 		}
 
 		try {
-			await compileWithClearCache(effectiveMainFile);
+			await runCompile(effectiveMainFile,true);
 		} catch (error) {
 			moduleLog.error('Failed to compile with cache clear:', error);
 		}
@@ -626,28 +619,13 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	};
 
 	const handleEngineChange = async (engine: string) => {
-		setIsChangingEngine(true);
-		try {
-			if (useSharedSettings && projectEngine) {
-				if (!changeDoc) return;
-				changeDoc((d) => {
-					if (!d.projectMetadata) {
-						d.projectMetadata = { name: '', description: '' };
-					}
-					d.projectMetadata.latexEngine = engine as LaTeXEngine;
-				});
-			} else {
-				setProperty('latex-engine', engine, { scope: 'project', projectId });
-			}
-		} catch (error) {
-			moduleLog.error('Failed to change engine:', error);
-		} finally {
-			setIsChangingEngine(false);
-		}
-	};
+        const mode=engine==='auto'?'auto':'manual';
+        if(sharedReportSettings){changeDoc(d=>{if(!d.projectMetadata)d.projectMetadata={name:'',description:''};d.projectMetadata.latexEngineMode=mode;if(mode==='manual')d.projectMetadata.latexEngine=engine as LaTeXEngine;});}
+        else{setProperty('latex-engine-mode',mode,{scope:'project',projectId});if(mode==='manual')setProperty('latex-engine',engine,{scope:'project',projectId});}
+    };
 
 	const handleMainFileChange = (filePath: string) => {
-		if (useSharedSettings && projectMainFile) {
+		if (sharedReportSettings && projectMainFile) {
 			if (!changeDoc) return;
 			changeDoc((d) => {
 				if (!d.projectMetadata) {
@@ -665,7 +643,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	};
 
 	const handleShareMainFile = (checked: boolean) => {
-		if (!useSharedSettings || !changeDoc) return;
+		if (!sharedReportSettings || !changeDoc) return;
 
 		changeDoc((d) => {
 			if (!d.projectMetadata) {
@@ -680,7 +658,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	};
 
 	const handleShareEngine = (checked: boolean) => {
-		if (!useSharedSettings || !changeDoc) return;
+		if (!sharedReportSettings || !changeDoc) return;
 
 		changeDoc((d) => {
 			if (!d.projectMetadata) {
@@ -695,7 +673,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	};
 
 	const handleShareFormat = (checked: boolean) => {
-		if (!useSharedSettings || !changeDoc) return;
+		if (!sharedReportSettings || !changeDoc) return;
 
 		changeDoc((d) => {
 			if (!d.projectMetadata) {
@@ -710,7 +688,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	};
 
 	const handleAutoCompileOnSaveChange = (checked: boolean) => {
-		if (!useSharedSettings || !changeDoc) return;
+		if (!sharedReportSettings || !changeDoc) return;
 
 		changeDoc((d) => {
 			if (!d.projectMetadata) {
@@ -752,7 +730,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	};
 
 	const isDisabled =
-		isInitializing ||
+		(isInitializing&&!isCompiling) ||
 		isExporting ||
 		(!isCompiling && (!effectiveMainFile || isChangingEngine));
 
@@ -771,10 +749,10 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 					disabled={isDisabled}
 					title={
 						isCompiling
-							? `${t('Stop Compilation')} ${useSharedSettings ? t('(F8)') : ''}`
+							? `${t('Stop Compilation')} ${sharedReportSettings ? t('(F8)') : ''}`
 							: isChangingEngine
 								? t('Switching Engine...')
-								: `${t('Compile {typesetter}', { typesetter: t('LaTeX') })} ${useSharedSettings ? t('(F9)') : ''}`
+								: `${t('Compile {typesetter}', { typesetter: t('LaTeX') })} ${sharedReportSettings ? t('(F9)') : ''}`
 					}
 				>
 					{isCompiling ? (
@@ -797,7 +775,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 					) : (
 						<PlayIcon />
 					)}
-					<span className='lab-compile-label'>{t(isCompiling ? 'Stop compilation' : isInitializing ? 'Loading engine…' : 'Compile PDF')}</span>
+					<span className='lab-compile-label' title={isCompiling?attemptLabel:undefined}>{t(isCompiling ? 'Stop compilation' : isInitializing ? 'Loading engine…' : 'Compile PDF')}</span>
 				</button>
 
 				<PopoutViewerToggleButton
@@ -851,7 +829,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 						)}
 					</div>
 				</div>
-				{useSharedSettings && (
+				{sharedReportSettings && (
 					<div className='ui-menu-section' data-variant='control'>
 						<div className='ui-menu-label'>{t('Select main file:')}</div>
 						<select
@@ -887,11 +865,12 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 					</div>
 					<div className='ui-toolbar' data-gap='sm'>
 						<select
-							value={effectiveEngine}
+							value={automatic?'auto':effectiveEngine}
 							onChange={(e) => handleEngineChange(e.target.value)}
 							className='ui-field-control'
 							disabled={isChangingEngine || isCompiling}
 						>
+							<option value='auto'>{t('Automatic (recommended)')}</option>
 							<optgroup label={t('SwiftLaTeX (TeX Live 2020)')}>
 								{SWIFT_ENGINES.map(({ label, value }) => (
 									<option key={value} value={value}>
@@ -920,6 +899,8 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 							</button>
 						)}
 					</div>
+					<p className='az-fine-print'>{t(automatic?'Detect document requirements and try a compatible compiler if needed. An explicit compiler choice is always respected.':'This compiler is fixed. Automatic fallback is disabled.')}</p>
+					{lastCompile?.engine&&<p className='az-fine-print'>{t('Last compiler: {{engine}}',{engine:engineName(lastCompile.engine)})}</p>}
 					{isBusyTeX && isCacheOptionsOpen && (
 						<div
 							className='ui-card ui-stack'
@@ -984,7 +965,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 							)}
 						</div>
 					)}
-					{useSharedSettings && (
+					{sharedReportSettings && (
 						<label className='ui-menu-item checkbox-control'>
 							<input
 								type='checkbox'
@@ -1011,7 +992,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 							value={effectiveFormat}
 							onChange={(e) => {
 								const format = e.target.value as LaTeXOutputFormat;
-								if (useSharedSettings && projectFormat) {
+								if (sharedReportSettings && projectFormat) {
 									if (!changeDoc) return;
 									changeDoc((d) => {
 										if (!d.projectMetadata) {
@@ -1034,7 +1015,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 						</select>
 					</div>
 					{/* TODO (fabawi): disabled for now as it conflicts with the output setting from tabs*/}
-					{/* {useSharedSettings &&
+					{/* {sharedReportSettings &&
             <label className='ui-menu-item checkbox-control'>
               <input
                 type="checkbox"
@@ -1047,7 +1028,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 				</div>
 
 				<div className='ui-menu-section' data-variant='control'>
-					{useSharedSettings && (
+					{sharedReportSettings && (
 						<label className='ui-menu-item checkbox-control'>
 							<input
 								type='checkbox'
@@ -1073,7 +1054,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 					<div
 						className='ui-menu-item'
 						onClick={handleClearCacheAndCompile}
-						title={`${t('Clear cache and compile')} ${useSharedSettings ? t('(Shift+F9)') : ''}`}
+						title={`${t('Clear cache and compile')} ${sharedReportSettings ? t('(Shift+F9)') : ''}`}
 					>
 						<ClearCompileIcon />
 						{t('Clear & Compile')}

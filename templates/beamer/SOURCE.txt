@@ -1,0 +1,4 @@
+Source: https://github.com/josephwright/beamer/blob/main/doc/solutions/conference-talks/conference-ornate-20min.en.tex
+Retrieved: 2026-12-20
+SHA-256 of original: 81bd1846e47ca3fc41190b04f62b7ade2520abad6e6d5ff813a0bc62cf01adb7
+This example is distributed with the LaTeX Project Public License 1.3c. Original notices in main.tex are preserved; the source filename is changed to main.tex for the editor.

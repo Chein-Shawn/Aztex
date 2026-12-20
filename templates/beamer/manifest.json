@@ -1,0 +1,9 @@
+{
+  "name": "beamer",
+  "files": [
+    "main.tex",
+    "SOURCE.txt",
+    "LPPL-1.3c.txt",
+    "UPSTREAM-LICENSE.txt"
+  ]
+}

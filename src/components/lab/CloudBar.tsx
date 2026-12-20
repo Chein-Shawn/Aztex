@@ -5,7 +5,9 @@ import {peerReport,peerStatusEvent,startPeerSession} from './peerRepository';
 import type {CloudStatus} from './cloudProjects';
 import CloudReview from './CloudReview';
 import {WorkspaceIcon} from './WorkspaceChrome';
+import ReportHistory from './ReportHistoryPanel';
 export default function CloudBar({id}:{id:string}) {
+  const [history,setHistory]=useState(false);
   const {t}=useTranslation();const [status,setStatus]=useState<CloudStatus>(()=>peerReport(id).status());const [notices,setNotices]=useState(false);const [peers,setPeers]=useState(0);const [error,setError]=useState('');const [review,setReview]=useState(false);const [busy,setBusy]=useState(false);
   useEffect(()=>{
     const report=peerReport(id);let stopped=false,retry:ReturnType<typeof setTimeout>|undefined,ws:WebSocket|undefined;
@@ -35,6 +37,7 @@ export default function CloudBar({id}:{id:string}) {
     {status.head&&!status.pending&&<a href={`https://github.com/${status.repo.full_name}/commit/${status.head}`} target='_blank' rel='noreferrer'>{status.head.slice(0,7)}</a>}
     <div className='az-backup-actions'><button className='az-button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
     <details className='az-project-menu'><summary className='az-button'><WorkspaceIcon name='github'/>{t('Share and history')}</summary><div>
+      <button onClick={()=>setHistory(true)}>{t('Version history')}</button>
       <a href={`https://github.com/${status.repo.full_name}`} target='_blank' rel='noreferrer'>{t('Open private repository')}</a>
       <a href={`https://github.com/${status.repo.full_name}/settings/access`} target='_blank' rel='noreferrer'>{t('Invite collaborators on GitHub')}</a>
       <button onClick={()=>navigator.clipboard.writeText(`${location.origin}${location.pathname}#report:${status.repo.full_name}`).then(()=>setError(t('Invitation link copied. Repository permission is still required.'))).catch(()=>setError(t('Could not copy the invitation link')))}>{t('Copy invitation link')}</button>
@@ -42,5 +45,5 @@ export default function CloudBar({id}:{id:string}) {
     {status.conflict&&<button className='button primary' onClick={()=>setReview(true)}>{t('Review GitHub changes')}</button>}
     {!notices&&<p className='az-notification-warning'>{t('GitHub notifications disconnected. Backup still checks the latest GitHub version.')}</p>}
     {(error||status.error)&&<p role='alert'>{t(error||status.error||'')}</p>}
-  </section>{review&&<CloudReview id={id} onClose={()=>setReview(false)}/>}</>;
+  </section>{review&&<CloudReview id={id} onClose={()=>setReview(false)}/>} {history&&<ReportHistory id={id} onClose={()=>setHistory(false)}/>}</>;
 }

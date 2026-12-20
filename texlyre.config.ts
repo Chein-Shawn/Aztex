@@ -3,12 +3,12 @@ import type { TexlyreConfig } from '@/types/texlyre';
 
 const config: TexlyreConfig = {
     title: 'Aztex',
-    tagline: 'Write together. Compile on your own computer.',
+    tagline: 'Private LaTeX reports, live collaboration and local compilation.',
     url: 'https://www.vocaldive.com',
     baseUrl: '/latex/',
     organizationName: 'Chein-Shawn',
     projectName: 'Aztex',
-    favicon: './aztex-mark.svg',
+    favicon: './aztex-favicon.png',
 
 
     airgap: {
@@ -42,10 +42,16 @@ const config: TexlyreConfig = {
         },
         icons: [
             {
-                src: './aztex-mark.svg',
-                sizes: 'any',
-                type: 'image/svg+xml',
-                purpose: 'any maskable',
+                src: './aztex-icon-192.png',
+                sizes: '192x192',
+                type: 'image/png',
+                purpose: 'any',
+            },
+            {
+                src: './aztex-icon-512.png',
+                sizes: '512x512',
+                type: 'image/png',
+                purpose: 'any',
             },
         ],
         display: 'standalone',
