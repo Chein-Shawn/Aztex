@@ -352,7 +352,33 @@ html,body,#root{height:100%;height:100dvh;min-height:0;width:100%;overflow:hidde
 .az-mobile-panes{display:none}
 @media(max-width:760px){#root .app-container>.main-content{display:flex;flex-direction:column}.az-mobile-panes{display:flex;gap:4px;flex:0 0 38px;padding:3px 8px;border-bottom:1px solid #dbe3e7}.az-mobile-panes button{flex:1;margin:0;padding:4px;font-size:12px;min-height:32px;border:0;background:transparent;color:inherit}.az-mobile-panes button[aria-pressed=true]{background:#e8f1ee;border-radius:5px;font-weight:650}#root .main-content>.sidebar-container{display:none}#root .main-content[data-az-pane=files]>.sidebar-container{display:flex;--ui-resizable-size:100%!important;--ui-resizable-min-size:0px!important;--ui-resizable-max-size:100%!important;width:100%;flex:1;min-height:0}#root .main-content[data-az-pane=files]>.editor-container-outer{display:none}#root .editor-container-outer{flex:1;min-height:0;width:100%;overflow:hidden}#root .main-content[data-az-pane=edit] .latex-output-container{display:none}#root .main-content[data-az-pane=pdf] .editor-container-outer>.editor-container{display:none}#root .main-content[data-az-pane=pdf] .latex-output-container{--ui-resizable-size:100%!important;--ui-resizable-min-size:0px!important;--ui-resizable-max-size:100%!important;width:100%;flex:1}#root .main-content .resize-handle{display:none}}
 
-.az-text-diff{white-space:pre-wrap;overflow-wrap:anywhere;max-height:350px;overflow:auto;font:12px/1.7 ui-monospace,monospace}.az-text-diff>span{display:block;min-height:1.7em}.az-text-diff br{display:none}.az-diff-added{background:#d7f5df;color:#165c30}.az-diff-removed{background:#ffe2e2;color:#8a2424}
+/* Review view: the shape reviewers know from VS Code. */
+.az-diff{border:1px solid var(--az-border,#d0d7de);border-radius:8px;overflow:hidden}
+.az-diff-bar{display:flex;align-items:center;gap:.75rem;padding:.4rem .6rem;border-bottom:1px solid var(--az-border,#d0d7de);background:var(--az-surface-2,#f6f8fa);font-size:.8rem}
+.az-diff-count{display:flex;align-items:center;gap:.5rem}
+.az-diff-plus{color:#116329}.az-diff-minus{color:#a40e26}
+.az-diff-nav{display:flex;align-items:center;gap:.25rem;margin-left:auto}
+.az-diff-nav button{width:1.6rem;height:1.6rem;border:1px solid var(--az-border,#d0d7de);border-radius:4px;background:var(--az-surface,#fff);cursor:pointer;line-height:1}
+.az-diff-nav button:disabled{opacity:.4;cursor:default}
+.az-diff-context{margin-left:auto;padding:0;border:0;background:none;color:var(--az-accent,#0969da);font:inherit;text-decoration:underline;cursor:pointer}
+.az-diff-nav+.az-diff-context{margin-left:0}
+.az-diff-body{max-height:min(60vh,420px);overflow:auto;font:12px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--az-surface,#fff)}
+.az-diff-row{display:grid;grid-template-columns:2.4em 2.4em 1.1em 1fr;align-items:start}
+.az-diff-row code{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:.5rem;font:inherit;background:none;border:0}
+.az-diff-num{text-align:right;padding-right:.5rem;color:#8b949e;user-select:none}
+.az-diff-sign{text-align:center;color:#6e7781;user-select:none}
+.az-diff-added{background:#e6ffec}.az-diff-added .az-diff-sign{color:#116329}
+.az-diff-removed{background:#ffebe9}.az-diff-removed .az-diff-sign{color:#a40e26}
+.az-diff-added mark{background:#abf2bc;color:inherit}
+.az-diff-removed mark{background:#ffc1bc;color:inherit}
+.az-diff-fold{display:block;width:100%;padding:.2rem .5rem;border:0;border-top:1px solid var(--az-border,#d0d7de);border-bottom:1px solid var(--az-border,#d0d7de);background:#f6f8fa;color:#57606a;font:inherit;font-size:.75rem;text-align:left;cursor:pointer}
+.az-diff-fold:hover{background:#eaeef2}
+@media (prefers-color-scheme:dark){
+  .az-diff-added{background:#0f2f1a}.az-diff-removed{background:#3a1416}
+  .az-diff-added mark{background:#1f6f36}.az-diff-removed mark{background:#8a2a2a}
+  .az-diff-fold{background:#161b22;color:#8b949e}
+  .az-diff-plus{color:#7ee787}.az-diff-minus{color:#ffa198}
+}
 
 .az-diagram-frame{width:100%;height:calc(100dvh - 210px);min-height:260px;border:1px solid #dbe3e7;border-radius:6px;background:white}.az-diagram-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.az-diagram-actions select{width:auto;max-width:100%;margin:0}
 /* Override theme header heights explicitly; a wrapped toolbar must size its grid row. */
@@ -403,3 +429,21 @@ html,body,#root{height:100%;height:100dvh;min-height:0;width:100%;overflow:hidde
 .az-ai-sources button{padding:0;border:0;background:none;color:var(--az-accent,#0969da);font:inherit;font-size:.82rem;text-decoration:underline;cursor:pointer}
 .az-ai-chat{display:flex;align-items:center;gap:.5rem;font-size:.85rem;margin:.25rem 0 .5rem}
 .az-ai-chat select{padding:.3rem .4rem;border:1px solid var(--az-border,#d0d7de);border-radius:6px;font:inherit}
+
+/* The AI drawer makes room for itself instead of covering the editor and PDF. */
+.az-ai-panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);z-index:60;display:flex;flex-direction:column;background:var(--az-surface,#fff);border-left:1px solid var(--az-border,#d0d7de);box-shadow:-8px 0 24px rgba(0,0,0,.08)}
+.az-ai-panel>header{display:flex;align-items:center;justify-content:space-between;gap:.5rem;padding:.75rem 1rem;border-bottom:1px solid var(--az-border,#d0d7de)}
+.az-ai-panel>header h2{margin:0;font-size:1rem}
+.az-ai-panel>header button{width:2rem;height:2rem;border:0;border-radius:6px;background:none;font-size:1.25rem;line-height:1;cursor:pointer}
+.az-ai-panel>header button:hover{background:var(--az-surface-2,#f6f8fa)}
+.az-ai-panel-body{flex:1;overflow:auto;padding:1rem;display:flex;flex-direction:column;gap:.6rem}
+.az-ai-panel-body textarea{width:100%;box-sizing:border-box}
+.az-ai-panel-body .lab-review-file{min-width:0}
+/* Only push the layout when there is room left for the editor and the PDF.
+   On a narrower window the drawer floats instead, because squeezing the editor
+   to a few characters per line is worse than covering part of the preview. */
+@media (min-width:1280px){body.az-ai-open .app-container{padding-right:min(440px,100vw);transition:padding-right .15s ease}}
+@media (prefers-color-scheme:dark){.az-ai-panel{background:#0d1117;border-left-color:#30363d}}
+/* The file name labels a diff; it is not a page heading. */
+.az-ai-panel-body .lab-review-file h3{margin:.75rem 0 .35rem;font-size:.82rem;font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--az-muted,#57606a)}
+.az-ai-panel-body .lab-review-file:first-of-type h3{margin-top:.25rem}

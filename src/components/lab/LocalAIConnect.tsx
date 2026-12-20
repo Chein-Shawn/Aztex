@@ -5,7 +5,7 @@ import {useEffect,useState} from 'react';
 import MacAISetup from './MacAISetup';
 import {AI_ENDPOINT,localAIToken,rememberLocalAI,forgetLocalAI,setLocalAIReady,subscribeLocalAI,localAIRequest} from './localAIConnection';
 import {useTranslation} from 'react-i18next';
-import Modal from '../common/Modal';
+import {createPortal} from 'react-dom';
 import {fileStoreService} from '../../services/FileStoreService';
 import {compileResultService,type CompileOutcome} from '../../services/CompileResultService';
 import {proposeQuickFixes} from './latexQuickFix';
@@ -33,6 +33,12 @@ export default function LocalAIConnect({id}:{id:string}) {
   // The extension drives a chat the reader is already signed in to.
   const [extension,setExtension]=useState(false),[chat,setChat]=useState('deepseek');
   useEffect(()=>compileResultService.subscribe(setOutcome),[]);
+  // Make room for the drawer rather than covering the editor and the PDF.
+  useEffect(()=>{
+    if(!open)return;
+    document.body.classList.add('az-ai-open');
+    return ()=>document.body.classList.remove('az-ai-open');
+  },[open]);
   useEffect(()=>{const reset=()=>setOutcome(null);document.addEventListener('aztex-compile-start',reset);return()=>document.removeEventListener('aztex-compile-start',reset);},[]);
   async function local(path:string,body?:unknown){return localAIRequest(path,token,body);}
   const readText=(path:string)=>cloudProject(id)?cloudText(path,id):readWorkspaceText(id,path);
@@ -193,13 +199,23 @@ export default function LocalAIConnect({id}:{id:string}) {
                 ? t('No signed-in AI tool found on this Mac. Set one up under Advanced.')
                 : t('The assistant needs attention. Restart it from Start-Aztex.command.');
 
-  return <><span className={failed?'az-ai-repair':undefined}><IconButton icon={<AIAssistIcon/>} label={t(failed?'Fix compilation with AI':'AI assistance')} tooltip={t(failed?'Fix compilation with AI':'AI assistance')} variant={failed?'primary':undefined} onClick={()=>setOpen(true)}/></span>
-  <Modal isOpen={open} onClose={()=>{if(!busy)setOpen(false);}} title={t('AI assistance')} size='large'>
+  return <><span className={failed?'az-ai-repair':undefined}><IconButton icon={<AIAssistIcon/>} label={t(failed?'Fix compilation with AI':'AI assistance')} tooltip={t('Give the compilation errors and your source to AI, then review the suggested changes before applying them.')} variant={failed?'primary':undefined} onClick={()=>setOpen(true)}/></span>
+  {open&&createPortal(<aside className='az-ai-panel' role='dialog' aria-label={t('AI assistance')}>
+    <header><h2>{t('AI assistance')}</h2><button type='button' aria-label={t('Close')} onClick={()=>{if(!busy)setOpen(false);}}>×</button></header>
+    <div className='az-ai-panel-body'>
     {!proposal&&<p className={`az-ai-status${usable?' is-ready':''}`} role='status'>{onExtension?t('{{provider}} · the account you are already signed in to',{provider:EXTENSION_PROVIDERS[chat]}):onChrome?t("Chrome's built-in AI · no install, no account"):statusLine}</p>}
     {!proposal&&onChrome&&chrome!=='available'&&<p className='az-fine-print'>{t('The model downloads once, then runs on this device.')}</p>}
     {!proposal&&onExtension&&<label className='az-ai-chat'>{t('Chat to use')}<select value={chat} disabled={busy} onChange={event=>setChat(event.target.value)}>{Object.entries(EXTENSION_PROVIDERS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
 
     {!proposal&&!external&&!paired&&helper==='running'&&<a className='az-button az-primary' href={`${AI_ENDPOINT}/connect?project=${encodeURIComponent(id)}`} target='_blank' rel='noreferrer'>{t('Allow this report to use the assistant')}</a>}
+    {!proposal&&!extension&&<details className='az-ai-advanced'><summary>{t('Use the AI chat you are already signed in to')}</summary>
+      <p className='az-fine-print'>{t('A small browser extension lets Aztex send the error to DeepSeek, Gemini, ChatGPT or Claude in a tab you are signed in to. No API key, no subscription beyond the one you already have.')}</p>
+      <ol className='az-fine-print'>
+        <li><a href='downloads/aztex-ai-extension.zip' download>{t('Download the extension')}</a> {t('and unzip it.')}</li>
+        <li>{t('Open chrome://extensions, turn on Developer mode, and choose “Load unpacked”.')}</li>
+        <li>{t('Pick the unzipped folder, then sign in to the chat you want to use and reopen this panel.')}</li>
+      </ol>
+    </details>}
     {!proposal&&!external&&!paired&&helper!=='running'&&<><MacAISetup project={id} provider={provider}/>
       <p className='az-fine-print'>{t('Already started it?')} <a href={`${AI_ENDPOINT}/connect?project=${encodeURIComponent(id)}`} target='_blank' rel='noreferrer'>{t('Open the connection page')}</a> {t('— if that page opens, the assistant is running and your browser is blocking local connections.')}</p></>}
     {!proposal&&paired&&provider==='codex'&&connection==='native'&&account!=='ready'&&<button className='az-button az-primary' disabled={busy} onClick={()=>{setBusy(true);void local('/login',{}).then(()=>setMessage(t('Finish signing in on the official OpenAI page. Aztex checks automatically.'))).catch(e=>setMessage(e.message)).finally(()=>setBusy(false));}}>{t('Sign in with ChatGPT')}</button>}
@@ -215,7 +231,10 @@ export default function LocalAIConnect({id}:{id:string}) {
     {proposal&&<><p>{proposal.explanation}</p>{proposal.edits.map((edit,index)=><section className='lab-review-file' key={edit.path}>
       <h3>{edit.path}</h3>
       {edit.current!==edit.base&&<p role='alert'>{t('A collaborator changed this file while AI was working. Check the result below before applying.')}</p>}
-      <div className='lab-diff-columns'><div><h4>{t('Changes')}</h4><TextDifference before={edit.current??edit.base} after={edit.content}/></div><div><h4>{t('Result to apply')}</h4><textarea rows={14} value={edit.content} onChange={e=>setProposal({...proposal,edits:proposal.edits.map((f,i)=>i===index?{...f,content:e.target.value}:f)})}/></div></div>
+      <TextDifference before={edit.current??edit.base} after={edit.content} autoFocus={index===0}/>
+      <details className='az-ai-advanced'><summary>{t('Edit the result by hand')}</summary>
+        <textarea rows={14} value={edit.content} onChange={e=>setProposal({...proposal,edits:proposal.edits.map((f,i)=>i===index?{...f,content:e.target.value}:f)})}/>
+      </details>
       {proposal.edits.length>1&&<label><input type='checkbox' checked={Boolean(edit.selected)} onChange={e=>setProposal({...proposal,edits:proposal.edits.map((f,i)=>i===index?{...f,selected:e.target.checked}:f)})}/>{t('Include this file')}</label>}
     </section>)}
     <div className='lab-actions'><button className='button primary' disabled={busy||!proposal.edits.some(e=>e.selected)} onClick={()=>void apply()}>{t('Apply and recompile')}</button><button className='button' disabled={busy} onClick={()=>{setProposal(undefined);setMessage('');}}>{t('Discard')}</button></div></>}
@@ -227,14 +246,6 @@ export default function LocalAIConnect({id}:{id:string}) {
       {chromeUsable&&source!=='chrome'&&<button type='button' onClick={()=>{setPickedSource(true);setSource('chrome');setMessage('');}}>{t('Use this browser\u2019s built-in AI')}</button>}
       {source!=='helper'&&<button type='button' onClick={()=>{setPickedSource(true);setSource('helper');setMessage('');}}>{t('Use an AI tool on this Mac')}</button>}
     </div>}
-    {!proposal&&!extension&&<details className='az-ai-advanced'><summary>{t('Use the AI chat you are already signed in to')}</summary>
-      <p className='az-fine-print'>{t('A small browser extension lets Aztex send the error to DeepSeek, Gemini, ChatGPT or Claude in a tab you are signed in to. No API key, no subscription beyond the one you already have.')}</p>
-      <ol className='az-fine-print'>
-        <li><a href='downloads/aztex-ai-extension.zip' download>{t('Download the extension')}</a> {t('and unzip it.')}</li>
-        <li>{t('Open chrome://extensions, turn on Developer mode, and choose “Load unpacked”.')}</li>
-        <li>{t('Pick the unzipped folder, then sign in to the chat you want to use and reopen this panel.')}</li>
-      </ol>
-    </details>}
     {!proposal&&!chromeUsable&&chrome==='unavailable'&&<p className='az-fine-print'>{t('Your browser has no built-in model available. Chrome 148 or later on a desktop with enough free disk space provides one.')} <a href='https://developer.chrome.com/docs/ai/get-started' target='_blank' rel='noreferrer'>{t('How to enable it')}</a></p>}
 
     {!proposal&&<details className='az-ai-advanced'><summary>{t('Advanced')}</summary>
@@ -251,5 +262,6 @@ export default function LocalAIConnect({id}:{id:string}) {
       <p><a href={`${__BASE_PATH__}/downloads/aztex-local-ai.mjs`} download>{t('Download the local helper')}</a> · <a href={`${__BASE_PATH__}/downloads/LOCAL-AI.md`} target='_blank' rel='noreferrer'>{t('Setup instructions')}</a> · {t('Other systems need Node.js 20 or later.')}</p>
       {paired&&<button className='az-button' disabled={busy} onClick={()=>{forgetLocalAI();setToken('');setApiKey('');setProposal(undefined);setPaired(false);}}>{t('Disconnect this assistant')}</button>}
     </details>}
-  </Modal></>;
+    </div>
+  </aside>,document.body)}</>;
 }

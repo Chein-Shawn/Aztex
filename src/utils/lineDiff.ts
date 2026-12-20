@@ -143,3 +143,59 @@ export function collapseUnchanged(lines: DiffLine[], context = 3): DiffLine[] {
 	if (skipped) result.push({ kind: 'skipped', count: skipped });
 	return result;
 }
+
+// Within a replaced line, VS Code highlights the words that actually changed
+// rather than painting the whole line. Same idea here: LCS over word-ish tokens,
+// so "\toprule" against "\hline" marks the command and not the indentation.
+export interface WordPart {text:string;changed:boolean;}
+
+const tokenize = (text: string): string[] =>
+	text.match(/\\[a-zA-Z@]+\*?|\s+|[\w.-]+|[^\s\w]/g) ?? [];
+
+export function diffWords(before: string, after: string): {removed: WordPart[]; added: WordPart[]} {
+	const a = tokenize(before);
+	const b = tokenize(after);
+	if (!a.length || !b.length || a.length * b.length > 250_000) {
+		return {
+			removed: before ? [{text: before, changed: true}] : [],
+			added: after ? [{text: after, changed: true}] : [],
+		};
+	}
+
+	const width = b.length + 1;
+	const lcs = new Uint32Array((a.length + 1) * width);
+	for (let i = a.length - 1; i >= 0; i--) {
+		for (let j = b.length - 1; j >= 0; j--) {
+			lcs[i * width + j] =
+				a[i] === b[j]
+					? lcs[(i + 1) * width + j + 1] + 1
+					: Math.max(lcs[(i + 1) * width + j], lcs[i * width + j + 1]);
+		}
+	}
+
+	const removed: WordPart[] = [];
+	const added: WordPart[] = [];
+	const push = (parts: WordPart[], text: string, changed: boolean) => {
+		const last = parts[parts.length - 1];
+		if (last && last.changed === changed) last.text += text;
+		else parts.push({text, changed});
+	};
+
+	let i = 0;
+	let j = 0;
+	while (i < a.length && j < b.length) {
+		if (a[i] === b[j]) {
+			push(removed, a[i], false);
+			push(added, b[j], false);
+			i++;
+			j++;
+		} else if (lcs[(i + 1) * width + j] >= lcs[i * width + j + 1]) {
+			push(removed, a[i++], true);
+		} else {
+			push(added, b[j++], true);
+		}
+	}
+	for (; i < a.length; i++) push(removed, a[i], true);
+	for (; j < b.length; j++) push(added, b[j], true);
+	return {removed, added};
+}
