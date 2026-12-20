@@ -22,7 +22,7 @@ run(['node_modules/vite/bin/vite.js','build']);
 // These standalone graphical editors are not enabled in the Lab plugin config.
 // Keep all TeX engines/packages, including TikZ support inside LaTeX itself.
 for (const name of ['drawio-embed','tikz-editor']) {
-  await fs.rm(path.join(root,'dist','core',name), {recursive:true,force:true});
+  await fs.rm(path.join(root,'dist','core',name), {recursive:true,force:true,maxRetries:3,retryDelay:100});
 }
 await fs.rm(path.join(root,'dist','__qa'), {recursive:true,force:true});
 // The optional Extra preload is replaced by on-demand package downloads.

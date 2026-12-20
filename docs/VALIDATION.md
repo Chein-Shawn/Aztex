@@ -1,6 +1,12 @@
 # Validation status
 
-## 2026-12-20: published revision 084aaf4
+## 2026-12-20: HTTP-cache backup correction
+
+The actual GitHub ref response permits 60-second private caching. A new regression combines the production GitHub client with a cache-preserving synthetic transport: it failed with GitHub 422 before the correction and completed initial backup after `cache: no-store` was added. Two additional regressions cover non-fast-forward retry with a temporarily stale ref and preserving unrelated validation failures. The read-only example-repository diagnostic found no report checkpoint and no remaining initialization lock. No default-branch report files were modified by the diagnostic.
+
+17 PeerReport tests passed; the full frontend run passed 1,282 tests (114 suites), with 16 tests / 4 suites skipped. TypeScript passed. This verifies the cache failure mechanism and correction; interactive user browser retry remains a separate check. Permission copy now distinguishes the site owner's one-time App configuration from an end user's initial installation consent/update.
+
+## Earlier published revision 084aaf4
 
 The new upload-before-login landing, template catalog, automatic compilation/fallback, version history, AI guide and five-step opening flow are now published at https://www.vocaldive.com/latex/. Source commit: 084aaf4b9e512b21afcd0976271e83f6eced0ca1. GitHub checks passed in [run 50566910119](https://github.com/Chein-Shawn/Aztex/actions/runs/50566910119); Pages published successfully in [run 50566918545](https://github.com/Chein-Shawn/shenghai/actions/runs/50566918545). The previous automatic-review usage block was cleared for this authorized publication.
 

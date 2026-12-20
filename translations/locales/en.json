@@ -3079,5 +3079,10 @@
   "The copied repository changed. Create a new copy instead.": "The copied repository changed. Create a new copy instead.",
   "Repository creation was denied. Check app creation permission and GitHub API quota.": "Repository creation was denied. Check app creation permission and GitHub API quota.",
   "LaTeX workspace": "LaTeX workspace",
-  "Waiting for the setup reservation to expire": "Waiting for the setup reservation to expire"
+  "Waiting for the setup reservation to expire": "Waiting for the setup reservation to expire",
+  "Read reports and commit Git backups.": "Read reports and commit Git backups.",
+  "Repository creation": "Repository creation",
+  "Create a private repository for a new report or version copy. Approve this during GitHub setup; existing installations may need a permission update.": "Create a private repository for a new report or version copy. Approve this during GitHub setup; existing installations may need a permission update.",
+  "Site owner: enable Repository creation as Read and write, save, then approve the installation permission update.": "Site owner: enable Repository creation as Read and write, save, then approve the installation permission update.",
+  "Review installation update": "Review installation update"
 }

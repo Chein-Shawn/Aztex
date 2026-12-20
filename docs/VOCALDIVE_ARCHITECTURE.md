@@ -140,3 +140,14 @@ AI 引導入口說明啟動官方 Codex、本機工具配對、檢查連接、�
 C4 review：新增瀏覽器內的 StartReport／ReportDraft、AutomaticLaTeXCompiler／AutoCompileScheduler、ReportHistoryPanel／versionService、AIGuide，並延伸 PeerReport；沒有新增 CF 編譯、報告儲存、使用者資料庫或背景備份容器。四份公開模板與 PDF 預覽增加營運者 Pages 儲存／下載成本；使用者自行上傳的草稿留在本人裝置，正式報告仍直存其私人 GitHub。文章與簡報保留上游來源及授權，數學筆記為原創 CC0，超導模板沿用已核准的去識別化版本與遮臉封面。
 
 本地化 review：Aztex 新流程更新英文與繁中，包括步驟、首次備份、版本紀錄、模板、編譯選項與 AI 引導；沒有修改 VocalDive 原生 App 的十四語系。既有上游進階介面的其他語言範圍不因本次擴充而宣稱完整翻譯。新一輪結果與未完成項目見 [VALIDATION.md](VALIDATION.md)。
+
+
+## 第四步 422 與 HTTP 快取修正（2026-12-20）
+
+唯讀診斷示範儲存庫：分支查詢回應帶有 `Cache-Control: private, max-age=60, s-maxage=60`；報告尚無首次檢查點，準備與失敗清理提交均存在，未留下有效初始化鎖。原始 GithubClient 使用瀏覽器預設 HTTP 快取，Contents PUT 建立保留提交後，另一個 URL 的 ref GET 可能仍讀到先前父版本，產生非 fast-forward 的第一次備份。舊 Node/API 測試沒有瀏覽器快取，未涵蓋此問題。
+
+新增測試使用真正的前端 GithubClient，配合會保存 ref GET 的模擬 HTTP 快取重現首次開啟的 422；修正前確實失敗，修正後完成來源／復原快照備份並移除本次保留紀錄。GitHub API 請求現在使用 `cache: no-store`，包括 ref、安裝權限與初始化鎖檢查。不可變 blob 的程式記憶體快取保留。明確的 non-fast-forward 拒絕也進入原有的最多三次差異檢查／重試，不依賴緊接著的 ref GET 一定已更新；其他 422 仍顯示原始原因，仍不使用強制更新。
+
+C4 review：變動限於瀏覽器 GitHubClient／PeerReport 的讀寫一致性，沒有增加後端容器或資料庫。API 查詢不再被 HTTP 快取省略，因此使用者 GitHub API 用量可能比舊行為高，但查詢時機不變，未新增持續輪詢。Local regression：17 個 PeerReport 測試通過；完整前端 1,282 項通過、16 項跳過。
+
+本地化 review：英文／繁中權限說明新增 Repository creation 對應新報告／私人副本。網站擁有者的設定提示列出 App 設定與安裝更新兩個入口；其他使用者不會被要求到開發者設定修改 App。App 的請求權限必須先由開發者設定，之後才能在首次安裝確認，既有安裝接受一次更新。既有授權報告的內容讀寫不需要建立權限。這不改變原生 App 的語系。

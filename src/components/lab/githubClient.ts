@@ -13,7 +13,9 @@ export const forgetGithubToken=()=>{access=undefined;};
 export async function github<T=any>(path:string,body?:unknown,method=body===undefined?'GET':'POST'):Promise<T>{
   if(!path.startsWith('/')||path.startsWith('//'))throw new Error('Invalid GitHub API path');
   const api=import.meta.env?.DEV&&import.meta.env?.VITE_LAB_QA_GITHUB?import.meta.env.VITE_LAB_QA_GITHUB:'https://api.github.com';
-  const response=await fetch(`${api}${path}`,{method,signal:AbortSignal.timeout(180000),headers:{Authorization:`Bearer ${await credentials()}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
+  // GitHub refs are cacheable for 60 seconds. A Contents write uses a different
+  // URL and does not invalidate that cached ref; every safety check needs live data.
+  const response=await fetch(`${api}${path}`,{method,cache:'no-store',signal:AbortSignal.timeout(180000),headers:{Authorization:`Bearer ${await credentials()}`,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body)});
   if(!response.ok){if(response.status===401)access=undefined;let detail='';try{detail=(await response.json()).message||'';}catch{}
     if(response.status===403&&response.headers.get('X-RateLimit-Remaining')==='0')detail=`GitHub API quota exhausted. Retry after ${new Date(Number(response.headers.get('X-RateLimit-Reset'))*1000).toLocaleTimeString()}.`;
     throw new CloudError(response.status,`GitHub (${response.status}): ${detail||'Check repository permission and API quota.'}`);}

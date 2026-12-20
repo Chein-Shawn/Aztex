@@ -344,5 +344,10 @@
   "Share with collaborators": "分享給合作者",
   "Agents": "代理工具",
   "External Tools": "外部工具",
-  "Waiting for the setup reservation to expire": "等待準備作業的保留期限結束"
+  "Waiting for the setup reservation to expire": "等待準備作業的保留期限結束",
+  "Read reports and commit Git backups.": "讀取報告並提交 Git 備份。",
+  "Repository creation": "建立儲存庫",
+  "Create a private repository for a new report or version copy. Approve this during GitHub setup; existing installations may need a permission update.": "為新報告或版本副本建立私人儲存庫。在 GitHub 設定流程確認；既有安裝可能需接受權限更新。",
+  "Site owner: enable Repository creation as Read and write, save, then approve the installation permission update.": "網站擁有者：將 Repository creation 設為 Read and write 並儲存，再接受已安裝 App 的權限更新。",
+  "Review installation update": "確認安裝權限更新"
 }

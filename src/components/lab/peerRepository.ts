@@ -295,7 +295,12 @@ export class PeerReport{
     // A fresh parent check plus force:false rejects races; never rewrite Git history.
     if(await this.currentHead()!==parent)throw new BackupRace(base);
     try{await github(`${this.base}/git/refs/heads/${encodeURIComponent(this.repo.default_branch||'main')}`,{sha:commit.sha,force:false},'PATCH');}
-    catch(error){if(error instanceof CloudError&&[409,422].includes(error.status)&&await this.currentHead()!==parent)throw new BackupRace(base);throw error;}
+    catch(error){
+      // A rejected non-fast-forward is itself evidence of a race, even when an
+      // immediately repeated ref read has not caught up. Other validation errors stay visible.
+      if(error instanceof CloudError&&[409,422].includes(error.status)&&(/not a fast forward|non[- ]fast[- ]forward/i.test(error.message)||await this.currentHead()!==parent))throw new BackupRace(base);
+      throw error;
+    }
     this.treeIds.set(commit.sha,tree.sha);this.head=commit.sha;this.manifest=manifest;this.tree={...this.tree,...Object.fromEntries(updates.filter(e=>e.sha).map(e=>[e.path,e.sha!]))};
     for(const e of updates)if(!e.sha)delete this.tree[e.path];
     this.metadata.getMap('cloudCheckpoint').set('saved',{head:this.head,savedAt:manifest.savedAt,fingerprint:manifest.fingerprint});

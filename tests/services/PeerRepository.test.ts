@@ -3,6 +3,7 @@ import {createHash,webcrypto} from 'node:crypto';
 import {openPeerProject,peerReport} from '../../src/components/lab/peerRepository';
 import {github,digest} from '../../src/components/lab/githubClient';
 import {cloudRuntime,CloudError} from '../../src/components/lab/cloudRuntime';
+import * as runtimeModule from '../../src/components/lab/cloudRuntime';
 import type {FileNode} from '../../src/types/files';
 import {seedReport} from '../../src/components/lab/reportStarter';
 
@@ -146,4 +147,43 @@ test('restoring refuses edits that arrive while historical files are loading',as
 test('a closed report cannot start a backup against another active local store',async()=>{
   await openPeerProject(repo.full_name);const report=peerReport(id);report.close();
   (github as jest.Mock).mockClear();await expect(report.backup()).rejects.toThrow(/closed/i);expect(github).not.toHaveBeenCalled();
+});
+test('first initialization reads the post-reservation head through the real HTTP client despite browser caching',async()=>{
+  const direct=jest.requireActual('../../src/components/lab/githubClient');direct.forgetGithubToken();
+  const credentials=jest.spyOn(runtimeModule,'cloudJSON').mockResolvedValue({token:'synthetic-token',expires:Date.now()+3600000});
+  const oldFetch=global.fetch,cache=new Map<string,unknown>();
+  const requests:RequestInit[]=[];
+  global.fetch=jest.fn(async(url:RequestInfo|URL,init:RequestInit={})=>{
+    const path=String(url).replace('https://api.github.com',''),method=init.method||'GET';requests.push(init);
+    try{
+      let data;if(method==='GET'&&init.cache!=='no-store'&&cache.has(path))data=cache.get(path);
+      else {data=await fakeGithub(path,init.body?JSON.parse(String(init.body)):undefined,method);if(method==='GET')cache.set(path,data);}
+      return {ok:true,status:200,headers:{get:()=>null},json:async()=>data} as unknown as Response;
+    }catch(error){return {ok:false,status:(error as CloudError).status||500,headers:{get:()=>null},json:async()=>({message:(error as Error).message})} as unknown as Response;}
+  }) as typeof fetch;
+  (github as jest.Mock).mockImplementation(direct.github);
+  branch=commit({'.vocaldive/README.md':blob(encode('Private report'))});
+  try{
+    const status=await openPeerProject(repo.full_name,undefined,async()=>{mockFiles.set('/main.tex',{id:'main',path:'/main.tex',name:'main.tex',type:'file',content:'\\documentclass{article}\\begin{document}Test\\end{document}',lastModified:1});},'synthetic-draft');
+    expect(status.initialized).toBe(true);expect(status.pending).toBe(false);
+    const saved=trees.get(commits.get(branch)!.tree)!;expect(saved['.vocaldive/project.json']).toBeTruthy();expect(saved['.vocaldive/initializing.json']).toBeUndefined();
+    expect(requests.filter(r=>r.method==='GET').every(r=>r.cache==='no-store')).toBe(true);
+  }finally{global.fetch=oldFetch;credentials.mockRestore();direct.forgetGithubToken();}
+});
+test('an explicit non-fast-forward rejection retries safely even if the next ref read is temporarily stale',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id),old=branch;let rejected=false,staleReads=0;
+  (github as jest.Mock).mockImplementation(async(path:string,body?:any,method?:string)=>{
+    if(path.endsWith('/git/refs/heads/main')&&method==='PATCH'&&!rejected){rejected=true;branch=commit({...trees.get(commits.get(branch)!.tree)!,'.vocaldive/note.txt':blob(encode('Concurrent internal update'))});staleReads=1;throw new CloudError(422,'GitHub (422): Update is not a fast forward');}
+    if(path.endsWith('/git/ref/heads/main')&&staleReads-- >0)return {object:{sha:old}};
+    return fakeGithub(path,body,method);
+  });
+  const status=await report.backup(true);expect(status.pending).toBe(false);expect(status.saving).toBe(false);
+  expect(trees.get(commits.get(branch)!.tree)!['.vocaldive/note.txt']).toBeTruthy();
+  expect((github as jest.Mock).mock.calls.filter(c=>c[2]==='PATCH')).toHaveLength(2);
+});
+test('an unrelated GitHub validation rejection is not hidden by race retries',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);
+  (github as jest.Mock).mockImplementation(async(path:string,body?:any,method?:string)=>{if(method==='PATCH')throw new CloudError(422,'GitHub (422): Protected branch rule rejected this commit');return fakeGithub(path,body,method);});
+  await expect(report.backup()).rejects.toThrow(/Protected branch/);
+  expect((github as jest.Mock).mock.calls.filter(c=>c[2]==='PATCH')).toHaveLength(1);
 });
