@@ -1,6 +1,6 @@
 // These constants are automatically generated. Do not edit directly.
-// Generated on: 2026-12-20T12:39:25.661Z
-const CACHE_NAME = `aztex-v0.15.0-6712e37410c7`;
+// Generated on: 2026-12-20T13:03:43.604Z
+const CACHE_NAME = `aztex-v0.15.0-d13b856d855d`;
 const BASE_PATH = '/latex/';
 const FONTS_CACHE_NAME = 'aztex-fonts-v1';
 const AIRGAP_ALLOWED_DOMAINS = [

@@ -573,5 +573,9 @@
   "If macOS blocks it": "若 macOS 擋下",
   "Already started it?": "已經啟動過了？",
   "Open the connection page": "開啟連接頁",
-  "— if that page opens, the assistant is running and your browser is blocking local connections.": "— 若那頁打得開，代表助手正在執行，是瀏覽器擋住了本機連線。"
+  "— if that page opens, the assistant is running and your browser is blocking local connections.": "— 若那頁打得開，代表助手正在執行，是瀏覽器擋住了本機連線。",
+  "Add your API key and choose a model under Advanced.": "請在「進階」填入 API 金鑰並選擇模型。",
+  "{{provider}} is not installed on this Mac. Pick another tool under Advanced.": "這台 Mac 沒有安裝 {{provider}}，請在「進階」改選其他工具。",
+  "Fixed without AI:": "不需 AI 即可修正：",
+  "Fix this error": "修正這個錯誤"
 }
