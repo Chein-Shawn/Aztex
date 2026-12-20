@@ -140,6 +140,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 				log: result.log,
 				logType: 'latex',
 				startedAt,
+				pdf: result.pdf,
 			});
 			if (result.status === 0 && result.pdf) {
 				switch (format) {
@@ -332,6 +333,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 				log: result.log,
 				logType: 'latex',
 				startedAt,
+				pdf: result.pdf,
 			});
 			if (result.status === 0 && result.pdf) {
 				switch (format) {

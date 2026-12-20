@@ -1,6 +1,28 @@
 // Injected into a chat tab to ask one question and read one answer.
 // Returns the assistant's reply as plain text.
-async function runChatTurn(selectors, prompt) {
+// Hands a file to the page the way a person dropping it would. Chat sites accept
+// a real file input or a drop on the composer; both are tried, newest first.
+async function attachFile(composer, file) {
+  const inputs = Array.from(document.querySelectorAll('input[type="file"]'));
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  for (const input of inputs) {
+    if (input.disabled) continue;
+    try {
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change', {bubbles: true}));
+      return true;
+    } catch {}
+  }
+  const drop = new DataTransfer();
+  drop.items.add(file);
+  for (const type of ['dragenter', 'dragover', 'drop']) {
+    composer.dispatchEvent(new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer: drop}));
+  }
+  return false;
+}
+
+async function runChatTurn(selectors, prompt, attachment) {
   const pick = list => list.map(s => document.querySelector(s)).find(Boolean);
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -12,6 +34,15 @@ async function runChatTurn(selectors, prompt) {
   }
 
   const before = pick(selectors.turns) ? document.querySelectorAll(selectors.turns.join(',')).length : 0;
+
+  if (attachment) {
+    const bytes = Uint8Array.from(atob(attachment.base64), c => c.charCodeAt(0));
+    const file = new File([bytes], attachment.name, {type: 'application/pdf'});
+    composer.focus();
+    await attachFile(composer, file);
+    // Uploads need a moment before the composer will send.
+    await wait(4000);
+  }
 
   composer.focus();
   if (composer.tagName === 'TEXTAREA' || composer.tagName === 'INPUT') {

@@ -447,3 +447,10 @@ html,body,#root{height:100%;height:100dvh;min-height:0;width:100%;overflow:hidde
 /* The file name labels a diff; it is not a page heading. */
 .az-ai-panel-body .lab-review-file h3{margin:.75rem 0 .35rem;font-size:.82rem;font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--az-muted,#57606a)}
 .az-ai-panel-body .lab-review-file:first-of-type h3{margin-top:.25rem}
+
+/* TeX says what broke; this says what it means and what to do. */
+.log-diagnostic-help{margin-top:.5rem;padding-top:.5rem;border-top:1px dashed var(--az-border,#d0d7de)}
+.log-diagnostic-explain{margin:0;font-size:.85rem}
+.log-diagnostic-hint{margin:.25rem 0 0;font-size:.82rem;opacity:.85}
+.log-diagnostic-fix{margin-top:.5rem}
+.az-ai-attach{display:flex;align-items:center;gap:.4rem;font-size:.85rem}

@@ -71,14 +71,28 @@ export function describeCodexError(error) {
   if(message)return `官方 Codex 回報：${message}`;
   return 'Codex did not complete the requested edit';
 }
-export async function proposeRepair({files,prompt,log},options={}) {
+// A compiled PDF, when the caller attaches one. It is written beside the source
+// in the throwaway directory Codex reads, so the model can see what the report
+// currently looks like instead of only what it says.
+const MAX_PDF=20*1024*1024;
+function decodePdf(pdf) {
+  if(!pdf)return undefined;
+  if(typeof pdf.base64!=='string'||!/^[A-Za-z0-9+/=]*$/.test(pdf.base64))throw new Error('Attached PDF is not valid base64');
+  const bytes=Buffer.from(pdf.base64,'base64');
+  if(!bytes.length||bytes.length>MAX_PDF)throw new Error('Attached PDF is empty or larger than 20 MiB');
+  if(bytes.subarray(0,5).toString('latin1')!=='%PDF-')throw new Error('Attached file is not a PDF');
+  return bytes;
+}
+export async function proposeRepair({files,prompt,log,pdf},options={}) {
   validateFiles(files);
   if(typeof prompt!=='string'||prompt.length>20000||typeof log!=='string'||log.length>200000)throw new Error('Prompt or compiler log is too large');
+  const pdfBytes=decodePdf(pdf);
   const directory=await mkdtemp(path.join(os.tmpdir(),'aztex-review-'));
   const rpc=options.rpc||new CodexRPC(options.binary||process.env.AZTEX_CODEX_BIN||'codex');
   let timeout;
   try {
     for(const file of files){const target=path.join(directory,reportPath(file.path));await mkdir(path.dirname(target),{recursive:true});await writeFile(target,file.content,{flag:'wx'});}
+    if(pdfBytes)await writeFile(path.join(directory,'compiled-output.pdf'),pdfBytes,{flag:'wx'});
     await rpc.initialize();
     const account=await rpc.call('account/read',{refreshToken:true});
     if(account.account?.type!=='chatgpt')throw new Error('Sign in to the official Codex CLI with ChatGPT. API-key billing is not enabled by this bridge.');
@@ -101,7 +115,8 @@ export async function proposeRepair({files,prompt,log},options={}) {
     });
     // The process can fail while turn/start is still pending; observe both promises.
     void result.catch(()=>{});
-    const text=JSON.stringify({request:prompt,compilerLog:log,reportFiles:files});
+    const text=JSON.stringify({request:prompt,compilerLog:log,reportFiles:files,
+      ...(pdfBytes?{compiledPdf:'compiled-output.pdf in the working directory is what this source currently produces. Read it to see the layout; your edits still go in the source files.'}:{})});
     await rpc.call('turn/start',{threadId:thread.thread.id,input:[{type:'text',text,text_elements:[]}],sandboxPolicy:{type:'readOnly',networkAccess:false},outputSchema});
     const proposal=await result;
     if(typeof proposal.explanation!=='string'||!Array.isArray(proposal.edits)||proposal.edits.length>20)throw new Error('Invalid edit proposal');

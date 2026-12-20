@@ -10,7 +10,7 @@ import {fileStoreService} from '../../services/FileStoreService';
 import {compileResultService,type CompileOutcome} from '../../services/CompileResultService';
 import {proposeQuickFixes} from './latexQuickFix';
 import {chromeAIState,chromeAIRepair,type ChromeAIState} from './chromeAI';
-import {extensionPresent,extensionRepair,EXTENSION_PROVIDERS} from './extensionAI';
+import {extensionPresent,extensionRepair,EXTENSION_PROVIDERS,type AttachedPdf} from './extensionAI';
 import IconButton from '../common/IconButton';
 import {AIAssistIcon} from '../common/Icons';
 import {cloudJSON} from './cloudRuntime';
@@ -31,7 +31,7 @@ export default function LocalAIConnect({id}:{id:string}) {
   // Chrome's own on-device model: nothing to install, no account, no key.
   const [chrome,setChrome]=useState<ChromeAIState>('missing'),[source,setSource]=useState<'helper'|'chrome'|'extension'>('helper'),[pickedSource,setPickedSource]=useState(false);
   // The extension drives a chat the reader is already signed in to.
-  const [extension,setExtension]=useState(false),[chat,setChat]=useState('deepseek');
+  const [extension,setExtension]=useState(false),[chat,setChat]=useState('deepseek'),[attachPdf,setAttachPdf]=useState(false);
   useEffect(()=>compileResultService.subscribe(setOutcome),[]);
   // Make room for the drawer rather than covering the editor and the PDF.
   useEffect(()=>{
@@ -95,6 +95,17 @@ export default function LocalAIConnect({id}:{id:string}) {
   const usable=external||(paired&&(connection==='api'?Boolean(model&&(provider==='ollama'||apiKey.trim())):account==='ready'));
   const failed=Boolean(outcome&&outcome.status!==0);
   useEffect(()=>{setLocalAIReady(usable);},[usable]);
+  // Chrome's built-in model takes text only, and the API and native-CLI paths
+  // have nowhere to put a file, so the offer appears only where it is honoured.
+  const pdfBytes=outcome?.pdf;
+  const canAttachPdf=Boolean(pdfBytes?.length)&&(onExtension||(paired&&!onChrome&&connection==='native'&&provider==='codex'));
+  useEffect(()=>{if(!canAttachPdf)setAttachPdf(false);},[canAttachPdf]);
+  function attachedPdf():AttachedPdf|undefined {
+    if(!attachPdf||!canAttachPdf||!pdfBytes)return undefined;
+    let binary='';
+    for(let index=0;index<pdfBytes.length;index+=0x8000)binary+=String.fromCharCode(...pdfBytes.subarray(index,index+0x8000));
+    return {name:'compiled-output.pdf',base64:btoa(binary)};
+  }
   async function reportSources(){
     const files=await fileStoreService.getAllFiles(false,false,false);
     const sources=[];
@@ -138,7 +149,7 @@ export default function LocalAIConnect({id}:{id:string}) {
       const sources=await reportSources();
       if(selection&&sources[0]?.content!==selection.base)throw new Error('The selected text changed. Select it again before asking AI.');
       const request=selection?`Change only this text in ${selection.path}, and nothing around it: ${JSON.stringify(selection.text)}. ${prompt}`:prompt;
-      const result=await extensionRepair(chat,sources,(outcome?.log||'').slice(-40000),request);
+      const result=await extensionRepair(chat,sources,(outcome?.log||'').slice(-40000),request,attachedPdf());
       const edits=[];
       for(const edit of result.edits)edits.push({...edit,current:await readText(`/${edit.path}`).catch(()=>edit.base),selected:true});
       if(!edits.length){setMessage(result.explanation||t('{{provider}} did not propose a change.',{provider:EXTENSION_PROVIDERS[chat]}));return;}
@@ -155,7 +166,7 @@ export default function LocalAIConnect({id}:{id:string}) {
       const sources=await reportSources();
       if(selection&&sources[0]?.content!==selection.base)throw new Error('The selected text changed. Select it again before asking AI.');
       const instruction=selection?`Modify only the selected text in ${selection.path} between offsets ${selection.from} and ${selection.to}. Keep everything before and after it unchanged. Selected text: ${JSON.stringify(selection.text)}. User request: ${prompt}`:prompt;
-      const result=await local('/repair',{provider,connection,apiKey:connection==='api'?apiKey:undefined,model,files:sources,prompt:instruction||t('Repair the LaTeX compilation errors and explain your changes. Preserve the report data and conclusions.'),log:(outcome?.log||'').slice(-200000)});
+      const result=await local('/repair',{provider,connection,apiKey:connection==='api'?apiKey:undefined,model,files:sources,prompt:instruction||t('Repair the LaTeX compilation errors and explain your changes. Preserve the report data and conclusions.'),log:(outcome?.log||'').slice(-200000),pdf:attachedPdf()});
       if(selection&&result.edits.some((edit:any)=>!edit.content.startsWith(selection.base.slice(0,selection.from))||!edit.content.endsWith(selection.base.slice(selection.to))))throw new Error('AI changed text outside your selection. Request a new proposal.');
       const edits=[];
       for(const edit of result.edits)edits.push({...edit,current:await readText(edit.path),selected:true});
@@ -222,6 +233,7 @@ export default function LocalAIConnect({id}:{id:string}) {
 
     {selection&&<div className='az-option-card'><div><strong>{t('Selected text')}: {selection.path}</strong><pre>{selection.text.slice(0,2000)}</pre><button className='az-button' onClick={()=>setSelection(undefined)}>{t('Use the whole report instead')}</button></div></div>}
 
+    {!proposal&&canAttachPdf&&<label className='az-ai-attach'><input type='checkbox' checked={attachPdf} disabled={busy} onChange={event=>setAttachPdf(event.target.checked)}/>{t('Attach the compiled PDF ({{size}} KB)',{size:Math.round((pdfBytes?.length||0)/1024)})}</label>}
     {!proposal&&(paired||external)&&<><label>{t('Requested changes')}<textarea rows={3} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t(failed&&!selection?'Leave empty to repair the compilation errors.':'Describe the change you want.')} disabled={busy}/></label>
     <button className='button primary' disabled={busy||!usable||Boolean(selection&&!prompt.trim())} onClick={()=>void run()}>{busy?t('Preparing suggested edits…'):t(failed&&!selection&&!prompt.trim()?'Fix compilation with AI':'Ask AI for suggested edits')}</button></>}
 

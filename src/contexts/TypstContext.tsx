@@ -158,6 +158,7 @@ export const TypstProvider: React.FC<TypstProviderProps> = ({ children }) => {
 				log: result.log,
 				logType: 'typst',
 				startedAt,
+				pdf: result.pdf,
 			});
 
 			if (result.status !== 0) {

@@ -13,6 +13,10 @@ export interface CompileOutcome {
 	finishedAt: number;
 	engine?:string;
 	attempts?:{engine:string;status:number;durationMs:number}[];
+	// The rendered document, when this compile produced one. A failing compile
+	// often still emits a partial PDF, which is exactly what helps an AI see
+	// what the source actually produced.
+	pdf?:Uint8Array;
 }
 
 type CompileOutcomeListener = (outcome: CompileOutcome) => void;

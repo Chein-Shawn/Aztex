@@ -65,3 +65,29 @@ test("the browser's built-in model repairs with no pairing, no account and no ne
     }
   } finally {delete (globalThis as any).LanguageModel;}
 });
+
+test('the compiled PDF is offered only where it can actually be delivered',async()=>{
+  global.fetch=jest.fn(async()=>({ok:false,json:async()=>({})} as Response)) as any;
+  const pdf=new Uint8Array([0x25,0x50,0x44,0x46,0x2d,...new Array(2048).fill(0x20)]);
+  (globalThis as any).LanguageModel={availability:async()=>'available',create:async()=>({prompt:async()=>'no change'})};
+  try {
+    render(<LocalAIConnect id='report-id'/>);
+    act(()=>compileResultService.publish({status:1,log:'! Undefined control sequence.',logType:'latex',startedAt:Date.now(),pdf}));
+    fireEvent.click(screen.getByText('Fix compilation with AI'));
+    // Chrome's built-in model takes text only, so nothing is offered there.
+    await screen.findByText("Chrome's built-in AI · no install, no account");
+    expect(screen.queryByText(/Attach the compiled PDF/)).toBeNull();
+  } finally {delete (globalThis as any).LanguageModel;}
+});
+
+test('a compile that produced no PDF never offers to attach one',async()=>{
+  global.fetch=jest.fn(async()=>({ok:false,json:async()=>({})} as Response)) as any;
+  (globalThis as any).LanguageModel={availability:async()=>'available',create:async()=>({prompt:async()=>'no change'})};
+  try {
+    render(<LocalAIConnect id='report-id'/>);
+    act(()=>compileResultService.publish({status:1,log:'! Emergency stop.',logType:'latex',startedAt:Date.now()}));
+    fireEvent.click(screen.getByText('Fix compilation with AI'));
+    await screen.findByText("Chrome's built-in AI · no install, no account");
+    expect(screen.queryByText(/Attach the compiled PDF/)).toBeNull();
+  } finally {delete (globalThis as any).LanguageModel;}
+});

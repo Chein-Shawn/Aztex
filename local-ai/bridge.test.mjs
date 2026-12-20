@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {access} from 'node:fs/promises';
 import {startBridge,proposeRepair,reportPath,validateFiles,describeCodexError} from './bridge.mjs';
+import {existsSync} from 'node:fs';
+import {join} from 'node:path';
 
 test('accepts report source paths and rejects credentials/configuration paths',()=>{
   assert.equal(reportPath('chapters/實驗.tex'),'chapters/實驗.tex');
@@ -84,4 +86,52 @@ test('status endpoint reports a running helper to the site without a pairing tok
   const blocked=await fetch(`${base}/status`,{headers:{Origin:'https://example.com'}});
   assert.equal(blocked.status,403);
   server.close();
+});
+
+test('an attached PDF reaches the model as a file, and anything that is not a PDF is refused',async()=>{
+  const {proposeRepair}=await import('./bridge.mjs');
+  const pdf=Buffer.concat([Buffer.from('%PDF-1.7\n'),Buffer.alloc(32,0x20)]).toString('base64');
+  let sent,cwd,pdfOnDisk=false;
+  const rpc={
+    listeners:new Set(),
+    async initialize(){},
+    close(){},
+    async call(method,params){
+      if(method==='account/read')return {account:{type:'chatgpt'}};
+      if(method==='thread/start'){cwd=params.cwd;return {thread:{id:'t1'}};}
+      if(method==='turn/start') {
+        sent=JSON.parse(params.input[0].text);
+        for(const listener of this.listeners)listener({method:'turn/completed',params:{threadId:'t1',turn:{status:'completed'}}});
+        return {};
+      }
+      return {};
+    },
+  };
+  // The agent message carries the proposal; emit it before the turn completes.
+  const originalCall=rpc.call.bind(rpc);
+  rpc.call=async(method,params)=>{
+    if(method==='turn/start') {
+      sent=JSON.parse(params.input[0].text);
+      // The directory is cleaned up when proposeRepair returns, so look now.
+      pdfOnDisk=existsSync(join(cwd,'compiled-output.pdf'));
+      for(const listener of [...rpc.listeners])listener({method:'item/completed',params:{threadId:'t1',item:{type:'agentMessage',text:JSON.stringify({explanation:'ok',edits:[]})}}});
+      for(const listener of [...rpc.listeners])listener({method:'turn/completed',params:{threadId:'t1',turn:{status:'completed'}}});
+      return {};
+    }
+    return originalCall(method,params);
+  };
+
+  const files=[{path:'main.tex',content:'\\documentclass{article}'}];
+  const result=await proposeRepair({files,prompt:'fix it',log:'error',pdf:{name:'report.pdf',base64:pdf}},{rpc});
+  assert.equal(result.explanation,'ok');
+  assert.match(sent.compiledPdf,/compiled-output\.pdf/);
+  assert.ok(pdfOnDisk,'the PDF is written beside the source Codex reads');
+
+  for(const bad of [{name:'x.pdf',base64:'not base64!!'},{name:'x.pdf',base64:Buffer.from('plain text').toString('base64')},{name:'x.pdf',base64:''}])
+    await assert.rejects(proposeRepair({files,prompt:'p',log:'l',pdf:bad},{rpc}),/PDF/);
+
+  // With no attachment the model is told nothing about a PDF.
+  await proposeRepair({files,prompt:'p',log:'l'},{rpc});
+  assert.equal(sent.compiledPdf,undefined);
+  assert.equal(pdfOnDisk,false);
 });

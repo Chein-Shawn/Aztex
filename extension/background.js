@@ -19,7 +19,7 @@ async function chatTab(provider) {
   return created;
 }
 
-async function repair({provider: name, prompt}) {
+async function repair({provider: name, prompt, pdf}) {
   const provider = PROVIDERS[name];
   if (!provider) throw new Error(`Unknown AI provider: ${name}`);
   if (typeof prompt !== 'string' || !prompt.trim()) throw new Error('Nothing to ask.');
@@ -29,8 +29,8 @@ async function repair({provider: name, prompt}) {
   await chrome.scripting.executeScript({target, files: ['content/chat.js']});
   const [result] = await chrome.scripting.executeScript({
     target,
-    func: (selectors, text) => runChatTurn(selectors, text),
-    args: [{composer: provider.composer, send: provider.send, turns: provider.turns}, prompt],
+    func: (selectors, text, attachment) => runChatTurn(selectors, text, attachment),
+    args: [{composer: provider.composer, send: provider.send, turns: provider.turns}, prompt, pdf || null],
   });
   if (typeof result?.result !== 'string' || !result.result.trim()) throw new Error('The chat returned nothing readable.');
   return {reply: result.result, provider: name};
