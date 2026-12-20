@@ -48,7 +48,7 @@ export default function CloudBar({id}:{id:string}) {
         event.preventDefault();
         const name=invitee.trim();if(!name||busy)return;
         setBusy(true);setInviteState(t('Inviting {{login}}…',{login:name}));setInviteFallback(false);
-        void cloudJSON(`/projects/${id}/invite`,{login:name})
+        void cloudJSON('/invite',{repo:status.repo.full_name,login:name})
           .then(result=>{setInviteState(result.state==='member'?t('{{login}} already has access. Send them the report link.',{login:name}):t('Invited {{login}}. They accept it inside Aztex.',{login:name}));setInvitee('');})
           .catch(e=>{setInviteState(e.message||t('Could not send the invitation.'));setInviteFallback(true);})
           .finally(()=>setBusy(false));

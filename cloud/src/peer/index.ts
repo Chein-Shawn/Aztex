@@ -1,6 +1,6 @@
 // Default resource-light deployment: no report database and no user database.
 import {begin,end,finish,refreshedLogin,readLogin} from './auth';
-import {checkRepo,installationFor} from '../github';
+import {checkRepo,gh,installationFor} from '../github';
 import {HttpError,json,projectId,type Env} from '../model';
 import {SignalHub} from './signal';
 export {SignalHub};
@@ -42,6 +42,25 @@ export default {
       const {login,setCookie}=(path==='/me'||path==='/auth/token')?await refreshedLogin(env,request):{login:await readLogin(env,request),setCookie:undefined};
       if(path==='/me')return wrap(json({id:login.id,login:login.login,appSlug:env.GITHUB_APP_SLUG},200,setCookie?{'Set-Cookie':setCookie}:{}));
       if(path==='/auth/token'&&request.method==='POST')return wrap(json({token:login.token,expires:login.tokenExpires},200,setCookie?{'Set-Cookie':setCookie}:{}));
+      // Inviting and joining happen inside Aztex, so nobody has to visit GitHub.
+      if(path==='/invite'&&request.method==='POST') {
+        const {repo:fullName,login:username}=await request.json() as {repo?:string;login?:string};
+        if(!/^[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}$/.test(username||''))throw new HttpError(400,'Enter a GitHub username');
+        const repo=await checkRepo(login.token,fullName||'');
+        if(!repo.permissions?.admin)throw new HttpError(403,'Only the report owner can invite collaborators');
+        // 201 returns the invitation; 204 means they already have access.
+        const result=await gh(login.token,`/repos/${repo.full_name}/collaborators/${encodeURIComponent(username!)}`,{method:'PUT',body:JSON.stringify({permission:'push'})});
+        return wrap(json({state:result?'invited':'member',login:username,repo:repo.full_name}));
+      }
+      if(path==='/invitations'&&request.method==='GET') {
+        const pending=await gh<any[]>(login.token,'/user/repository_invitations?per_page=100');
+        return wrap(json({invitations:(pending||[]).map(entry=>({id:entry.id,full_name:entry.repository?.full_name,inviter:entry.inviter?.login}))}));
+      }
+      const accept=path.match(/^\/invitations\/(\d{1,20})$/);
+      if(accept&&request.method==='POST') {
+        await gh(login.token,`/user/repository_invitations/${accept[1]}`,{method:'PATCH'});
+        return wrap(json({ok:true}));
+      }
       const match=path.match(/^\/(signal|events)\/([0-9a-f-]{36})$/);
       if(!match)throw new HttpError(404,'Not found');
       if(request.headers.get('Upgrade')!=='websocket')throw new HttpError(426,'WebSocket required');

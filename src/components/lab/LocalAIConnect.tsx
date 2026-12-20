@@ -9,6 +9,8 @@ import Modal from '../common/Modal';
 import {fileStoreService} from '../../services/FileStoreService';
 import {compileResultService,type CompileOutcome} from '../../services/CompileResultService';
 import {proposeQuickFixes} from './latexQuickFix';
+import {chromeAIState,chromeAIRepair,type ChromeAIState} from './chromeAI';
+import {extensionPresent,extensionRepair,EXTENSION_PROVIDERS} from './extensionAI';
 import IconButton from '../common/IconButton';
 import {AIAssistIcon} from '../common/Icons';
 import {cloudJSON} from './cloudRuntime';
@@ -26,6 +28,10 @@ export default function LocalAIConnect({id}:{id:string}) {
   const [outcome,setOutcome]=useState<CompileOutcome|null>(null);
   const [helper,setHelper]=useState<'checking'|'absent'|'running'>('checking');
   const [chosen,setChosen]=useState(false);
+  // Chrome's own on-device model: nothing to install, no account, no key.
+  const [chrome,setChrome]=useState<ChromeAIState>('missing'),[source,setSource]=useState<'helper'|'chrome'|'extension'>('helper'),[pickedSource,setPickedSource]=useState(false);
+  // The extension drives a chat the reader is already signed in to.
+  const [extension,setExtension]=useState(false),[chat,setChat]=useState('deepseek');
   useEffect(()=>compileResultService.subscribe(setOutcome),[]);
   useEffect(()=>{const reset=()=>setOutcome(null);document.addEventListener('aztex-compile-start',reset);return()=>document.removeEventListener('aztex-compile-start',reset);},[]);
   async function local(path:string,body?:unknown){return localAIRequest(path,token,body);}
@@ -70,7 +76,17 @@ export default function LocalAIConnect({id}:{id:string}) {
     }catch{if(active){setPaired(false);setAccount('unavailable');setLocalAIReady(false);}}};
     void check();const timer=open?setInterval(()=>{if(!document.hidden)void check();},15000):undefined;const focus=()=>void check();window.addEventListener('focus',focus);return()=>{active=false;clearInterval(timer);window.removeEventListener('focus',focus);};
   },[token,open,provider,chosen]);
-  const usable=paired&&(connection==='api'?Boolean(model&&(provider==='ollama'||apiKey.trim())):account==='ready');
+  useEffect(()=>{if(!open)return;let active=true;
+    void chromeAIState().then(state=>{if(active)setChrome(state);});
+    void extensionPresent().then(found=>{if(active)setExtension(found);});
+    return()=>{active=false;};},[open]);
+  const chromeUsable=chrome==='available'||chrome==='downloadable'||chrome==='downloading';
+  // Prefer whatever needs no setup: the extension's chat account, then the
+  // browser's own model, and only then a paired assistant on this Mac.
+  useEffect(()=>{if(pickedSource)return;setSource(extension?'extension':!paired&&chromeUsable?'chrome':'helper');},[paired,chromeUsable,extension,pickedSource]);
+  const onChrome=source==='chrome'&&chromeUsable,onExtension=source==='extension'&&extension;
+  const external=onChrome||onExtension;
+  const usable=external||(paired&&(connection==='api'?Boolean(model&&(provider==='ollama'||apiKey.trim())):account==='ready'));
   const failed=Boolean(outcome&&outcome.status!==0);
   useEffect(()=>{setLocalAIReady(usable);},[usable]);
   async function reportSources(){
@@ -90,7 +106,43 @@ export default function LocalAIConnect({id}:{id:string}) {
       return true;
     }catch{return false;}
   }
+  // The browser's own model: the report never leaves this machine.
+  async function runChrome() {
+    setBusy(true);setMessage(t(chrome==='available'?'Asking the model built into this browser. Nothing leaves this device.':'Downloading the model into this browser once. Nothing leaves this device.'));
+    try {
+      const sources=await reportSources();
+      if(selection&&sources[0]?.content!==selection.base)throw new Error('The selected text changed. Select it again before asking AI.');
+      const request=selection?`Change only this text in ${selection.path}, and nothing around it: ${JSON.stringify(selection.text)}. ${prompt}`:prompt;
+      const result=await chromeAIRepair({files:sources,log:(outcome?.log||'').slice(-40000),request,onDownload:fraction=>setMessage(t('Downloading the model into this browser: {{percent}}%',{percent:Math.round(fraction*100)}))});
+      setChrome('available');
+      const edits=[];
+      for(const edit of result.edits)edits.push({...edit,current:await readText(`/${edit.path}`).catch(()=>edit.base),selected:true});
+      if(!edits.length) {
+        setMessage(result.explanation||t('The built-in model did not propose a change. Your own AI tool can handle harder errors.'));
+        return;
+      }
+      setProposal({explanation:result.explanation||t('Suggested by the model built into this browser.'),edits});
+      setMessage(result.rejected.length?t('Some suggestions were discarded because they did not match the file.'):'');
+    }catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
+  }
+  // The chat tab the reader is already signed in to, driven by the extension.
+  async function runExtension() {
+    setBusy(true);setMessage(t('Asking {{provider}} in the tab you are signed in to. Watch that tab if it asks you anything.',{provider:EXTENSION_PROVIDERS[chat]}));
+    try {
+      const sources=await reportSources();
+      if(selection&&sources[0]?.content!==selection.base)throw new Error('The selected text changed. Select it again before asking AI.');
+      const request=selection?`Change only this text in ${selection.path}, and nothing around it: ${JSON.stringify(selection.text)}. ${prompt}`:prompt;
+      const result=await extensionRepair(chat,sources,(outcome?.log||'').slice(-40000),request);
+      const edits=[];
+      for(const edit of result.edits)edits.push({...edit,current:await readText(`/${edit.path}`).catch(()=>edit.base),selected:true});
+      if(!edits.length){setMessage(result.explanation||t('{{provider}} did not propose a change.',{provider:EXTENSION_PROVIDERS[chat]}));return;}
+      setProposal({explanation:result.explanation||t('Suggested by {{provider}}.',{provider:EXTENSION_PROVIDERS[chat]}),edits});
+      setMessage(result.rejected.length?t('Some suggestions were discarded because they did not match the file.'):'');
+    }catch(e){setMessage((e as Error).message);}finally{setBusy(false);}
+  }
   async function run() {
+    if(onExtension)return runExtension();
+    if(onChrome)return runChrome();
     setBusy(true);setMessage(t('Preparing suggested edits with your AI tool. Shared files are not changed yet.'));
     try {
       if(cloudProject(id))await cloudJSON(`/projects/${id}/status`);await local('/health');
@@ -143,16 +195,18 @@ export default function LocalAIConnect({id}:{id:string}) {
 
   return <><span className={failed?'az-ai-repair':undefined}><IconButton icon={<AIAssistIcon/>} label={t(failed?'Fix compilation with AI':'AI assistance')} tooltip={t(failed?'Fix compilation with AI':'AI assistance')} variant={failed?'primary':undefined} onClick={()=>setOpen(true)}/></span>
   <Modal isOpen={open} onClose={()=>{if(!busy)setOpen(false);}} title={t('AI assistance')} size='large'>
-    {!proposal&&<p className={`az-ai-status${paired&&usable?' is-ready':''}`} role='status'>{statusLine}</p>}
+    {!proposal&&<p className={`az-ai-status${usable?' is-ready':''}`} role='status'>{onExtension?t('{{provider}} · the account you are already signed in to',{provider:EXTENSION_PROVIDERS[chat]}):onChrome?t("Chrome's built-in AI · no install, no account"):statusLine}</p>}
+    {!proposal&&onChrome&&chrome!=='available'&&<p className='az-fine-print'>{t('The model downloads once, then runs on this device.')}</p>}
+    {!proposal&&onExtension&&<label className='az-ai-chat'>{t('Chat to use')}<select value={chat} disabled={busy} onChange={event=>setChat(event.target.value)}>{Object.entries(EXTENSION_PROVIDERS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>}
 
-    {!proposal&&!paired&&helper==='running'&&<a className='az-button az-primary' href={`${AI_ENDPOINT}/connect?project=${encodeURIComponent(id)}`} target='_blank' rel='noreferrer'>{t('Allow this report to use the assistant')}</a>}
-    {!proposal&&!paired&&helper!=='running'&&<><MacAISetup project={id} provider={provider}/>
+    {!proposal&&!external&&!paired&&helper==='running'&&<a className='az-button az-primary' href={`${AI_ENDPOINT}/connect?project=${encodeURIComponent(id)}`} target='_blank' rel='noreferrer'>{t('Allow this report to use the assistant')}</a>}
+    {!proposal&&!external&&!paired&&helper!=='running'&&<><MacAISetup project={id} provider={provider}/>
       <p className='az-fine-print'>{t('Already started it?')} <a href={`${AI_ENDPOINT}/connect?project=${encodeURIComponent(id)}`} target='_blank' rel='noreferrer'>{t('Open the connection page')}</a> {t('— if that page opens, the assistant is running and your browser is blocking local connections.')}</p></>}
     {!proposal&&paired&&provider==='codex'&&connection==='native'&&account!=='ready'&&<button className='az-button az-primary' disabled={busy} onClick={()=>{setBusy(true);void local('/login',{}).then(()=>setMessage(t('Finish signing in on the official OpenAI page. Aztex checks automatically.'))).catch(e=>setMessage(e.message)).finally(()=>setBusy(false));}}>{t('Sign in with ChatGPT')}</button>}
 
     {selection&&<div className='az-option-card'><div><strong>{t('Selected text')}: {selection.path}</strong><pre>{selection.text.slice(0,2000)}</pre><button className='az-button' onClick={()=>setSelection(undefined)}>{t('Use the whole report instead')}</button></div></div>}
 
-    {!proposal&&paired&&<><label>{t('Requested changes')}<textarea rows={3} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t(failed&&!selection?'Leave empty to repair the compilation errors.':'Describe the change you want.')} disabled={busy}/></label>
+    {!proposal&&(paired||external)&&<><label>{t('Requested changes')}<textarea rows={3} value={prompt} onChange={e=>setPrompt(e.target.value)} placeholder={t(failed&&!selection?'Leave empty to repair the compilation errors.':'Describe the change you want.')} disabled={busy}/></label>
     <button className='button primary' disabled={busy||!usable||Boolean(selection&&!prompt.trim())} onClick={()=>void run()}>{busy?t('Preparing suggested edits…'):t(failed&&!selection&&!prompt.trim()?'Fix compilation with AI':'Ask AI for suggested edits')}</button></>}
 
     {message&&<p className='az-ai-message' role='status'>{t(message)}</p>}
@@ -166,7 +220,22 @@ export default function LocalAIConnect({id}:{id:string}) {
     </section>)}
     <div className='lab-actions'><button className='button primary' disabled={busy||!proposal.edits.some(e=>e.selected)} onClick={()=>void apply()}>{t('Apply and recompile')}</button><button className='button' disabled={busy} onClick={()=>{setProposal(undefined);setMessage('');}}>{t('Discard')}</button></div></>}
 
-    {!proposal&&paired&&<p className='az-fine-print'>{t('Only report source text and the latest compiler log are sent to your own AI tool. Review every suggestion before applying it.')}</p>}
+    {!proposal&&(paired||external)&&<p className='az-fine-print'>{t(onExtension?'Your report source and the compiler log are typed into that chat. Review every suggestion before applying it.':onChrome?'The model downloads once, then runs on this device.':'Only report source text and the latest compiler log are sent to your own AI tool. Review every suggestion before applying it.')}</p>}
+
+    {!proposal&&<div className='az-ai-sources'>
+      {extension&&source!=='extension'&&<button type='button' onClick={()=>{setPickedSource(true);setSource('extension');setMessage('');}}>{t('Use a chat you are signed in to')}</button>}
+      {chromeUsable&&source!=='chrome'&&<button type='button' onClick={()=>{setPickedSource(true);setSource('chrome');setMessage('');}}>{t('Use this browser\u2019s built-in AI')}</button>}
+      {source!=='helper'&&<button type='button' onClick={()=>{setPickedSource(true);setSource('helper');setMessage('');}}>{t('Use an AI tool on this Mac')}</button>}
+    </div>}
+    {!proposal&&!extension&&<details className='az-ai-advanced'><summary>{t('Use the AI chat you are already signed in to')}</summary>
+      <p className='az-fine-print'>{t('A small browser extension lets Aztex send the error to DeepSeek, Gemini, ChatGPT or Claude in a tab you are signed in to. No API key, no subscription beyond the one you already have.')}</p>
+      <ol className='az-fine-print'>
+        <li><a href='downloads/aztex-ai-extension.zip' download>{t('Download the extension')}</a> {t('and unzip it.')}</li>
+        <li>{t('Open chrome://extensions, turn on Developer mode, and choose “Load unpacked”.')}</li>
+        <li>{t('Pick the unzipped folder, then sign in to the chat you want to use and reopen this panel.')}</li>
+      </ol>
+    </details>}
+    {!proposal&&!chromeUsable&&chrome==='unavailable'&&<p className='az-fine-print'>{t('Your browser has no built-in model available. Chrome 148 or later on a desktop with enough free disk space provides one.')} <a href='https://developer.chrome.com/docs/ai/get-started' target='_blank' rel='noreferrer'>{t('How to enable it')}</a></p>}
 
     {!proposal&&<details className='az-ai-advanced'><summary>{t('Advanced')}</summary>
       <label>{t('AI service')}<select value={provider} onChange={e=>{const value=e.target.value;setChosen(true);setProvider(value);setConnection(NATIVE.includes(value)?'native':'api');setApiKey('');setModel('');setModels([]);setMessage('');}}>{Object.entries(PROVIDER_LABELS).map(([value,label])=><option key={value} value={value}>{value==='ollama'?t('Ollama (local models)'):label}</option>)}</select></label>

@@ -398,3 +398,8 @@ html,body,#root{height:100%;height:100dvh;min-height:0;width:100%;overflow:hidde
 .az-invitations .az-option-card{display:flex;align-items:center;gap:.75rem}
 .az-invitations .az-option-card p{margin:.15rem 0 0;font-size:.82rem;opacity:.8}
 .az-invitations .az-option-card button{margin-left:auto}
+.az-ai-source{display:block;margin:.5rem 0 0;padding:0;border:0;background:none;color:var(--az-accent,#0969da);font:inherit;font-size:.82rem;text-decoration:underline;cursor:pointer}
+.az-ai-sources{display:flex;flex-wrap:wrap;gap:.75rem;margin:.5rem 0 0}
+.az-ai-sources button{padding:0;border:0;background:none;color:var(--az-accent,#0969da);font:inherit;font-size:.82rem;text-decoration:underline;cursor:pointer}
+.az-ai-chat{display:flex;align-items:center;gap:.5rem;font-size:.85rem;margin:.25rem 0 .5rem}
+.az-ai-chat select{padding:.3rem .4rem;border:1px solid var(--az-border,#d0d7de);border-radius:6px;font:inherit}

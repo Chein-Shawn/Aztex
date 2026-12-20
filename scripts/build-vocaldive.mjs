@@ -18,6 +18,19 @@ run(['scripts/package-local-ai.mjs']);
 await fs.mkdir(path.join(root,'public','downloads'),{recursive:true});
 await fs.copyFile(path.join(root,'local-ai','bridge.mjs'),path.join(root,'public','downloads','aztex-local-ai.mjs'));
 await fs.copyFile(path.join(root,'local-ai','README.md'),path.join(root,'public','downloads','LOCAL-AI.md'));
+// The browser extension ships as a zip the reader loads unpacked in Chrome.
+{
+  const extension=new JSZip();
+  const walk=async(dir,prefix='')=>{
+    for(const entry of await fs.readdir(path.join(root,'extension',dir),{withFileTypes:true})) {
+      const relative=prefix?`${prefix}/${entry.name}`:entry.name;
+      if(entry.isDirectory())await walk(path.join(dir,entry.name),relative);
+      else extension.file(relative,await fs.readFile(path.join(root,'extension',dir,entry.name)));
+    }
+  };
+  await walk('.');
+  await fs.writeFile(path.join(root,'public','downloads','aztex-ai-extension.zip'),await extension.generateAsync({type:'nodebuffer',compression:'DEFLATE'}));
+}
 run(['scripts/setup-assets.cjs']);
 run(['scripts/patch-busytex.mjs']);
 run(['node_modules/typescript/bin/tsc','--noEmit']);

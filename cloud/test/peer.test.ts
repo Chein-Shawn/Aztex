@@ -7,12 +7,16 @@ import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 
 test('thin service authenticates peers and forwards notifications without a report/user database',async t=>{
   const secret=randomBytes(32),repo={id:42,full_name:'student/report',private:true,default_branch:'main',permissions:{push:true}};
-  let canWrite=true;
+  let canWrite=true,isAdmin=true;
   const outbound=async(request:Request)=>{
     const path=new URL(request.url).pathname;
     if(path==='/login/oauth/access_token')return Response.json({access_token:'user-token',expires_in:3600,refresh_token:'refresh-test',refresh_token_expires_in:86400});
     if(path==='/user')return Response.json({id:7,login:'student'});
-    if(path==='/repos/student/report')return Response.json({...repo,permissions:{push:canWrite}});
+    if(path==='/repos/student/report')return Response.json({...repo,permissions:{push:canWrite,admin:isAdmin}});
+    const invited=path.match(/^\/repos\/student\/report\/collaborators\/([^/]+)$/);
+    if(invited&&request.method==='PUT')return invited[1]==='alreadythere'?new Response(null,{status:204}):Response.json({id:909},{status:201});
+    if(path==='/user/repository_invitations'&&request.method==='GET')return Response.json([{id:909,repository:{full_name:'owner/shared'},inviter:{login:'owner'}}]);
+    if(path==='/user/repository_invitations/909'&&request.method==='PATCH')return new Response(null,{status:204});
     if(path==='/user/installations')return Response.json({installations:[{id:1}]});
     if(path==='/user/installations/1/repositories')return Response.json({repositories:[repo]});
     throw new Error(`Unexpected outbound request ${path}`);
@@ -44,6 +48,22 @@ test('thin service authenticates peers and forwards notifications without a repo
       assert.equal((await request('/auth/token',{method:'POST',headers:{Origin:'https://evil.test'}})).status,403);
       assert.equal((await mf.dispatchFetch('https://lab-api.vocaldive.com/auth/token',{method:'POST',headers:{Origin:headers.Origin}})).status,401);
       const result=await request('/auth/token',{method:'POST'});assert.equal(result.headers.get('Cache-Control'),'no-store');assert.equal((await result.json() as any).token,'user-token');
+    });
+    await t.test('invites a collaborator and accepts an invitation without leaving Aztex',async()=>{
+      const post=(path:string,body:unknown)=>request(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+      assert.equal((await post('/invite',{repo:'student/report',login:'not a name'})).status,400);
+      assert.equal((await post('/invite',{repo:'student/report',login:'../../admin'})).status,400);
+      const invited=await post('/invite',{repo:'student/report',login:'labmate'});
+      assert.equal(invited.status,200,await invited.clone().text());
+      assert.deepEqual(await invited.json(),{state:'invited',login:'labmate',repo:'student/report'});
+      assert.equal((await (await post('/invite',{repo:'student/report',login:'alreadythere'})).json() as any).state,'member');
+      isAdmin=false;assert.equal((await post('/invite',{repo:'student/report',login:'labmate'})).status,403);isAdmin=true;
+      const pending=await (await request('/invitations')).json() as any;
+      assert.deepEqual(pending.invitations,[{id:909,full_name:'owner/shared',inviter:'owner'}]);
+      assert.equal((await post('/invitations/909',{})).status,200);
+      // A signed-out caller and a foreign origin are refused before GitHub is touched.
+      assert.equal((await mf.dispatchFetch('https://lab-api.vocaldive.com/invitations',{headers:{Origin:headers.Origin}})).status,401);
+      assert.equal((await request('/invitations',{headers:{Origin:'https://evil.test'}})).status,403);
     });
     await t.test('requires private repository write permission for signaling',async()=>{
       canWrite=false;assert.equal((await request(`/signal/${id}?repo=student%2Freport`,{headers:{Upgrade:'websocket'}})).status,403);canWrite=true;

@@ -32,3 +32,36 @@ test('compiler failure offers AI repair; reviewed edits alone trigger a new comp
     await waitFor(()=>expect(compile).toHaveBeenCalledTimes(1));expect(compile.mock.calls[0][0].detail).toEqual({queue:true});
   }finally{document.removeEventListener('trigger-compile',compile);}
 });
+
+test("the browser's built-in model repairs with no pairing, no account and no network",async()=>{
+  const fetchMock=jest.fn(async()=>({ok:false,json:async()=>({})} as Response));
+  global.fetch=fetchMock as any;
+  let asked='';
+  (globalThis as any).LanguageModel={
+    availability:async()=>'available',
+    create:async()=>({prompt:async(text:string)=>{asked=text;return 'Loaded booktabs.\n<<<FILE main.tex\n<<<FIND\nOriginal source\n<<<REPLACE\n\\usepackage{booktabs}\nOriginal source\n<<<END';}}),
+  };
+  try {
+    const {readWorkspaceText}=require('../../src/components/lab/localWorkspace');
+    (readWorkspaceText as jest.Mock).mockResolvedValue('Original source');
+    render(<LocalAIConnect id='report-id'/>);
+    act(()=>compileResultService.publish({status:1,log:'! Undefined control sequence. \\toprule',logType:'latex',startedAt:Date.now()}));
+    fireEvent.click(screen.getByText('Fix compilation with AI'));
+    await screen.findByText("Chrome's built-in AI · no install, no account");
+    // No helper to install: the Mac download step is not offered at all.
+    expect(screen.queryByText('Download and start the assistant')).toBeNull();
+    expect(screen.getByText('Use an AI tool on this Mac')).toBeTruthy();
+    const run=await screen.findByText('Fix compilation with AI',{selector:'button.button.primary'});
+    await waitFor(()=>expect(run).toBeEnabled());
+    fireEvent.click(run);
+    await screen.findByText('Loaded booktabs.');
+    expect(asked).toContain('\\toprule');
+    expect(asked).toContain('<<<FILE main.tex');
+    // The whole point: the report itself never left the browser. Background
+    // probes for a paired helper may still fire, but none of them carries source.
+    for(const [url,options] of fetchMock.mock.calls as any[]) {
+      expect(String(url)).not.toContain('/repair');
+      expect(String(options?.body??'')).not.toContain('Original source');
+    }
+  } finally {delete (globalThis as any).LanguageModel;}
+});
