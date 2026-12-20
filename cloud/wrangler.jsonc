@@ -10,7 +10,7 @@
   "vars": {
     "APP_ORIGIN":"https://www.vocaldive.com",
     "API_ORIGIN":"https://lab-api.vocaldive.com",
-    "APP_PATH":"/latex/"
+    "APP_PATH":"/AzTex/"
   },
   "durable_objects":{"bindings":[
     {"name":"SIGNALS","class_name":"SignalHub"}

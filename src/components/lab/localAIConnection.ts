@@ -27,6 +27,6 @@ export async function downloadMacAISetup(project?:string,provider='codex'){
   const response=await fetch(`${__BASE_PATH__}/downloads/aztex-mac-setup.zip`);if(!response.ok)throw new Error('Could not download the Mac setup package.');
   const {default:JSZip}=await import('jszip'),zip=await JSZip.loadAsync(await response.arrayBuffer());
   zip.file('provider.txt',['codex','claude','gemini'].includes(provider)?provider:'api');
-  zip.file('return-url.txt',`https://www.vocaldive.com/latex/${project&&/^[a-f0-9-]{36}$/.test(project)?`#yjs:${project}`:''}`);
+  zip.file('return-url.txt',`https://www.vocaldive.com/AzTex/${project&&/^[a-f0-9-]{36}$/.test(project)?`#yjs:${project}`:''}`);
   const blob=await zip.generateAsync({type:'blob',platform:'UNIX'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='Aztex-Mac-Setup.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
 }

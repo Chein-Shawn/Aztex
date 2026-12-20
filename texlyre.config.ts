@@ -5,7 +5,7 @@ const config: TexlyreConfig = {
     title: 'Aztex',
     tagline: 'Private LaTeX reports, live collaboration and local compilation.',
     url: 'https://www.vocaldive.com',
-    baseUrl: '/latex/',
+    baseUrl: '/AzTex/',
     organizationName: 'Chein-Shawn',
     projectName: 'Aztex',
     favicon: './aztex-favicon.png',

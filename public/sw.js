@@ -1,7 +1,7 @@
 // These constants are automatically generated. Do not edit directly.
-// Generated on: 2026-12-20T13:03:43.604Z
-const CACHE_NAME = `aztex-v0.15.0-d13b856d855d`;
-const BASE_PATH = '/latex/';
+// Generated on: 2026-12-20T13:15:08.423Z
+const CACHE_NAME = `aztex-v0.15.0-8b441e0844fd`;
+const BASE_PATH = '/AzTex/';
 const FONTS_CACHE_NAME = 'aztex-fonts-v1';
 const AIRGAP_ALLOWED_DOMAINS = [
 	"www.vocaldive.com",

@@ -18,7 +18,7 @@ test('thin service authenticates peers and forwards notifications without a repo
     throw new Error(`Unexpected outbound request ${path}`);
   };
   const key=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'pem',type:'pkcs8'}).toString();
-  const mf=new Miniflare(convertV4MiniflareOptions({modules:true,script:readFileSync(new URL('../.test-build/peer/index.js',import.meta.url),'utf8'),compatibilityDate:'2026-12-19',durableObjects:{SIGNALS:{className:'SignalHub',useSQLite:true}},bindings:{APP_ORIGIN:'https://www.vocaldive.com',API_ORIGIN:'https://lab-api.vocaldive.com',APP_PATH:'/latex/',GITHUB_CLIENT_ID:'test-id',SESSION_KEY:secret.toString('base64'),GITHUB_APP_ID:'1',GITHUB_PRIVATE_KEY:key,GITHUB_WEBHOOK_SECRET:'webhook-secret'},outboundService:outbound as any}));
+  const mf=new Miniflare(convertV4MiniflareOptions({modules:true,script:readFileSync(new URL('../.test-build/peer/index.js',import.meta.url),'utf8'),compatibilityDate:'2026-12-19',durableObjects:{SIGNALS:{className:'SignalHub',useSQLite:true}},bindings:{APP_ORIGIN:'https://www.vocaldive.com',API_ORIGIN:'https://lab-api.vocaldive.com',APP_PATH:'/AzTex/',GITHUB_CLIENT_ID:'test-id',SESSION_KEY:secret.toString('base64'),GITHUB_APP_ID:'1',GITHUB_PRIVATE_KEY:key,GITHUB_WEBHOOK_SECRET:'webhook-secret'},outboundService:outbound as any}));
   const now=Date.now(),cookie=await new EncryptJWT({id:'7',login:'student',token:'user-token',tokenExpires:now+3600000,refreshExpires:now+3600000,expires:now+3600000}).setProtectedHeader({alg:'dir',enc:'A256GCM'}).setExpirationTime('1h').encrypt(secret);
   const headers={Origin:'https://www.vocaldive.com',Cookie:`__Host-aztex-login=${cookie}`};
   const request=(path:string,init:any={})=>mf.dispatchFetch(`https://lab-api.vocaldive.com${path}`,{...init,headers:{...headers,...init.headers}});
@@ -30,7 +30,7 @@ test('thin service authenticates peers and forwards notifications without a repo
       const state=new URL(begin.headers.get('Location')!).searchParams.get('state')!;
       const stateCookie=begin.headers.get('Set-Cookie')!.split(';')[0];
       const finish=await mf.dispatchFetch(`https://lab-api.vocaldive.com/auth/callback?state=${encodeURIComponent(state)}&code=synthetic-code&redirect=https://evil.test`,{redirect:'manual',headers:{Cookie:stateCookie}});
-      assert.equal(finish.status,302);assert.equal(finish.headers.get('Location'),'https://www.vocaldive.com/latex/?auth=complete');
+      assert.equal(finish.status,302);assert.equal(finish.headers.get('Location'),'https://www.vocaldive.com/AzTex/?auth=complete');
       assert.match(finish.headers.get('Set-Cookie')! ,/HttpOnly/);
     });
     await t.test('OAuth callback rejects missing or forged state',async()=>{

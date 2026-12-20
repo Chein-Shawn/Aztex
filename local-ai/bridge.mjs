@@ -16,9 +16,9 @@ export function findCodexBinary(){
   const support=process.env.AZTEX_SUPPORT||path.join(os.homedir(),'Library/Application Support/Aztex');
   return [path.join(support,'bin/codex'),'/Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex','/Applications/Codex.app/Contents/Resources/codex',path.join(os.homedir(),'Applications/ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex'),path.join(os.homedir(),'.local/bin/codex')].find(existsSync)||'codex';
 }
-export function pairingUrl(token,returnUrl='https://www.vocaldive.com/latex/'){
+export function pairingUrl(token,returnUrl='https://www.vocaldive.com/AzTex/'){
   const target=new URL(returnUrl);
-  if(target.origin!=='https://www.vocaldive.com'||target.pathname!=='/latex/'||target.search)throw new Error('Return URL must be the Aztex website.');
+  if(target.origin!=='https://www.vocaldive.com'||target.pathname!=='/AzTex/'||target.search)throw new Error('Return URL must be the Aztex website.');
   const project=target.hash.match(/^#yjs:([a-f0-9-]{36})$/)?.[1];target.hash=new URLSearchParams({ 'aztex-ai':token,...(project?{project}:{})}).toString();return target.href;
 }
 function openOfficialUrl(url){const child=spawn(process.platform==='darwin'?'/usr/bin/open':process.platform==='win32'?'rundll32':'xdg-open',process.platform==='win32'?['url.dll,FileProtocolHandler',url]:[url],{stdio:'ignore',windowsHide:true});child.on('error',()=>{});}
@@ -207,7 +207,7 @@ export function startBridge({port=9547,origin='https://www.vocaldive.com',repair
       let form='';for await(const chunk of request){form+=chunk.toString();if(form.length>1024){response.writeHead(413).end();return;}}
       const nonce=new URLSearchParams(form).get('nonce'),saved=pairingRequests.get(nonce);pairingRequests.delete(nonce);
       if(!saved||saved.expires<Date.now()){response.writeHead(403).end('Pairing request expired. Open the connection page again.');return;}
-      response.writeHead(303,{Location:pairingUrl(token,`https://www.vocaldive.com/latex/${saved.project?'#yjs:'+saved.project:''}`)}).end();return;
+      response.writeHead(303,{Location:pairingUrl(token,`https://www.vocaldive.com/AzTex/${saved.project?'#yjs:'+saved.project:''}`)}).end();return;
     }
     if(request.headers.origin!==origin){response.writeHead(403).end('Origin not allowed');return;}
     response.setHeader('Access-Control-Allow-Origin',origin);response.setHeader('Vary','Origin');
