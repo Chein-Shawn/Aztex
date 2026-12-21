@@ -228,6 +228,12 @@ async function cacheWithExpiry(cacheName, request, response) {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
+  // Never persist one-use OAuth codes in the offline cache.
+  if (url.origin === self.location.origin && url.pathname.endsWith('/ai-connect.html')) {
+    event.respondWith(fetch(event.request, {cache: 'no-store', credentials: 'omit'}));
+    return;
+  }
+
   if (airgapExternalRequests && isBlockedByAirgap(event.request)) {
     event.respondWith(
       (async () => {

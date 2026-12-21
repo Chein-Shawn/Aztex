@@ -135,3 +135,8 @@
 #root .az-ai-panel .button.primary{background:var(--lab-teal,#087f79);border-color:var(--lab-teal,#087f79);color:#fff}
 @media(max-width:360px){#root .az-editor-shell>header[data-role=editor]{grid-template-columns:minmax(0,1fr)}#root .az-editor-shell .header-right{justify-content:flex-start}}
 [data-theme-mode=dark] .az-about-intro p,[data-theme-mode=dark] .az-benefit-grid p,[data-theme-mode=dark] .az-about-details p,[data-theme-mode=dark] .az-about .az-comparison caption,[data-theme-mode=dark] .az-ai-panel-body .az-fine-print{color:#b6c0ca}
+.az-ai-choice-grid{display:grid;gap:12px}
+.az-ai-choice{padding:14px;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:10px;margin:0 0 12px}
+.az-ai-choice h3{font-size:14px;margin:0 0 7px}.az-ai-choice p{font-size:12px;line-height:1.7;margin:5px 0 10px}
+.az-ai-choice .button{margin:3px 8px 0 0;min-height:38px!important;padding:8px 12px!important}
+.az-ai-choice .az-fine-print{margin-bottom:12px}

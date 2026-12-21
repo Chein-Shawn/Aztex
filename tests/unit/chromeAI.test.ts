@@ -1,4 +1,4 @@
-import {chromeAISupported,chromeAIState,chromeAIRepair,rankSources} from '../../src/components/lab/chromeAI';
+import {chromeAISupported,chromeAIState,chromeAIRepair,rankSources,parseLineReply} from '../../src/components/lab/chromeAI';
 
 const main={path:'main.tex',content:'\\documentclass{article}\n\\begin{document}\n\\toprule\n\\end{document}\n'};
 const extra={path:'appendix.tex',content:'Appendix\n'};
@@ -25,25 +25,25 @@ test('puts the files named in the log first',()=>{
 test('turns a contract reply into a verified edit',async()=>{
   let seen='';
   install({availability:async()=>'available',create:async()=>({
-    prompt:async(text:string)=>{seen=text;return 'Loaded booktabs.\n<<<FILE main.tex\n<<<FIND\n\\begin{document}\n<<<REPLACE\n\\usepackage{booktabs}\n\\begin{document}\n<<<END';},
+    prompt:async(text:string)=>{seen=text;return 'Loaded booktabs.\n<<<EDIT main.tex 2 2\n\\usepackage{booktabs}\n\\begin{document}\n<<<END';},
   })});
   const result=await chromeAIRepair({files:[main],log:'! Undefined control sequence. \\toprule'});
   expect(result.edits).toHaveLength(1);
   expect(result.edits[0].content).toContain('\\usepackage{booktabs}');
   expect(seen).toContain('\\toprule');
-  expect(seen).toContain('<<<FILE main.tex');
+  expect(seen).toContain('FILE main.tex');
 });
 
 test('retries once when every block was refused, and keeps the reasons if it still fails',async()=>{
-  const replies=['<<<FILE main.tex\n<<<FIND\nnot in the file\n<<<REPLACE\nx\n<<<END',
-                 '<<<FILE main.tex\n<<<FIND\n\\toprule\n<<<REPLACE\n\\hline\n<<<END'];
+  const replies=['<<<EDIT main.tex 99 99\nx\n<<<END',
+                 '<<<EDIT main.tex 3 3\n\\hline\n<<<END'];
   let calls=0;
   install({availability:async()=>'available',create:async()=>({prompt:async()=>replies[calls++]})});
   const fixed=await chromeAIRepair({files:[main],log:'error'});
   expect(calls).toBe(2);
   expect(fixed.edits[0].content).toContain('\\hline');
 
-  calls=0;replies[1]='<<<FILE main.tex\n<<<FIND\nstill wrong\n<<<REPLACE\nx\n<<<END';
+  calls=0;replies[1]='<<<EDIT main.tex 0 99\nx\n<<<END';
   install({availability:async()=>'available',create:async()=>({prompt:async()=>replies[calls++]})});
   const failed=await chromeAIRepair({files:[main],log:'error'});
   expect(failed.edits).toEqual([]);
@@ -54,7 +54,7 @@ test('drops the least relevant files to stay inside the input quota, and always 
   let destroyed=false,sent='';
   install({availability:async()=>'available',create:async()=>({
     inputQuota:100,
-    measureInputUsage:async(text:string)=>text.length,
+    measureInputUsage:async(text:string)=>text.includes('Appendix')?90:50,
     prompt:async(text:string)=>{sent=text;return 'no change';},
     destroy:()=>{destroyed=true;},
   })});
@@ -66,4 +66,22 @@ test('drops the least relevant files to stay inside the input quota, and always 
 
 test('says plainly when the browser has no built-in model',async()=>{
   await expect(chromeAIRepair({files:[main],log:''})).rejects.toThrow(/no built-in AI model/);
+});
+
+
+test('line edits preserve CRLF, trailing newlines and original coordinates',()=>{
+ const file={path:'main.tex',content:'a\r\nb\r\nc\r\n'};
+ const result=parseLineReply('Fixed.\n<<<EDIT main.tex 1 1\nA\nextra\n<<<END\n<<<EDIT main.tex 3 3\nC\n<<<END',[file]);
+ expect(result.edits[0]).toEqual({path:'main.tex',base:file.content,content:'A\r\nextra\r\nb\r\nC\r\n'});
+ expect(parseLineReply('<<<EDIT main.tex 1 1\nA\n<<<END',[{path:'main.tex',content:'a'}]).edits[0].content).toBe('A');
+});
+test('refuses overlapping ranges, unknown paths and incomplete edits',()=>{
+ expect(parseLineReply('<<<EDIT main.tex 2 3\nx\n<<<END\n<<<EDIT main.tex 3 3\ny\n<<<END',[main]).edits).toEqual([]);
+ expect(parseLineReply('<<<EDIT ../secrets 1 1\nx\n<<<END',[main]).rejected).toHaveLength(1);
+ expect(parseLineReply('<<<EDIT main.tex 1 1\nx',[main]).edits).toEqual([]);
+});
+
+test('refuses a single file exceeding the local model budget and frees the session',async()=>{
+ const destroy=jest.fn(),prompt=jest.fn();install({create:async()=>({inputQuota:100,measureInputUsage:async()=>101,prompt,destroy})});
+ await expect(chromeAIRepair({files:[main],log:''})).rejects.toThrow(/too long/);expect(prompt).not.toHaveBeenCalled();expect(destroy).toHaveBeenCalled();
 });

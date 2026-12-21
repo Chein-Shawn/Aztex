@@ -39,7 +39,7 @@ test("the browser's built-in model repairs with no pairing, no account and no ne
   let asked='';
   (globalThis as any).LanguageModel={
     availability:async()=>'available',
-    create:async()=>({prompt:async(text:string)=>{asked=text;return 'Loaded booktabs.\n<<<FILE main.tex\n<<<FIND\nOriginal source\n<<<REPLACE\n\\usepackage{booktabs}\nOriginal source\n<<<END';}}),
+    create:async()=>({prompt:async(text:string)=>{asked=text;return 'Loaded booktabs.\n<<<EDIT main.tex 1 1\n\\usepackage{booktabs}\nOriginal source\n<<<END';}}),
   };
   try {
     const {readWorkspaceText}=require('../../src/components/lab/localWorkspace');
@@ -47,16 +47,18 @@ test("the browser's built-in model repairs with no pairing, no account and no ne
     render(<LocalAIConnect id='report-id'/>);
     act(()=>compileResultService.publish({status:1,log:'! Undefined control sequence. \\toprule',logType:'latex',startedAt:Date.now()}));
     fireEvent.click(screen.getByText('Fix compilation with AI'));
-    await screen.findByText("Chrome's built-in AI · no install, no account");
+    await waitFor(()=>expect(screen.getByText('Browser AI',{selector:'.az-ai-overview span'})).toBeVisible());
     // No helper to install: the Mac download step is not offered at all.
     expect(screen.queryByText('Download and start the assistant')).toBeNull();
-    expect(screen.getByText('Use a local AI tool')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'AI service'}));
+    expect(screen.getByText('Use a local AI tool')).toBeVisible();
+    fireEvent.click(screen.getByText('Use browser AI'));
     const run=await screen.findByText('Fix compilation with AI',{selector:'button.button.primary'});
     await waitFor(()=>expect(run).toBeEnabled());
     fireEvent.click(run);
     await screen.findByText('Loaded booktabs.');
     expect(asked).toContain('\\toprule');
-    expect(asked).toContain('<<<FILE main.tex');
+    expect(asked).toContain('FILE main.tex');
     // The whole point: the report itself never left the browser. Background
     // probes for a paired helper may still fire, but none of them carries source.
     for(const [url,options] of fetchMock.mock.calls as any[]) {
@@ -75,7 +77,7 @@ test('the compiled PDF is offered only where it can actually be delivered',async
     act(()=>compileResultService.publish({status:1,log:'! Undefined control sequence.',logType:'latex',startedAt:Date.now(),pdf}));
     fireEvent.click(screen.getByText('Fix compilation with AI'));
     // Chrome's built-in model takes text only, so nothing is offered there.
-    await screen.findByText("Chrome's built-in AI · no install, no account");
+    await waitFor(()=>expect(screen.getByText('Browser AI',{selector:'.az-ai-overview span'})).toBeVisible());
     expect(screen.queryByText(/Attach the compiled PDF/)).toBeNull();
   } finally {delete (globalThis as any).LanguageModel;}
 });
@@ -87,7 +89,7 @@ test('a compile that produced no PDF never offers to attach one',async()=>{
     render(<LocalAIConnect id='report-id'/>);
     act(()=>compileResultService.publish({status:1,log:'! Emergency stop.',logType:'latex',startedAt:Date.now()}));
     fireEvent.click(screen.getByText('Fix compilation with AI'));
-    await screen.findByText("Chrome's built-in AI · no install, no account");
+    await waitFor(()=>expect(screen.getByText('Browser AI',{selector:'.az-ai-overview span'})).toBeVisible());
     expect(screen.queryByText(/Attach the compiled PDF/)).toBeNull();
   } finally {delete (globalThis as any).LanguageModel;}
 });
@@ -103,7 +105,7 @@ test('the drawer closes while a request is still running, and on Escape',async()
     render(<LocalAIConnect id='report-id'/>);
     act(()=>compileResultService.publish({status:1,log:'! Undefined control sequence.',logType:'latex',startedAt:Date.now()}));
     fireEvent.click(screen.getByText('Fix compilation with AI'));
-    await screen.findByText("Chrome's built-in AI · no install, no account");
+    await waitFor(()=>expect(screen.getByText('Browser AI',{selector:'.az-ai-overview span'})).toBeVisible());
 
     // Start a run that will never finish, then close out from under it. The
     // toolbar icon carries the same label, so take the one inside the drawer.

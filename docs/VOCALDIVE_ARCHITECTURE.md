@@ -155,3 +155,20 @@ C4 review：變動限於瀏覽器 GitHubClient／PeerReport 的讀寫一致性�
 ## 2026-12-20 新工作階段更新
 
 以上正式版本記錄屬於 `39e91e0` 的歷史。正在開發的匿名視覺編輯、多供應商 AI、draw.io、暫時語音與 Git 自動整合，以 [本輪架構](IMPLEMENTATION_2026-12-20.md) 及 [進度與驗收](PROGRESS.md) 為準；待正式部署核對後才標示已上線。新版不再要求登入才開始編輯，舊 AI「僅 Codex」描述也不代表本輪功能範圍。
+
+
+## 無助手 AI 入口（2026-12-21）
+
+C4 review：LocalAIConnect 的 AI service 選擇改成使用者端 Chrome Prompt API，或瀏覽器直連 OpenRouter OAuth／免費模型路由。本機助手為選用連接。Chrome session 在使用者點擊時準備，避免等待 IndexedDB 導致首次下載失去 user activation；小模型使用行號修補，套用仍核對完整原始版本。新增同源 ai-connect.html/JS 只轉送一次性 code/state，Service Worker 不快取回呼。AI 憑證留在使用者分頁 sessionStorage（8 小時），不經 Cloudflare、不進 Git。
+
+```mermaid
+flowchart LR
+  ui[使用者瀏覽器：AI 選擇、差異審閱] --> nano[同裝置 Chrome Gemini Nano]
+  ui <-->|PKCE 授權、免費模型請求| router[使用者 OpenRouter 帳戶與模型供應商]
+  router --> callback[同源短暫回呼頁]
+  callback -->|一次性 code/state；原報告仍開啟| ui
+  ui -->|審閱套用、版本檢查| report[裝置報告 / Yjs]
+  report --> wasm[裝置 WebAssembly PDF 編譯]
+```
+
+Localization review：新服務卡片、授權／取消／錯誤與狀態補齊 en / zh-Hant。上游選用語言沿用英文 fallback，原 VocalDive 原生語系不受影響。實際測通瀏覽器模型至 PDF；OpenRouter 僅到官方登入，個人帳戶核准與雲端推論待驗證。詳見 [研究與驗收](AI_CONNECTIONS_2026-12-21.md)。
