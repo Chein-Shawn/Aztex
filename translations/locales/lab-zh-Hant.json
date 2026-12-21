@@ -647,7 +647,7 @@
   "Voice message sent; it is not retained after refresh.": "語音訊息已傳送；重新整理後不保留。",
   "Waiting for setup reservation to expire": "等待準備作業的保留期限結束",
   "Waiting for the setup reservation to expire": "等待準備作業的保留期限結束",
-  "What you need to do yourself": "需要你自己處理的部分",
+  "What you need to do yourself": "補充說明",
   "Why GitHub asks for access": "GitHub 為什麼要求這些權限",
   "Why these permissions?": "為什麼需要這些授權？",
   "Workspace": "工作區",

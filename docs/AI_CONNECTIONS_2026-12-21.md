@@ -1,6 +1,6 @@
 # AI 連接：研究、實作與驗收
 
-更新：2026-12-21。這份文件取代舊紀錄中「有 ChatGPT 就能跨電腦一鍵連接」的推論。只找到執行檔或通過模擬測試，不等於首次使用者流程完成。
+更新：2026-12-21，完成使用者同意的 OpenRouter 實際測試。這份文件取代舊紀錄中「有 ChatGPT 就能跨電腦一鍵連接」的推論。只找到執行檔或通過模擬測試，不等於首次使用者流程完成。
 
 ## 使用者現在會看到什麼
 
@@ -33,8 +33,22 @@
 
 - 真實 Chrome、合成資料測試：首次模型下載加舊格式失敗約 282 秒；舊 FIND 格式因小模型重抄原文不精確被拒絕。改用經範圍驗證的原始行號修補，暖機測試 17,333 ms 修正 `\\fra` → `\\frac`，沒有外部模型請求。
 - 真實匿名工作區：建立報告、改成四行合成 LaTeX、編譯出現 Undefined control sequence、瀏覽器 AI 提出單行差異、審閱套用、重新編譯成功顯示 1/2 的 PDF。這是模型推論，不是規則修復；也不是所有報告都能修好的承諾。
-- OpenRouter：真實點擊開啟官方註冊／登入頁，報告保留；取消連接會關閉彈窗且保留檔案。尚未建立個人帳戶或批准新授權，**實際雲端推論與完成授權後返回仍待個人帳戶驗收**。
+- OpenRouter：真實點擊開啟官方註冊／登入頁，報告保留；取消連接會關閉彈窗且保留檔案。後續使用者登入並明確同意一天有效、0.01 USD 上限的授權。實測 Authorize → 自動返回原報告 → `openrouter/free` 真實推論 → 單行差異審閱 → 套用 → 成功 PDF。刷新同分頁後仍保持連接，不需再登入。測試期間沒有新增付款方式；沒有檢視帳戶先前是否已綁卡，因此不把這台帳戶當成所有新帳戶皆免綁卡的實測證明。
 - 單元／整合驗證涵蓋行號修補、重疊／路徑拒絕、CRLF、PKCE、新 state、錯誤來源、重播、取消、個人額度錯誤、固定免費模型、分頁儲存與過期；完整結果見 validation。
 - 其他電腦、實體手機、中文潤飾、長篇複雜報告與各家本機工具首次設定仍需分別驗收，不冒稱已全部測通。
 
 驗證結果：完整前端 132 組／1,380 項通過，4 組／16 項上游略過；最後新增模型容量防護後，相關 3 組／23 項與 TypeScript 再驗證通過。
+
+## 不綁卡替代方案查核
+
+| 服務 | 免費／付款條件 | 首次連接與 Aztex 狀態 |
+|---|---|---|
+| Chrome Prompt API | 無帳戶、無卡、使用裝置運算；首次模型下載 | 已完成真實修正到 PDF，仍有桌面 Chrome 與硬體限制 |
+| OpenRouter 免費模型 | [官方明示 `:free` 不需要購買點數](https://openrouter.ai/collections/free-models)，低用量免費路由有每日／每分鐘限制；一般 getting started 會引導付費點數，不能混為註冊必須綁卡 | 已完成官方 OAuth 與真實免費推論到 PDF；不需貼 key |
+| Gemini API / AI Studio | [新帳戶從 Free Tier 開始](https://aistudio.google.com/docs/billing)，選定免費模型；部分帳戶／專案需[手機裝置驗證](https://aistudio.google.com/docs/verification)，升級 billing 才需要付款設定。免費內容可能用於改善 Google 產品 | 個人 Google 帳戶、首次取得 API key；新手一鍵 OAuth 連接未實作，不把既有 Gemini CLI 助手選項當作已完成瀏覽器直連 |
+| Groq Free | [官方分開 Free 與付費 Developer](https://console.groq.com/docs/billing-faqs)，升級 Developer 才要求付款方式；模型別[免費限速](https://console.groq.com/docs/rate-limits) | 首次個人帳戶／API key；尚未完成 Aztex 直連驗收，不宣稱免 key 一鍵登入 |
+| Puter | [User-Pays](https://developer.puter.com/pricing/) 是開發者不付費，使用者用自己的免費 allowance，超額自行加值；不是所有訪客永久無限免費 | 官方 SDK 可自動處理使用者登入、免手貼 key；沒有實測新帳戶綁卡條件或 Aztex 整合，暫不列主推薦 |
+
+排除過時推薦：[GitHub Models 已於 2026-07-30 退役](https://docs.github.com/en/github-models)，不能再當成沿用 GitHub 登入的免費推論方案；[Cerebras 現在的註冊贈額需驗證付款方式](https://inference-docs.cerebras.ai/console/account-billing)，不符合免綁卡要求。
+
+用詞修正：模型 NOTES 也可能只是解釋修正內容，標題改為「補充說明」，不再一律寫成「需要你自己處理的部分」。這次僅調整 en / zh-Hant 標題與驗收文件，推論／授權流程不變。
