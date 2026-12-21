@@ -3246,5 +3246,8 @@
   "Revoke access on OpenRouter": "Revoke access on OpenRouter",
   "Your connected chat account": "Your connected chat account",
   "This report is too long for browser AI. Use free cloud AI or a local tool.": "This report is too long for browser AI. Use free cloud AI or a local tool.",
-  "What you need to do yourself": "Additional notes"
+  "What you need to do yourself": "Additional notes",
+  "Open a report, then choose AI assistance to request a change.": "Open a report, then choose AI assistance to request a change.",
+  "Free cloud AI is connected.": "Free cloud AI is connected.",
+  "AI suggests changes. Review the difference, then apply and recompile.": "AI suggests changes. Review the difference, then apply and recompile."
 }

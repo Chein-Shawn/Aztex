@@ -52,3 +52,5 @@
 排除過時推薦：[GitHub Models 已於 2026-07-30 退役](https://docs.github.com/en/github-models)，不能再當成沿用 GitHub 登入的免費推論方案；[Cerebras 現在的註冊贈額需驗證付款方式](https://inference-docs.cerebras.ai/console/account-billing)，不符合免綁卡要求。
 
 用詞修正：模型 NOTES 也可能只是解釋修正內容，標題改為「補充說明」，不再一律寫成「需要你自己處理的部分」。這次僅調整 en / zh-Hant 標題與驗收文件，推論／授權流程不變。
+
+首頁「AI 工具」亦已同步免助手選項，能先連接 OpenRouter 再開報告，沿用相同分頁授權；選用助手不再於首頁預設展開。

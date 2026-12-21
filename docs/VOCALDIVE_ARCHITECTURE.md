@@ -172,3 +172,5 @@ flowchart LR
 ```
 
 Localization review：新服務卡片、授權／取消／錯誤與狀態補齊 en / zh-Hant。上游選用語言沿用英文 fallback，原 VocalDive 原生語系不受影響。實際測通瀏覽器模型至 PDF；OpenRouter 僅到官方登入，個人帳戶核准與雲端推論待驗證。詳見 [研究與驗收](AI_CONNECTIONS_2026-12-21.md)。
+
+首頁 AIGuide 與編輯器共用 OpenRouter 連接服務／分頁憑證；可在首頁先完成登入，打開報告時沿用。兩處皆先提供免費雲端與瀏覽器模型，本機助手收進選用設定。關閉／取消會中止授權，首頁不讀取或傳送任何報告來源。en / zh-Hant 一併更新。

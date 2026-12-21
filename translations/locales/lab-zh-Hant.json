@@ -727,5 +727,8 @@
   "Browser AI needs a shorter excerpt. Select the part near the error.": "內容超出瀏覽器 AI 的容量，請選取錯誤附近的段落。",
   "Revoke access on OpenRouter": "在 OpenRouter 撤銷授權",
   "Your connected chat account": "已連接的聊天帳號",
-  "This report is too long for browser AI. Use free cloud AI or a local tool.": "報告超出瀏覽器 AI 的容量，請改用免費雲端 AI 或本機工具。"
+  "This report is too long for browser AI. Use free cloud AI or a local tool.": "報告超出瀏覽器 AI 的容量，請改用免費雲端 AI 或本機工具。",
+  "Open a report, then choose AI assistance to request a change.": "開啟報告後，按「AI 協助」即可除錯或修改。",
+  "Free cloud AI is connected.": "免費雲端 AI 已連接。",
+  "AI suggests changes. Review the difference, then apply and recompile.": "AI 會先提出修改，確認差異後再套用並重新編譯。"
 }
