@@ -4,7 +4,7 @@ import type { UndoManager } from 'yjs';
 import type { RefObject } from 'react';
 import type { EditorView } from 'codemirror';
 import type { Extension } from '@codemirror/state';
-import { keymap } from '@codemirror/view';
+import { EditorView as View, keymap } from '@codemirror/view';
 import { Awareness } from 'y-protocols/awareness';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 
@@ -63,6 +63,7 @@ export const createYjsEditorBindingExtensions = (
 	yText: Y.Text,
 	providerAwareness: Awareness | null | undefined,
 	undoManager: UndoManager,
+	documentId?: string,
 ): YjsEditorBindingResult => {
 	const localAwareness = providerAwareness ? null : new Awareness(yText.doc!);
 	const awareness = wrapAwarenessForTheme(providerAwareness ?? localAwareness!);
@@ -87,6 +88,20 @@ export const createYjsEditorBindingExtensions = (
 		extensions: [
 			yCollab(yText, awareness, { undoManager }),
 			keymap.of(yUndoManagerKeymap),
+			View.updateListener.of((update) => {
+				if (!documentId || !update.view.hasFocus) return;
+				if (!update.selectionSet && !update.docChanged && !update.focusChanged)
+					return;
+				document.dispatchEvent(
+					new CustomEvent('aztex-cursor', {
+						detail: {
+							documentId,
+							line: update.state.doc.lineAt(update.state.selection.main.head)
+								.number,
+						},
+					}),
+				);
+			}),
 		],
 		cleanup: () => {
 			themeObserver.disconnect();

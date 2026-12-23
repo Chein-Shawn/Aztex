@@ -753,5 +753,8 @@
   "More": "更多",
   "Share": "分享",
   "Anyone with a view link can read the whole report until the link ends or you turn it off. Our service passes those files along from your GitHub repository and does not keep them.": "拿到檢視連結的人，在連結到期或你停用之前，都能閱讀整份報告。我們的服務只把檔案從你的 GitHub 儲存庫轉送過去，不會保存。",
-  "When you ask for an AI fix, the part of the source around the error and the compiler log go to the AI service you connected. Images, PDFs and fonts are not sent. Google may use content from its free tier to improve its products.": "請 AI 修正時，錯誤附近的原始碼和編譯紀錄會送到你連接的 AI 服務。圖片、PDF 和字型不會送出。Google 可能使用免費版的內容改進產品。"
+  "When you ask for an AI fix, the part of the source around the error and the compiler log go to the AI service you connected. Images, PDFs and fonts are not sent. Google may use content from its free tier to improve its products.": "請 AI 修正時，錯誤附近的原始碼和編譯紀錄會送到你連接的 AI 服務。圖片、PDF 和字型不會送出。Google 可能使用免費版的內容改進產品。",
+  "Go to where they are writing": "跳到對方正在編輯的位置",
+  "{{file}} line {{line}}": "{{file}} 第 {{line}} 行",
+  "Collaborator": "協作者"
 }

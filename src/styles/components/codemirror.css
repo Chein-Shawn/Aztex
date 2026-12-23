@@ -884,8 +884,7 @@
 	white-space: nowrap;
 	font-family: sans-serif;
 	color: #fff;
-	transition: opacity var(--transition-slow) ease-in-out;
-	opacity: 0;
+	opacity: 1;
 	pointer-events: none;
 }
 

@@ -55,3 +55,7 @@
 body:has(.az-invite-page),body:has(.az-shared){margin:0}
 .az-invite-page *,.az-shared *{box-sizing:border-box}
 .az-shared>header .az-button{min-height:36px;padding:0 14px;white-space:nowrap}
+.lab-cloud-status .az-peer{display:inline-flex;align-items:center;gap:6px;min-height:28px;margin:0;padding:3px 10px;border:1px solid var(--peer);border-radius:14px;background:none;color:inherit;font-size:12px;cursor:pointer}
+.lab-cloud-status .az-peer:disabled{cursor:default;opacity:1}
+.lab-cloud-status .az-peer i{width:8px;height:8px;border-radius:50%;background:var(--peer)}
+.lab-cloud-status .az-peer span{opacity:.75;font-variant-numeric:tabular-nums}

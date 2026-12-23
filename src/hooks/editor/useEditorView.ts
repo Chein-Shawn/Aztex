@@ -785,6 +785,7 @@ export const useEditorView = (
 				ytextRef.current,
 				provider?.awareness,
 				undoManagerRef.current,
+				documentId,
 			);
 			extensions.push(...yjsEditorBindingRef.current.extensions);
 		} else if (isEditingFile) {
