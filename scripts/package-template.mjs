@@ -4,11 +4,13 @@ import crypto from 'node:crypto';
 import JSZip from 'jszip';
 // A fixed date gives the same archive, and the same hash, on every machine.
 const date=new Date('2026-01-01T00:00:00Z'),published=JSON.parse(await fs.readFile('cloud/engine/templates.json','utf8').catch(()=>'{}'));
+// Git may change line endings between machines; the archive must not follow.
+const read=async file=>{const bytes=await fs.readFile(file);return /\.(tex|bib|sty|cls|txt|json)$/i.test(file)?Buffer.from(bytes.toString('utf8').replaceAll('\r\n','\n')):bytes;};
 for(const template of ['superconductor','article','math-notes','beamer']){
 const dir=path.resolve(`templates/${template}`);
 const manifest=JSON.parse(await fs.readFile(path.join(dir,'manifest.json'),'utf8'));
 const zip=new JSZip();
-for(const name of [...manifest.files,'manifest.json']) zip.file(name,await fs.readFile(path.join(dir,name)),{date,createFolders:false});
+for(const name of [...manifest.files,'manifest.json']) zip.file(name,await read(path.join(dir,name)),{date,createFolders:false});
 await fs.mkdir('public/templates',{recursive:true});
 await fs.mkdir('public/templates/entries',{recursive:true});
 await fs.copyFile(path.join(dir,'main.tex'),`public/templates/entries/${template}.tex`);
