@@ -1,0 +1,64 @@
+import {askGemini,chooseGeminiModels,classifyGeminiError,cleanGeminiKey,connectGemini,forgetGeminiKey,geminiKey,geminiRepair,saveGeminiKey} from '../../src/components/lab/aiProviders/gemini';
+
+const key='test-key-never-a-real-credential-12345';
+const model=(id:string,methods=['generateContent'])=>({name:`models/${id}`,supportedGenerationMethods:methods,inputTokenLimit:1048576,outputTokenLimit:65536});
+const reply=(data:unknown,status=200)=>({ok:status<400,status,json:async()=>data} as Response);
+const answer=(text:string,finishReason='STOP')=>reply({candidates:[{content:{parts:[{text}]},finishReason}],usageMetadata:{promptTokenCount:9,candidatesTokenCount:2}});
+const flash=[{id:'gemini-3.8-flash',inputTokens:1048576,outputTokens:65536},{id:'gemini-3.6-flash',inputTokens:1048576,outputTokens:65536}];
+beforeEach(()=>forgetGeminiKey());
+afterEach(()=>{jest.restoreAllMocks();sessionStorage.clear();localStorage.clear();});
+
+test('picks stable Flash models, newest first, and never a preview, image or paid one',()=>{
+  const ids=chooseGeminiModels([model('gemini-3.5-flash-lite'),model('gemini-3.6-flash'),model('gemini-3-flash-preview'),model('gemini-3.8-pro'),model('gemini-3.8-flash'),model('gemini-3.8-flash-image'),model('gemini-3.7-flash',['countTokens'])]).map(entry=>entry.id);
+  expect(ids).toEqual(['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite']);
+});
+test('sends the key only in a header to Google, never in the address or the prompt',async()=>{
+  global.fetch=jest.fn(async()=>answer('OK'));
+  await askGemini('hello',{key,models:flash});
+  const [url,options]=(fetch as jest.Mock).mock.calls[0];
+  expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent');
+  expect(url).not.toContain(key);expect(options.body).not.toContain(key);expect(options.headers['x-goog-api-key']).toBe(key);expect(options.credentials).toBe('omit');
+});
+test('names each failure the reader can act on',()=>{
+  const invalid={error:{status:'INVALID_ARGUMENT',details:[{reason:'API_KEY_INVALID'}]}};
+  expect(classifyGeminiError(400,invalid)).toBe('invalid-key');
+  expect(classifyGeminiError(401,{error:{status:'UNAUTHENTICATED'}})).toBe('not-active');
+  expect(classifyGeminiError(403,{error:{message:'FREE_TIER_VERIFICATION_REQUIRED'}})).toBe('verification');
+  expect(classifyGeminiError(403,{error:{status:'PERMISSION_DENIED'}})).toBe('denied');
+  expect(classifyGeminiError(429,{})).toBe('quota');
+  expect(classifyGeminiError(400,{error:{message:'User location is not supported for the API use.'}})).toBe('region');
+  expect(classifyGeminiError(503,undefined)).toBe('busy');
+});
+test('waits for a new key to become active, then remembers it on this device',async()=>{
+  let asked=0;const onWaiting=jest.fn();
+  global.fetch=jest.fn(async(url:any)=>String(url).includes('/models?')?reply({models:[model('gemini-3.8-flash')]}):++asked<3?reply({error:{status:'UNAUTHENTICATED'}},401):answer('OK'));
+  await connectGemini(` "${key}"\n`,{delays:[0,0,0],onWaiting});
+  expect(onWaiting).toHaveBeenCalledTimes(2);expect(geminiKey()).toBe(key);expect(localStorage.length).toBe(1);
+});
+test('a wrong key fails at once and is not kept',async()=>{
+  global.fetch=jest.fn(async()=>reply({error:{details:[{reason:'API_KEY_INVALID'}]}},400));
+  await expect(connectGemini(key,{delays:[0]})).rejects.toMatchObject({problem:'invalid-key'});
+  expect(fetch).toHaveBeenCalledTimes(1);expect(geminiKey()).toBe('');
+});
+test('a key for this visit only never reaches permanent storage',()=>{
+  saveGeminiKey(key,true);saveGeminiKey(key,false);
+  expect(localStorage.length).toBe(0);expect(geminiKey()).toBe(key);
+  forgetGeminiKey();expect(geminiKey()).toBe('');
+});
+test('moves to the next free model when one runs out, but not for a refused key',async()=>{
+  global.fetch=jest.fn(async(url:any)=>String(url).includes('3.8')?reply({error:{}},429):answer('OK'));
+  await expect(askGemini('hi',{key,models:flash})).resolves.toMatchObject({model:'gemini-3.6-flash'});
+  global.fetch=jest.fn(async()=>reply({error:{}},403));
+  await expect(askGemini('hi',{key,models:flash})).rejects.toMatchObject({problem:'denied'});expect(fetch).toHaveBeenCalledTimes(1);
+});
+test('refuses a reply that was cut off instead of offering half an edit',async()=>{
+  global.fetch=jest.fn(async()=>answer('<<<FILE main.tex','MAX_TOKENS'));
+  await expect(askGemini('hi',{key,models:flash})).rejects.toMatchObject({problem:'too-long'});
+});
+test('turns a reply into an edit the reader can review',async()=>{
+  saveGeminiKey(key,false);
+  global.fetch=jest.fn(async(url:any)=>String(url).includes('/models?')?reply({models:[model('gemini-3.8-flash')]}):answer('Misspelled.\n<<<FILE main.tex\n<<<FIND\n$\\fra{1}{2}$\n<<<REPLACE\n$\\frac{1}{2}$\n<<<END'));
+  const result=await geminiRepair({files:[{path:'main.tex',content:'$\\fra{1}{2}$'}],log:'! Undefined control sequence.'});
+  expect(result.edits).toEqual([{path:'main.tex',base:'$\\fra{1}{2}$',content:'$\\frac{1}{2}$'}]);expect(result.model).toBe('gemini-3.8-flash');
+});
+test('cleans what a paste drags along',()=>expect(cleanGeminiKey(" 'abc def'\n")).toBe('abcdef'));
