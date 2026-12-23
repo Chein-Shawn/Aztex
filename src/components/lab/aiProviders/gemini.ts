@@ -96,11 +96,20 @@ export function askingOrder(models:GeminiModel[]):GeminiModel[] {
   const full=models.filter(model=>!light(model)),lite=models.filter(light);
   return Array.from({length:Math.max(full.length,lite.length)},(_,index)=>[full[index],lite[index]]).flat().filter(Boolean).slice(0,6);
 }
+// Google sometimes accepts a request and then stays silent, so nothing waits for
+// it without an end.
+const LIST_WAIT=12000;
+async function within<T>(ms:number,signal:AbortSignal|undefined,work:(signal:AbortSignal)=>Promise<T>):Promise<T> {
+  signal?.throwIfAborted();
+  const control=new AbortController(),stop=()=>control.abort(signal!.reason);let late=false;
+  const timer=setTimeout(()=>{late=true;control.abort();},ms);signal?.addEventListener('abort',stop,{once:true});
+  try{return await work(control.signal);}catch(error){throw late?fail('busy'):error;}finally{clearTimeout(timer);signal?.removeEventListener('abort',stop);}
+}
 let known:{key:string;at:number;models:GeminiModel[]}|undefined;
 export async function listGeminiModels(key:string,signal?:AbortSignal):Promise<GeminiModel[]> {
   const clean=cleanGeminiKey(key);
   if(known?.key===clean&&Date.now()-known.at<600000)return known.models;
-  const data=await call('/models?pageSize=200',clean,{signal}),models=chooseGeminiModels(Array.isArray(data?.models)?data.models:[]);
+  const data=await within(LIST_WAIT,signal,inner=>call('/models?pageSize=200',clean,{signal:inner})),models=chooseGeminiModels(Array.isArray(data?.models)?data.models:[]);
   if(models.length)known={key:clean,at:Date.now(),models};
   return models;
 }
@@ -131,11 +140,13 @@ async function askModel(model:GeminiModel,prompt:string,key:string,maxOutputToke
   if(!text.trim())throw fail(finish&&finish!=='STOP'?'blocked':'unknown');
   return {text,model:model.id,inputTokens:Number(data?.usageMetadata?.promptTokenCount)||0,outputTokens:Number(data?.usageMetadata?.candidatesTokenCount)||0};
 }
+// The longest a reader waits for one repair, however many requests it takes.
+const REPAIR_WAIT=90000;
 export interface AskOptions {key?:string;models?:GeminiModel[];signal?:AbortSignal;maxOutputTokens?:number;patience?:number;giveUp?:number;retryDelays?:number[];attachment?:GeminiAttachment;onSwitch?(model:string):void;}
 // Free models are often busy or slow, and each has its own limit. Ask the best
 // one first; when it fails, or is quiet for a while, ask the next one as well and
 // take whichever answers first. When all of them were busy, wait and go round again.
-export async function askGemini(prompt:string,{key=geminiKey(),models,signal,maxOutputTokens=16384,patience=8000,giveUp=90000,retryDelays=[4000,10000],attachment,onSwitch}:AskOptions={}):Promise<GeminiReply> {
+export async function askGemini(prompt:string,{key=geminiKey(),models,signal,maxOutputTokens=16384,patience=6000,giveUp=REPAIR_WAIT,retryDelays=[4000,10000],attachment,onSwitch}:AskOptions={}):Promise<GeminiReply> {
   if(!key)throw fail('invalid-key');
   let queue=models??askingOrder(await listGeminiModels(key,signal));
   if(!queue.length)throw fail('denied');
@@ -190,10 +201,12 @@ const PROMPT_LIMIT=90000;
 export interface GeminiRepair {files:SourceFile[];log:string;request?:string;context?:string;focus?:RepairFocus;attachment?:GeminiAttachment;signal?:AbortSignal;onSwitch?(model:string):void;}
 export async function geminiRepair({files,log,request,context,focus,attachment,signal,onSwitch}:GeminiRepair):Promise<ContractResult&{model:string;inputTokens:number;outputTokens:number;partial:boolean}> {
   const pack=packSources(files,log,PROMPT_LIMIT,focus),prompt=repairPrompt({pack,log,request,context,withPdf:Boolean(attachment)});
+  const started=Date.now();
   let reply=await askGemini(prompt,{signal,attachment,onSwitch}),result=parseContractReply(reply.text,files);
-  if(!result.edits.length&&result.rejected.length) {
+  const left=REPAIR_WAIT-(Date.now()-started);
+  if(!result.edits.length&&result.rejected.length&&left>5000) {
     // Usually the source was retyped instead of copied; saying so once fixes it.
-    reply=await askGemini(`${prompt}\n\nYour previous answer was refused: ${result.rejected.join('; ')}. Copy the FIND lines character for character from the source above, with enough lines to be unique.`,{signal,attachment,onSwitch});
+    reply=await askGemini(`${prompt}\n\nYour previous answer was refused: ${result.rejected.join('; ')}. Copy the FIND lines character for character from the source above, with enough lines to be unique.`,{signal,attachment,onSwitch,giveUp:left});
     const second=parseContractReply(reply.text,files);
     result=second.edits.length?second:{...second,rejected:[...result.rejected,...second.rejected]};
   }

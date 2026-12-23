@@ -90,3 +90,16 @@ test('asks a light model second, because the large ones are busy together',()=>{
   const at=(id:string)=>({id,inputTokens:1,outputTokens:1});
   expect(askingOrder(['gemini-3.8-flash','gemini-3.7-flash','gemini-3.5-flash-lite'].map(at)).map(m=>m.id)).toEqual(['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.7-flash']);
 });
+test('never waits without an end: neither for the list of models nor for a second try',async()=>{
+  jest.useFakeTimers();
+  const silent=(options:any)=>new Promise<Response>((_,reject)=>options.signal.addEventListener('abort',()=>reject(new Error('stopped'))));
+  global.fetch=jest.fn((_url:any,options:any)=>silent(options)) as any;
+  const listing=expect(askGemini('hi',{key:'a-key-that-was-not-used-before-1'})).rejects.toMatchObject({problem:'busy'});
+  await jest.advanceTimersByTimeAsync(12000);await listing;
+  saveGeminiKey('a-key-that-was-not-used-before-2',false);let answers=0;
+  global.fetch=jest.fn((url:any,options:any)=>String(url).includes('/models?')?Promise.resolve(reply({models:[model('gemini-3.8-flash')]})):answers++?silent(options):
+    new Promise<Response>(resolve=>setTimeout(()=>resolve(answer('Retyped.\n<<<FILE main.tex\n<<<FIND\nnot in the file\n<<<REPLACE\nx\n<<<END')),70000))) as any;
+  const start=Date.now();let took=0;
+  const repairing=geminiRepair({files:[{path:'main.tex',content:'$\\fra{1}{2}$'}],log:''}).catch(error=>{took=Date.now()-start;return error;});
+  await jest.advanceTimersByTimeAsync(200000);expect((await repairing).problem).toBe('busy');expect(answers).toBe(2);expect(took).toBeLessThanOrEqual(90000);jest.useRealTimers();
+});
