@@ -1,5 +1,5 @@
 // src/extensions/codemirror/linkNavigationExtention.ts
-import { StateEffect, StateField } from '@codemirror/state';
+import { type EditorState, StateEffect, StateField } from '@codemirror/state';
 import {
 	Decoration,
 	type DecorationSet,
@@ -276,6 +276,9 @@ class LinkNavigationPlugin {
 		document.removeEventListener('keyup', this.handleKeyUp);
 	}
 }
+
+export const currentEditorPath = (state: EditorState): string =>
+	state.field(currentFilePathField, false) || '/';
 
 export function createLinkNavigationExtension(
 	fileName?: string,

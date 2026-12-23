@@ -1,6 +1,7 @@
 // src/components/chat/ChatPanel.tsx
 import type React from 'react';
 import { useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { t } from '@/i18n';
 import { SharedToolsContext } from '../../contexts/SharedToolsContext';
@@ -9,15 +10,26 @@ import { useAgentDock } from '../../hooks/useAgentDock';
 import { useAuth } from '../../hooks/useAuth';
 import { useChat } from '../../hooks/useChat';
 import { useOffline } from '../../hooks/useOffline';
-import { ChevronDownIcon, ChevronUpIcon } from '../common/Icons';
+import { ChatIcon, CloseIcon } from '../common/Icons';
+import VoiceCall from '../lab/VoiceCall';
 import AgentPanel from '../agent/AgentPanel';
 import ChatMessage from './ChatMessage';
 
 interface ChatPanelProps {
-	className?: string;
+	projectId: string;
+	/** Voice needs a report that teammates can open. */
+	voice?: boolean;
+	/** Only on this device, so nobody else could receive a message. */
+	local?: boolean;
 }
 
-const ChatPanel: React.FC<ChatPanelProps> = ({ className = '' }) => {
+// The button in the editor header and the window it opens. The window stays
+// mounted while closed so that a voice call can go on.
+const ChatPanel: React.FC<ChatPanelProps> = ({
+	projectId,
+	voice = false,
+	local = false,
+}) => {
 	const { user } = useAuth();
 	const { messages, isConnected, sendMessage } = useChat();
 	const { isCollabOfflineMode } = useOffline();
@@ -30,26 +42,78 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ className = '' }) => {
 		(agentConfigs.some((config) => config.enabled) || sharedAgents.length > 0);
 	const [activeTab, setActiveTab] = useState<'chat' | 'agent'>('chat');
 	const showAgent = hasAgents && activeTab === 'agent';
-	const [isCollapsed, setIsCollapsed] = useState(true);
+	const [isOpen, setIsOpen] = useState(false);
+	const [inCall, setInCall] = useState(false);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const windowRef = useRef<HTMLDivElement>(null);
+	const inputRef = useRef<HTMLTextAreaElement>(null);
+	const seenKey = `aztex-chat-seen:${projectId}`;
+	const [seenAt, setSeenAt] = useState(() => {
+		const saved = Number(localStorage.getItem(seenKey));
+		if (saved) return saved;
+		const now = Date.now();
+		localStorage.setItem(seenKey, String(now));
+		return now;
+	});
+	const unread = isOpen
+		? 0
+		: messages.filter(
+				(message) =>
+					message.timestamp > seenAt && message.user !== user?.username,
+			).length;
+	const canSend = isConnected && !isCollabOfflineMode && !local;
+
+	// Everything shown while the window is open counts as read.
+	/* biome-ignore lint/correctness/useExhaustiveDependencies: a new message while open also moves the mark. */
+	useEffect(() => {
+		if (!isOpen) return;
+		const now = Date.now();
+		setSeenAt(now);
+		localStorage.setItem(seenKey, String(now));
+	}, [isOpen, messages, seenKey]);
+
+	useEffect(() => {
+		const open = () => setIsOpen(true);
+		document.addEventListener('aztex-open-chat', open);
+		return () => document.removeEventListener('aztex-open-chat', open);
+	}, []);
+
+	useEffect(() => {
+		if (!isOpen) return;
+		// Focus inside the window either way, so Escape closes it.
+		if (inputRef.current && !inputRef.current.disabled) inputRef.current.focus();
+		else windowRef.current?.focus();
+	}, [isOpen]);
+
+	const close = () => {
+		setIsOpen(false);
+		// On phones the chat is a full view, so go back to the text.
+		document.dispatchEvent(
+			new CustomEvent('texlyre-mobile-view-request', {
+				detail: { view: 'editor' },
+			}),
+		);
+		triggerRef.current?.focus();
+	};
 	const [inputValue, setInputValue] = useState('');
 	const messagesEndRef = useRef<HTMLDivElement>(null);
 
-	// Docking the agent collapses this panel, which would cover the side
+	// Docking the agent closes this window, which would cover the side
 	// panel's input; moving it back opens it here.
 	const wasAgentDockedRef = useRef(agentDocked);
 	useEffect(() => {
 		if (wasAgentDockedRef.current === agentDocked) return;
 		wasAgentDockedRef.current = agentDocked;
-		setIsCollapsed(agentDocked);
+		setIsOpen(!agentDocked);
 		if (!agentDocked) setActiveTab('agent');
 	}, [agentDocked]);
 
 	/* biome-ignore lint/correctness/useExhaustiveDependencies: messages is an intentional trigger; its change is the signal to scroll, even though the body reads it via the ref. */
 	useEffect(() => {
-		if (messagesEndRef.current && !isCollapsed) {
+		if (messagesEndRef.current && isOpen) {
 			messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
 		}
-	}, [messages, isCollapsed]);
+	}, [messages, isOpen]);
 
 	const handleSendMessage = () => {
 		if (!inputValue.trim()) return;
@@ -64,25 +128,51 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ className = '' }) => {
 		}
 	};
 
-	const toggleCollapsed = () => {
-		setIsCollapsed(!isCollapsed);
-	};
-
+	const label = inCall ? t('In call') : t('Chat');
 	return (
-		<div
-			className={`ui-panel ${isCollapsed ? 'collapsed' : 'expanded'} ${className}`}
-			data-role='chat'
-		>
-			<div
-				className='ui-panel-header'
-				data-role='chat'
-				onClick={toggleCollapsed}
+		<>
+			<button
+				ref={triggerRef}
+				type='button'
+				className={`button az-chat-trigger${inCall ? ' primary' : ''}`}
+				aria-expanded={isOpen}
+				aria-label={
+					unread ? t('Chat, {{count}} unread', { count: unread }) : label
+				}
+				title={t('Message or talk with your teammates')}
+				onClick={() => (isOpen ? close() : setIsOpen(true))}
 			>
+				<ChatIcon />
+				<span>{label}</span>
+				{unread > 0 && (
+					<span
+						className='ui-badge'
+						data-role='chat-count'
+						data-variant='count'
+					>
+						{unread}
+					</span>
+				)}
+			</button>
+			{createPortal(
+		<div
+			ref={windowRef}
+			tabIndex={-1}
+			className='ui-panel expanded az-chat-window'
+			data-role='chat'
+			role='dialog'
+			aria-label={t('Chat')}
+			hidden={!isOpen}
+			onKeyDown={(event) => {
+				if (event.key === 'Escape') close();
+			}}
+		>
+			<div className='ui-panel-header' data-role='chat'>
 				<div className='ui-panel-heading'>
 					<span
 						className='ui-status-dot'
 						data-tone={
-							isConnected && !isCollabOfflineMode ? 'success' : 'muted'
+							canSend ? 'success' : 'muted'
 						}
 						title={
 							isCollabOfflineMode
@@ -97,69 +187,59 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ className = '' }) => {
 							className='ui-tab-list'
 							data-role='panel'
 							data-variant='switcher'
-							onClick={(e) => e.stopPropagation()}
 						>
 							<button
 								type='button'
 								className={`ui-tab ${showAgent ? '' : 'active'}`}
-								onClick={() => {
-									setActiveTab('chat');
-									setIsCollapsed(false);
-								}}
+								onClick={() => setActiveTab('chat')}
 							>
-								<span>{t('Project Chat')}</span>
+								<span>{t('Chat')}</span>
 							</button>
 							<button
 								type='button'
 								className={`ui-tab ${showAgent ? 'active' : ''}`}
-								onClick={() => {
-									setActiveTab('agent');
-									setIsCollapsed(false);
-								}}
+								onClick={() => setActiveTab('agent')}
 							>
 								<span>{t('Agent')}</span>
 							</button>
 						</div>
 					) : (
-						<span className='ui-panel-title'>{t('Project Chat')}</span>
-					)}
-					{messages.length > 0 && (
-						<span
-							className='ui-badge'
-							data-role='chat-count'
-							data-variant='count'
-						>
-							{messages.length}
-						</span>
+						<span className='ui-panel-title'>{t('Chat')}</span>
 					)}
 				</div>
 				<div className='ui-toolbar-actions' data-gap='sm'>
 					<button
 						type='button'
 						className='ui-icon-button'
-						data-role='chat-collapse'
 						data-variant='ghost'
-						data-size='xs'
+						data-size='sm'
+						aria-label={t('Close')}
+						title={t('Close')}
+						onClick={close}
 					>
-						{isCollapsed ? <ChevronUpIcon /> : <ChevronDownIcon />}
+						<CloseIcon />
 					</button>
 				</div>
 			</div>
 
-			{!isCollapsed && showAgent && (
+			{voice && <VoiceCall id={projectId} onActive={setInCall} />}
+
+			{isOpen && showAgent && (
 				<div className='ui-panel-content' data-role='chat'>
 					<AgentPanel />
 				</div>
 			)}
 
-			{!isCollapsed && !showAgent && (
+			{isOpen && !showAgent && (
 				<div className='ui-panel-content' data-role='chat'>
 					<div className='ui-list' data-role='chat-messages'>
 						{messages.length === 0 ? (
 							<div className='empty-chat ui-empty-state'>
-								<p>{t('Welcome to the project chat!')}</p>
-								<br />
-								<p>{t('Start a conversation with your collaborators.')}</p>
+								<p>
+									{!local
+										? t('No messages yet. Everyone on this report can read what you send.')
+										: t('Connect GitHub and invite teammates to chat and talk here.')}
+								</p>
 							</div>
 						) : (
 							messages.map((message) => (
@@ -175,22 +255,21 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ className = '' }) => {
 
 					<div className='ui-toolbar' data-role='chat-input'>
 						<textarea
+							ref={inputRef}
 							value={inputValue}
 							onChange={(e) => setInputValue(e.target.value)}
 							onKeyDown={handleKeyDown}
 							placeholder={t('Type a message...')}
 							className='ui-field-control'
 							data-role='chat-input'
-							disabled={!isConnected || isCollabOfflineMode}
+							disabled={!canSend}
 							rows={1}
 						/>
 
 						<button
 							type='button'
 							onClick={handleSendMessage}
-							disabled={
-								!inputValue.trim() || !isConnected || isCollabOfflineMode
-							}
+							disabled={!inputValue.trim() || !canSend}
 							className='button primary'
 						>
 							{t('Send')}
@@ -198,7 +277,10 @@ const ChatPanel: React.FC<ChatPanelProps> = ({ className = '' }) => {
 					</div>
 				</div>
 			)}
-		</div>
+		</div>,
+				document.body,
+			)}
+		</>
 	);
 };
 

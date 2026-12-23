@@ -294,17 +294,7 @@ const createTeXlyreMobileTheme = (): ThemePlugin => {
 		document.body.classList.add(`mobile-view-${view}`);
 
 		if (view === 'chat') {
-			setTimeout(() => {
-				const chatHeader = document.querySelector(
-					'.ui-panel-header[data-role="chat"]',
-				) as HTMLElement;
-				if (chatHeader) {
-					const chatPanel = chatHeader.closest('.ui-panel[data-role="chat"]');
-					if (chatPanel?.classList.contains('collapsed')) {
-						chatHeader.click();
-					}
-				}
-			}, 50);
+			document.dispatchEvent(new CustomEvent('aztex-open-chat'));
 		}
 
 		localStorage.setItem('texlyre-mobile-view', view);

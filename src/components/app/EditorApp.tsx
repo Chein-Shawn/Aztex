@@ -869,6 +869,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 				<div className='header-right scroll-x ui-actions' ref={headerRightRef}>
 					{CompileButtons()}
 					<LocalAIConnect id={docUrl.slice(4)}/>
+					<ChatPanel key={docUrl} projectId={docUrl.slice(4)} voice={Boolean(cloudProject(docUrl))} local={isLocalWorkspace(docUrl.slice(4))} />
 
 					<SettingsButton className='header-settings-button' />
 					<WorkspaceMenu label={t('Workspace options')} compact>
@@ -948,7 +949,6 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 					onShowShortcuts={() => setShowKeyboardShortcuts(true)}
 				/>
 
-				<ChatPanel className='footer-chat' />
 			</footer>
 
 			<KeyboardShortcutsModal

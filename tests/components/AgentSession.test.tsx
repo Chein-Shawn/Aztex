@@ -502,14 +502,15 @@ describe('ChatPanel agent tab', () => {
 	const renderChat = () =>
 		render(
 			<AgentSessionProvider>
-				<ChatPanel />
+				<ChatPanel projectId='report' />
 			</AgentSessionProvider>,
 		);
 
-	it('stays a plain project chat without agents', () => {
+	it('stays a plain project chat without agents', async () => {
 		mockAgents = [];
 		renderChat();
-		expect(screen.getByText('Project Chat')).toBeInTheDocument();
+		await userEvent.click(screen.getByRole('button', { name: 'Chat' }));
+		expect(screen.getByRole('dialog', { name: 'Chat' })).toBeVisible();
 		expect(screen.queryByRole('button', { name: 'Agent' })).not.toBeInTheDocument();
 	});
 
@@ -517,6 +518,7 @@ describe('ChatPanel agent tab', () => {
 		mockAgents = [AGENT];
 		renderChat();
 
+		await userEvent.click(screen.getByRole('button', { name: 'Chat' }));
 		await userEvent.click(screen.getByRole('button', { name: 'Agent' }));
 
 		expect(screen.getByPlaceholderText('Ask the agent...')).toBeInTheDocument();
@@ -535,12 +537,13 @@ describe('agent side panel', () => {
 			<PropertiesProvider>
 				<AgentSessionProvider>
 					<AgentSidePanel />
-					<ChatPanel />
+					<ChatPanel projectId='report' />
 				</AgentSessionProvider>
 			</PropertiesProvider>,
 		);
 		const sidePanel = () => container.querySelector('.agent-side-panel');
 
+		await userEvent.click(screen.getByRole('button', { name: 'Chat' }));
 		await userEvent.click(screen.getByRole('button', { name: 'Agent' }));
 		await userEvent.click(screen.getByRole('button', { name: 'Open in side panel' }));
 

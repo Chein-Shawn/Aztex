@@ -1,4 +1,3 @@
-import VoicePanel from './VoicePanel';
 import Popover from '../common/Popover';
 import {useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -40,7 +39,7 @@ export default function CloudBar({id}:{id:string}) {
     <span className='az-connection' title={peers?'':t('No other browser connected. Edits stay local until a peer connects or Git backup succeeds.')}><i className={peers?'is-connected':''}/>{peers?t('{{count}} collaborators connected',{count:peers}):t('Only this browser')}</span>
     <strong className={`az-backup-state ${status.pending?'is-pending':''}`} role='status'><WorkspaceIcon name={status.pending?'refresh':'check'}/>{status.saving?t('Saving to GitHub…'):status.pending||!status.savedAt?t('Saved locally · GitHub backup pending'):t('Backed up to GitHub at {{time}}',{time:new Date(status.savedAt).toLocaleTimeString()})}</strong>
     {status.head&&!status.pending&&<a href={`https://github.com/${status.repo.full_name}/commit/${status.head}`} target='_blank' rel='noreferrer'>{status.head.slice(0,7)}</a>}
-    <div className='az-backup-actions'><VoicePanel id={id}/><button className='az-button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
+    <div className='az-backup-actions'><button className='az-button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
     <button ref={menuRef} className='az-button' aria-expanded={menu} onClick={()=>setMenu(!menu)}><WorkspaceIcon name='github'/>{t('Share and history')}</button><Popover anchor={menuRef} open={menu} onClose={()=>setMenu(false)} clampHeight className='az-project-popover'><div>
       <button onClick={()=>{setMenu(false);setHistory(true);}}>{t('Version history')}</button>
       <a href={`https://github.com/${status.repo.full_name}`} target='_blank' rel='noreferrer'>{t('Open private repository')}</a>

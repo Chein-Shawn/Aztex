@@ -9,7 +9,7 @@ beforeEach(()=>forgetGeminiKey());
 afterEach(()=>{jest.restoreAllMocks();sessionStorage.clear();localStorage.clear();});
 
 test('picks stable Flash models, newest first, and never a preview, image or paid one',()=>{
-  const ids=chooseGeminiModels([model('gemini-3.5-flash-lite'),model('gemini-3.6-flash'),model('gemini-3-flash-preview'),model('gemini-3.8-pro'),model('gemini-3.8-flash'),model('gemini-3.8-flash-image'),model('gemini-3.7-flash',['countTokens'])]).map(entry=>entry.id);
+  const ids=chooseGeminiModels([model('gemini-3.5-flash-lite'),model('gemini-3.6-flash'),model('gemini-3-flash-preview'),model('gemini-3.8-pro'),model('gemini-3.8-flash'),model('gemini-3.8-flash-image'),model('gemini-3.7-flash',['countTokens']),model('gemini-2.5-flash')]).map(entry=>entry.id);
   expect(ids).toEqual(['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite']);
 });
 test('sends the key only in a header to Google, never in the address or the prompt',async()=>{
@@ -36,6 +36,7 @@ test('waits for a new key to become active, then remembers it on this device',as
   expect(onWaiting).toHaveBeenCalledTimes(2);expect(geminiKey()).toBe(key);expect(localStorage.length).toBe(1);
 });
 test('a wrong key fails at once and is not kept',async()=>{
+  const key='another-key-never-a-real-credential';
   global.fetch=jest.fn(async()=>reply({error:{details:[{reason:'API_KEY_INVALID'}]}},400));
   await expect(connectGemini(key,{delays:[0]})).rejects.toMatchObject({problem:'invalid-key'});
   expect(fetch).toHaveBeenCalledTimes(1);expect(geminiKey()).toBe('');
@@ -54,6 +55,22 @@ test('moves to the next free model when one runs out, but not for a refused key'
 test('refuses a reply that was cut off instead of offering half an edit',async()=>{
   global.fetch=jest.fn(async()=>answer('<<<FILE main.tex','MAX_TOKENS'));
   await expect(askGemini('hi',{key,models:flash})).rejects.toMatchObject({problem:'too-long'});
+});
+test('asks a second model when the first is quiet, and uses whichever answers first',async()=>{
+  const asked:string[]=[];let slowStopped=false;
+  global.fetch=jest.fn((url:any,options:any)=>{asked.push(String(url));return String(url).includes('3.8')?new Promise<Response>((_,reject)=>options.signal.addEventListener('abort',()=>{slowStopped=true;reject(new Error('stopped'));})):Promise.resolve(answer('OK'));}) as any;
+  await expect(askGemini('hi',{key,models:flash,patience:10})).resolves.toMatchObject({model:'gemini-3.6-flash'});
+  expect(asked).toHaveLength(2);expect(slowStopped).toBe(true);
+});
+test('says Gemini is busy when every model is, and stops when the reader cancels',async()=>{
+  global.fetch=jest.fn(async()=>reply({error:{}},503));
+  await expect(askGemini('hi',{key,models:flash})).rejects.toMatchObject({problem:'busy'});
+  const control=new AbortController();global.fetch=jest.fn(()=>new Promise<Response>(()=>{})) as any;
+  const pending=askGemini('hi',{key,models:flash,signal:control.signal});control.abort(new Error('cancelled'));await expect(pending).rejects.toThrow('cancelled');
+});
+test('answers without the speed setting when a model does not accept it',async()=>{
+  global.fetch=jest.fn(async(_url:any,options:any)=>JSON.parse(options.body).generationConfig.thinkingConfig?reply({error:{status:'INVALID_ARGUMENT'}},400):answer('OK'));
+  await expect(askGemini('hi',{key,models:flash.slice(0,1)})).resolves.toMatchObject({text:'OK'});
 });
 test('turns a reply into an edit the reader can review',async()=>{
   saveGeminiKey(key,false);

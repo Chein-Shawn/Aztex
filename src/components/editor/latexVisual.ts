@@ -38,7 +38,8 @@ class LatexWidget extends WidgetType {
   destroy(dom:HTMLElement){const image=this.images.get(dom);if(image){image.disposed=true;if(image.url)URL.revokeObjectURL(image.url);}}
   eq(other:LatexWidget){return this.range.kind===other.range.kind&&this.range.body===other.range.body&&this.range.from===other.range.from;}
   toDOM(view:EditorView){
-    const r=this.range,element=document.createElement('span');element.className=`az-visual-fragment az-visual-${r.kind}`;element.tabIndex=0;element.setAttribute('role','button');element.setAttribute('aria-label',t("Edit this LaTeX fragment"));element.title=t("Click to edit; original source is preserved");
+    const r=this.range,element=document.createElement('span');element.className=`az-visual-fragment az-visual-${r.kind}`;element.tabIndex=0;element.setAttribute('role','button');element.setAttribute('aria-label',t("Edit this LaTeX fragment"));// Images show their own preview on hover.
+    if(r.kind!=='image')element.title=t("Click to edit; original source is preserved");
     if(r.kind==='preamble')element.textContent=t('Document settings · click to edit');
     else if(r.kind==='comment')element.textContent=t('Comment · click to edit');
     else if(r.kind==='image'){

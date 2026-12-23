@@ -140,3 +140,23 @@
 .az-ai-choice h3{font-size:14px;margin:0 0 7px}.az-ai-choice p{font-size:12px;line-height:1.7;margin:5px 0 10px}
 .az-ai-choice .button{margin:3px 8px 0 0;min-height:38px!important;padding:8px 12px!important}
 .az-ai-choice .az-fine-print{margin-bottom:12px}
+
+/* Chat: one header button opens a window holding messages and voice. */
+#root .az-editor-shell .header-right .az-chat-trigger{display:inline-flex;gap:6px;align-items:center;padding-inline:10px;position:relative}
+.az-chat-trigger svg{width:16px;height:16px;flex:none}
+.az-chat-window.ui-panel[data-role=chat]{right:20px;bottom:20px;width:min(380px,calc(100vw - 24px));border-radius:12px;overflow:hidden;z-index:var(--z-dropdown,1000)}
+.az-chat-window[hidden]{display:none!important}
+.az-chat-window:focus{outline:none;box-shadow:var(--shadow-lg)}
+.az-chat-window .ui-panel-header[data-role=chat]{cursor:default;border-radius:0;padding:8px 12px}
+.az-chat-window .ui-panel-content[data-role=chat]{height:min(400px,calc(100dvh - 220px))}
+.az-chat-window .ui-field-control[data-role=chat-input]{min-height:44px}
+.az-voice{padding:10px 12px;border-bottom:1px solid var(--az-line,#e3e7ec);font-size:13px}
+.az-voice-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.az-voice-actions strong{flex:1 1 100%;font-weight:600}
+.az-voice p{margin:8px 0 0;font-size:12px;line-height:1.5}
+.az-voice audio{width:100%;height:32px;margin-top:6px}
+.az-voice .az-leave{color:#a12b2b;border-color:currentColor}
+@media(max-width:1000px){#root .az-editor-shell .az-chat-trigger>span:not(.ui-badge){display:none}}
+.cm-tooltip .az-image-hover,.cm-tooltip.az-image-hover{padding:8px;max-width:376px;background:#fff;color:#202b37}
+.az-image-hover :is(img,canvas){display:block;max-width:360px;max-height:280px;width:auto;height:auto;margin:0 auto 6px;object-fit:contain}
+.az-image-hover-caption{font:12px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}

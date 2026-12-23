@@ -67,7 +67,8 @@ const BibtexViewer: React.FC<ViewerProps> = ({ content, fileName, fileId }) => {
 	const [_hasChanges, setHasChanges] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [warnings, setWarnings] = useState<unknown[]>([]);
-	const [showSidebar, setShowSidebar] = useState(true);
+	// Closed until asked for: most people open a .bib file to read or edit it.
+	const [showSidebar, setShowSidebar] = useState(false);
 	const [currentView, setCurrentView] = useState<'original' | 'processed'>(
 		'original',
 	);
@@ -107,22 +108,6 @@ const BibtexViewer: React.FC<ViewerProps> = ({ content, fileName, fileId }) => {
 
 		if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
 			setOptions(saved as TidyOptions);
-		}
-
-		registerProperty({
-			id: 'bibtex-tidy-sidebar-open',
-			category: 'Viewers',
-			subcategory: 'BibTeX Editor',
-			defaultValue: true,
-		});
-
-		const savedSidebar = getProperty('bibtex-tidy-sidebar-open', {
-			scope: 'project',
-			projectId: currentProjectId ?? undefined,
-		});
-
-		if (typeof savedSidebar === 'boolean') {
-			setShowSidebar(savedSidebar);
 		}
 	}, []);
 
@@ -694,18 +679,12 @@ const BibtexViewer: React.FC<ViewerProps> = ({ content, fileName, fileId }) => {
 				<button
 					type='button'
 					className={`${showSidebar ? 'active' : ''}`}
-					onClick={() => {
-						const next = !showSidebar;
-						setShowSidebar(next);
-						const currentProjectId = sessionStorage.getItem('currentProjectId');
-						setProperty('bibtex-tidy-sidebar-open', next, {
-							scope: 'project',
-							projectId: currentProjectId ?? undefined,
-						});
-					}}
-					title={t('Toggle Options Panel')}
+					aria-expanded={showSidebar}
+					onClick={() => setShowSidebar(!showSidebar)}
+					title={t('Choose how to clean up this bibliography')}
 				>
 					<CleanIcon />
+					<span>{t('Tidy Options')}</span>
 				</button>
 				<button
 					type='button'
