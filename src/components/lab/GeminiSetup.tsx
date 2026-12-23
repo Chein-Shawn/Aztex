@@ -2,6 +2,7 @@
 //
 // A web page may not draw on Google's page, so the steps go in a small window
 // that floats above it. Browsers without such a window show the same steps here.
+import '../../styles/gemini-setup.css';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {createPortal} from 'react-dom';
 import {useTranslation} from 'react-i18next';
@@ -22,9 +23,9 @@ export default function GeminiSetup({onConnected}:{onConnected?():void}) {
   async function openGuide() {
     try {
       const opened=await floating()!.requestWindow({width:380,height:560});
-      for(const node of document.querySelectorAll('link[rel=stylesheet],style'))opened.document.head.append(node.cloneNode(true));
+      for(const node of document.querySelectorAll('link[rel=stylesheet],style')){const copy=node.cloneNode(true) as HTMLElement;if(node instanceof HTMLLinkElement)copy.setAttribute('href',node.href);opened.document.head.append(copy);}
       for(const {name,value} of document.documentElement.attributes)opened.document.documentElement.setAttribute(name,value);
-      opened.document.title=t('Get a free Gemini key');opened.document.body.className='az-gemini-window';
+      opened.document.title=t('Get a free Gemini key');opened.document.body.className='az-gemini-window';if((document.documentElement.dataset.themeMode||document.documentElement.dataset.theme)==='dark')opened.document.body.dataset.dark='';
       opened.addEventListener('pagehide',()=>{smallRef.current=undefined;setSmall(undefined);},{once:true});
       smallRef.current=opened;setSmall(opened);setMessage('');
     }catch{setMessage(t('The small window could not open. Follow the steps here instead.'));}

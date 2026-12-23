@@ -488,3 +488,10 @@ html,body,#root{height:100%;height:100dvh;min-height:0;width:100%;overflow:hidde
 .az-ai-shortcut>summary{cursor:pointer;font-size:var(--font-size-small,.9rem);font-weight:600}
 .az-ai-shortcut ol{margin:.4rem 0 .5rem;padding-left:1.2rem;line-height:1.7}
 .az-ai-script{margin:.4rem 0;padding:.5rem .6rem;border-radius:var(--radius-sm,6px);background:var(--pico-secondary-background,rgba(127,127,127,.1));overflow-x:auto;font:11px/1.6 var(--pico-font-family-monospace,ui-monospace,Menlo,monospace);white-space:pre}
+/* Dialogs on the home page, where the editor's styles are not loaded. No weight, so the editor's own rules win. */
+:where(.modal-overlay){position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(12,20,26,.5)}
+:where(.modal-overlay .ui-panel){display:flex;flex-direction:column;width:min(560px,100%);max-height:calc(100dvh - 24px);overflow:hidden;border-radius:14px;background:var(--pico-background-color,#fff);color:var(--text-color,#202b37);box-shadow:0 24px 70px #0b141a40}
+:where(.modal-overlay .ui-panel-header){display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 20px;border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8)}
+:where(.modal-overlay .ui-panel-title){display:flex;align-items:center;gap:8px;margin:0;font-size:17px}
+:where(.modal-overlay .ui-icon-button){display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;cursor:pointer}
+:where(.modal-overlay .ui-panel-content){padding:20px;overflow:auto;line-height:1.7}
