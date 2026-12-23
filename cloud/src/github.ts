@@ -16,10 +16,10 @@ export async function checkRepo(token:string,fullName:string):Promise<Repo> {
   if(!repo.private || !repo.permissions?.push) throw new HttpError(403,'A private repository with write access is required');
   return repo;
 }
-export async function installationToken(env:Pick<Env,'GITHUB_PRIVATE_KEY'|'GITHUB_APP_ID'>,installation:number,repositoryId?:number):Promise<string> {
+export async function installationToken(env:Pick<Env,'GITHUB_PRIVATE_KEY'|'GITHUB_APP_ID'>,installation:number,repositoryId?:number,permissions:Record<string,string>={metadata:'read'}):Promise<string> {
   const key=await importPKCS8(env.GITHUB_PRIVATE_KEY,'RS256');
   const jwt=await new SignJWT({}).setProtectedHeader({alg:'RS256'}).setIssuer(env.GITHUB_APP_ID).setIssuedAt(Math.floor(Date.now()/1000)-30).setExpirationTime('8m').sign(key);
-  const result=await gh<{token:string}>(jwt,`/app/installations/${installation}/access_tokens`,{method:'POST',body:JSON.stringify(repositoryId?{repository_ids:[repositoryId],permissions:{metadata:'read'}}:{permissions:{contents:'write'}})});
+  const result=await gh<{token:string}>(jwt,`/app/installations/${installation}/access_tokens`,{method:'POST',body:JSON.stringify(repositoryId?{repository_ids:[repositoryId],permissions}:{permissions:{contents:'write'}})});
   return result.token;
 }
 export async function installationFor(token:string,repoId:number):Promise<number> {

@@ -3,6 +3,7 @@ import {begin,end,finish,refreshedLogin,readLogin} from './auth';
 import {checkRepo,gh,installationFor} from '../github';
 import {HttpError,json,projectId,type Env} from '../model';
 import {SignalHub} from './signal';
+import {createShare,describeShare,joinShare,sharedFile,sharedFiles} from './share';
 export {SignalHub};
 export interface PeerEnv extends Omit<Env,'AUTH'|'REPORTS'>{SIGNALS:DurableObjectNamespace;}
 const hub=(env:PeerEnv,id:string)=>env.SIGNALS.get(env.SIGNALS.idFromName(id));
@@ -30,7 +31,8 @@ export default {
         const bytes=await request.arrayBuffer();if(bytes.byteLength>2*1024*1024)throw new HttpError(413,'Webhook too large');
         if(!await signature(env.GITHUB_WEBHOOK_SECRET,bytes,request.headers.get('X-Hub-Signature-256')))throw new HttpError(401,'Invalid webhook');
         const event=request.headers.get('X-GitHub-Event'),body=JSON.parse(new TextDecoder().decode(bytes));
-        if(event==='push'&&body.repository?.id)await hub(env,projectId(body.repository.id)).fetch('https://internal/notify',{method:'POST',body:JSON.stringify({type:'github-push',after:body.after,ref:body.ref})});
+        // The saved PDF and share marks are Aztex's own; only report changes matter.
+        if(event==='push'&&body.repository?.id&&body.ref===`refs/heads/${body.repository.default_branch||'main'}`)await hub(env,projectId(body.repository.id)).fetch('https://internal/notify',{method:'POST',body:JSON.stringify({type:'github-push',after:body.after,ref:body.ref})});
         return json({ok:true});
       }
       if(!env.GITHUB_CLIENT_ID||!env.SESSION_KEY)throw new HttpError(503,'GitHub sign-in is not configured yet');
@@ -38,10 +40,17 @@ export default {
       if(path==='/auth/callback')return await finish(env,request);
       if(!allowed)throw new HttpError(403,'Origin not allowed');
       if(path==='/auth/logout'&&request.method==='POST')return wrap(end());
+      // Opening a share link needs no account; the encrypted link is the key.
+      if(request.method==='POST'&&(path==='/shared'||path==='/shared/files'||path==='/shared/file')){
+        const body=await request.json().catch(()=>({}));
+        return wrap(await (path==='/shared'?describeShare:path==='/shared/files'?sharedFiles:sharedFile)(env,body));
+      }
       // Refresh only over HTTP so rotated refresh-token cookies reach the browser.
       const {login,setCookie}=(path==='/me'||path==='/auth/token')?await refreshedLogin(env,request):{login:await readLogin(env,request),setCookie:undefined};
       if(path==='/me')return wrap(json({id:login.id,login:login.login,appSlug:env.GITHUB_APP_SLUG},200,setCookie?{'Set-Cookie':setCookie}:{}));
       if(path==='/auth/token'&&request.method==='POST')return wrap(json({token:login.token,expires:login.tokenExpires},200,setCookie?{'Set-Cookie':setCookie}:{}));
+      if(path==='/share'&&request.method==='POST')return wrap(await createShare(env,login,await request.json().catch(()=>({})) as any));
+      if(path==='/shared/join'&&request.method==='POST')return wrap(await joinShare(env,login,await request.json().catch(()=>({}))));
       // Inviting and joining happen inside Aztex, so nobody has to visit GitHub.
       if(path==='/invite'&&request.method==='POST') {
         const {repo:fullName,login:username}=await request.json() as {repo?:string;login?:string};

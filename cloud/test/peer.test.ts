@@ -7,7 +7,7 @@ import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 
 test('thin service authenticates peers and forwards notifications without a report/user database',async t=>{
   const secret=randomBytes(32),repo={id:42,full_name:'student/report',private:true,default_branch:'main',permissions:{push:true}};
-  let canWrite=true,isAdmin=true;
+  let canWrite=true,isAdmin=true,marks=new Set<string>(),grantsAdmin=true;const asked:{path:string;auth:string|null;body:any}[]=[];
   const outbound=async(request:Request)=>{
     const path=new URL(request.url).pathname;
     if(path==='/login/oauth/access_token')return Response.json({access_token:'user-token',expires_in:3600,refresh_token:'refresh-test',refresh_token_expires_in:86400});
@@ -19,6 +19,15 @@ test('thin service authenticates peers and forwards notifications without a repo
     if(path==='/user/repository_invitations/909'&&request.method==='PATCH')return new Response(null,{status:204});
     if(path==='/user/installations')return Response.json({installations:[{id:1}]});
     if(path==='/user/installations/1/repositories')return Response.json({repositories:[repo]});
+    const auth=request.headers.get('Authorization'),sent=request.method==='POST'||request.method==='PUT'?await request.json().catch(()=>null) as any:null;asked.push({path,auth,body:sent});
+    if(path==='/app/installations/1/access_tokens')return sent.permissions.administration&&!grantsAdmin?Response.json({},{status:422}):Response.json({token:`app-${Object.entries(sent.permissions).flat().join('-')}`});
+    if(path==='/repos/student/report/git/ref/heads/main')return Response.json({ref:'refs/heads/main',object:{sha:'c'.repeat(40)}});
+    if(path==='/repos/student/report/git/refs'){marks.add(sent.ref);return Response.json({ref:sent.ref},{status:201});}
+    if(path.startsWith('/repos/student/report/git/ref/aztex/share/')){const ref=path.replace('/repos/student/report/git/ref/','refs/');return marks.has(ref)?Response.json({ref}):Response.json({},{status:404});}
+    const role=path.match(/^\/repos\/student\/report\/collaborators\/([^/]+)\/permission$/);if(role)return Response.json({permission:'read'});
+    if(path==='/repos/student/report/git/trees/main')return Response.json({sha:'tree',tree:[{type:'blob',path:'main.tex',size:9},{type:'blob',path:'.vocaldive/project.json',size:5},{type:'tree',path:'img'},{type:'blob',path:'img/圖.png',size:4}]});
+    if(path==='/repos/student/report/git/trees/aztex-preview')return Response.json({tree:[{type:'blob',path:'preview.pdf',size:7},{type:'blob',path:'other.txt',size:1}]});
+    if(path.startsWith('/repos/student/report/contents/'))return new Response(`${decodeURIComponent(path.split('/contents/')[1])}@${new URL(request.url).searchParams.get('ref')}`);
     throw new Error(`Unexpected outbound request ${path}`);
   };
   const key=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'pem',type:'pkcs8'}).toString();
@@ -64,6 +73,38 @@ test('thin service authenticates peers and forwards notifications without a repo
       // A signed-out caller and a foreign origin are refused before GitHub is touched.
       assert.equal((await mf.dispatchFetch('https://lab-api.vocaldive.com/invitations',{headers:{Origin:headers.Origin}})).status,401);
       assert.equal((await request('/invitations',{headers:{Origin:'https://evil.test'}})).status,403);
+    });
+    await t.test('share links: made by the owner, limited in time and use, and turned off by removing the mark',async()=>{
+      const post=(path:string,body:unknown,extra:any={})=>request(path,{method:'POST',body:JSON.stringify(body),headers:{'Content-Type':'application/json',...extra}});
+      const visitor=(path:string,body:unknown)=>mf.dispatchFetch(`https://lab-api.vocaldive.com${path}`,{method:'POST',headers:{Origin:headers.Origin},body:JSON.stringify(body)});
+      assert.equal((await visitor('/share',{repo:'student/report',kind:'view'})).status,401);
+      isAdmin=false;assert.equal((await post('/share',{repo:'student/report',kind:'view'})).status,403);isAdmin=true;
+      assert.equal((await post('/share',{repo:'student/report',kind:'owner'})).status,400);
+      grantsAdmin=false;assert.equal((await post('/share',{repo:'student/report',kind:'edit'})).status,403);assert.equal(marks.size,0);grantsAdmin=true;
+      const made=await post('/share',{repo:'student/report',kind:'view',title:'期末報告'});assert.equal(made.status,200,await made.clone().text());
+      const view=await made.json() as any;assert.ok(view.expires-Date.now()<=86400000&&view.expires-Date.now()>86000000);assert.ok(!view.token.includes('student'));
+      // The invitation shows who and what, and never where it is stored.
+      const seen=await (await visitor('/shared',{token:view.token})).json() as any;assert.deepEqual(seen,{kind:'view',title:'期末報告',inviter:'student',expires:view.expires});
+      const list=await (await visitor('/shared/files',{token:view.token})).json() as any;assert.deepEqual(list.files.map((f:any)=>f.path),['main.tex','img/圖.png']);assert.deepEqual(list.preview.map((f:any)=>f.path),['preview.pdf']);
+      const file=await visitor('/shared/file',{token:view.token,path:'img/圖.png'});assert.equal(await file.text(),'img/圖.png@main');assert.equal(file.headers.get('Cache-Control'),'no-store');
+      assert.equal(await (await visitor('/shared/file',{token:view.token,path:'preview.pdf',preview:true})).text(),'preview.pdf@aztex-preview');
+      for(const path of ['.vocaldive/project.json','../secret','.github/workflows/a.yml',''])assert.ok((await visitor('/shared/file',{token:view.token,path})).status>=400,path);
+      assert.equal((await visitor('/shared/file',{token:view.token,path:'other.txt',preview:true})).status,404);
+      // Only a read-only pass for this one repository was used to show it.
+      assert.ok(asked.filter(a=>a.path.includes('/contents/')).every(a=>a.auth==='Bearer app-contents-read'));
+      assert.deepEqual(asked.find(a=>a.body?.permissions?.contents)!.body.repository_ids,[42]);
+      assert.equal((await post('/shared/join',{token:view.token})).status,403);
+      const edit=await (await post('/share',{repo:'student/report',kind:'edit'})).json() as any;
+      assert.equal((await visitor('/shared/join',{token:edit.token})).status,401);
+      assert.deepEqual(await (await post('/shared/join',{token:edit.token})).json(),{repo:'student/report'});
+      // Neither key opens the other's door.
+      assert.equal((await mf.dispatchFetch('https://lab-api.vocaldive.com/me',{headers:{Origin:headers.Origin,Cookie:`__Host-aztex-login=${edit.token}`}})).status,401);
+      assert.equal((await visitor('/shared',{token:cookie})).status,410);
+      assert.equal((await visitor('/shared',{token:view.token.slice(0,-4)+'AAAA'})).status,410);assert.equal((await visitor('/shared',{})).status,400);
+      marks.clear();
+      for(const path of ['/shared','/shared/files','/shared/file'])assert.equal((await visitor(path,{token:view.token,path:'main.tex'})).status,410);
+      assert.equal((await post('/shared/join',{token:edit.token})).status,410);
+      assert.equal((await request('/shared',{method:'POST',body:JSON.stringify({token:view.token}),headers:{Origin:'https://evil.test'}})).status,403);
     });
     await t.test('requires private repository write permission for signaling',async()=>{
       canWrite=false;assert.equal((await request(`/signal/${id}?repo=student%2Freport`,{headers:{Upgrade:'websocket'}})).status,403);canWrite=true;
