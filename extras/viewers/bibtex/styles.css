@@ -10,6 +10,34 @@
 	overflow: hidden;
 }
 
+/* Keep the editor inside the visible area so that it scrolls. Without a fixed
+   height it grows with the file and everything below the fold is cut off. */
+.bibtex-content-area {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.bibtex-content-area > .editor-containers {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
+.bibtex-content-area .editor-container {
+	flex-direction: column;
+}
+
+.bibtex-content-area .bib-warnings-container {
+	flex-shrink: 0;
+	max-height: 30%;
+	overflow-y: auto;
+}
+
 .bibtex-sidebar {
 	width: 300px;
 	flex-shrink: 0;
