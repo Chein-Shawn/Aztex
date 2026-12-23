@@ -57,18 +57,19 @@ async function measure(run){
     // Compiling again: once unchanged, once after typing, the way writing goes.
     const idle="!/停止編譯|Stop/.test(document.querySelector('.lab-compile-label')?.textContent||'停止編譯')";
     const again=async()=>{
-      await until(idle,300000);await sleep(1500);await until(idle,300000);
+      await until(idle,60000);await sleep(1500);await until(idle,60000);
       const before=await run_('window.__compile'),start=Date.now();
       await run_("document.dispatchEvent(new CustomEvent('trigger-compile'))");
       if(!await until(`window.__compile>${before}`,5000))return null;
-      const done=await until(idle,300000);return done?done-start:null;
+      const done=await until(idle,60000);return done?done-start:null;
     };
     let unchanged=null,edited=null;
     if(pdf&&process.env.REPEAT){
       unchanged=await again();
-      const length=await run_("document.querySelector('.cm-content').focus(),document.querySelector('.cm-content').innerText.length");
-      await send('Input.insertText',{text:'Measured text. '});await sleep(300);
-      if(await run_("document.querySelector('.cm-content').innerText.length")>length)edited=await again();
+      // Typed as a last paragraph, so the report still compiles.
+      const typed=await run_("(()=>{const c=document.querySelector('.cm-content'),view=c?.cmTile?.view||c?.cmView?.view;if(!view)return false;const at=view.state.doc.toString().lastIndexOf('\\\\end{document}');if(at<0)return false;view.dispatch({changes:{from:at,insert:'\\nMeasured text.\\n'}});return true;})()");
+      await sleep(300);if(typed)edited=await again();
+      if(await run_("/編譯失敗|Compilation failed/.test(document.body.innerText)"))edited='failed';
     }
     // Come back later with no network: the report must still compile.
     let offlineMs=null;

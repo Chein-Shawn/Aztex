@@ -3,7 +3,7 @@ const source=(content:string)=>[{path:'/main.tex',content}];
 const ok={status:0,pdf:new Uint8Array([37,80,68,70]),log:'PDF written'};
 test('recognizes Unicode, Xe-only packages, Lua-only commands and a root document',()=>{
   expect(planEngines(source('\\usepackage{fontspec} 中文'),'/main.tex','pdftex',true).engines).toEqual(['busytex-xetex','busytex-luatex']);
-  expect(planEngines(source('\\usepackage{xeCJK}'),'/main.tex','pdftex',true).engines).toEqual(['busytex-xetex','xetex']);
+  expect(planEngines(source('\\usepackage{xeCJK}'),'/main.tex','pdftex',true).engines).toEqual(['busytex-xetex']);
   expect(planEngines(source('\\directlua{print(1)}'),'/main.tex','pdftex',true).engines).toEqual(['busytex-luatex']);
   expect(chooseMainTexFile([{path:'chapter.tex',content:'\\section{Text}'},{path:'report.tex',content:'\\documentclass{article}'}])).toBe('report.tex');
 });
@@ -32,4 +32,16 @@ test('stop cancels fallback and a missing PDF is not reported as success',async(
 test('reuses a successful compatible engine without overriding new document requirements',()=>{
   expect(planEngines(source('Hello'),'/main.tex','pdftex',true,'busytex-xetex').engines[0]).toBe('busytex-xetex');
   expect(planEngines(source('\\directlua{print(1)}'),'/main.tex','pdftex',true,'busytex-xetex').engines).toEqual(['busytex-luatex']);
+});
+
+test('a mistake in the text is reported at once instead of being tried on every engine',async()=>{
+  const plan={engines:['busytex-xetex','busytex-luatex'],reason:'source'} as const;
+  for(const log of ['! LaTeX Error: Missing \\begin{document}.','./main.tex:12: Too many }\'s.','! Missing number, treated as zero.']){
+    const compile=jest.fn().mockResolvedValue({status:1,log});await executeEnginePlan({...plan,engines:[...plan.engines]},compile);expect(compile).toHaveBeenCalledTimes(1);
+  }
+});
+test('another engine is tried when TeX asks for one or stops without a reason',async()=>{
+  for(const log of ['! Fatal Package fontspec Error: The fontspec package requires either XeTeX or LuaTeX.','! LaTeX Error: Unicode character 高 (U+9AD8)','engine stopped']){
+    const compile=jest.fn().mockResolvedValue({status:1,log});await executeEnginePlan({engines:['busytex-pdftex','busytex-xetex'],reason:'default'},compile);expect(compile).toHaveBeenCalledTimes(2);
+  }
 });

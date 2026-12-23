@@ -17,12 +17,14 @@ export function planEngines(sources:TexSource[],main:string,preferred:LaTeXEngin
   const source=sources.map(f=>f.content.replace(/(?<!\\)%.*$/gm,'')).join('\n');
   let engines:LaTeXEngine[],reason:EnginePlan['reason']='source';
   if(/\\(?:directlua|latelua)\b|\{(?:luacode|luatexja|luatexja-fontspec)\}/i.test(source))engines=['busytex-luatex'];
-  else if(/xeCJK|\\XeTeX\w*|\{xltxtra\}/i.test(source))engines=['busytex-xetex','xetex'];
+  else if(/xeCJK|\\XeTeX\w*|\{xltxtra\}/i.test(source))engines=['busytex-xetex'];
   else if(/fontspec|unicode-math|ctex|[\u2e80-\u9fff]/i.test(source))engines=['busytex-xetex','busytex-luatex'];
   else {engines=['busytex-pdftex','busytex-xetex','busytex-luatex'];reason='default';}
   if(previous&&engines.includes(previous))engines=[previous,...engines.filter(e=>e!==previous)];
   return {engines,reason};
 }
+// These are the complaints another engine can really answer.
+const wrongEngine=(log:string)=>/requires? (?:either |the )?(?:Xe|Lua|pdf)(?:La)?TeX|cannot-use-pdftex|(?:run|compiled?|used?|works?) (?:only )?(?:with|under) (?:either )?(?:Xe|Lua|pdf)(?:La)?TeX|Unicode character|not set up for use with LaTeX|Undefined control sequence[^\n]*\n[^\n]*\\(?:XeTeX|directlua|pdf[a-z]+|setmainfont)/i.test(log);
 export const isSourceError=(log:string)=>/Undefined control sequence|Missing \$ inserted|Runaway argument|File ended while scanning|Extra }, or forgotten|Emergency stop.*missing|I can't find file|LaTeX Error: File [`'][^\n]+not found/i.test(log);
 export async function executeEnginePlan(plan:EnginePlan,compile:(engine:LaTeXEngine)=>Promise<CompileResult>,options:{cancelled?:()=>boolean;onAttempt?:(engine:LaTeXEngine,index:number,total:number)=>void}={}):Promise<CompileResult>{
   const attempts:{engine:string;status:number;durationMs:number}[]=[];
@@ -36,8 +38,9 @@ export async function executeEnginePlan(plan:EnginePlan,compile:(engine:LaTeXEng
     attempts.push({engine,status:result.status,durationMs:Date.now()-started});
     result={...result,engine,attempts:[...attempts]};
     if(result.status===0&&result.pdf?.length)break;
-    // Changing engines cannot repair a missing brace, missing source file or unknown user command.
-    if(isSourceError(result.log))break;
+    // Changing engines cannot repair a mistake in the text; it only delays the
+    // explanation. Try the next one when TeX asks for it, or stopped without a reason.
+    if(!wrongEngine(result.log)&&(isSourceError(result.log)||/^(?:! |[^\n:]{1,200}\.\w+:\d+: )/m.test(result.log)))break;
   }
   const summary=attempts.map(a=>`${engineName(a.engine)}: ${a.status===0?'OK':`failed (${a.status})`}`).join(' → ');
   return {...result,log:`[Aztex ${plan.reason==='manual'?'compiler':'automatic compiler'}: ${summary}]\n${result.log}`};

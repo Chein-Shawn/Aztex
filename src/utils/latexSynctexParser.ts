@@ -24,7 +24,7 @@ interface Box {
 	isVbox: boolean;
 	// Spaces and other marks inside this line of text. A paragraph's own box only
 	// knows where the paragraph ends; these know the line each word came from.
-	marks: { file: string; line: number; x: number }[];
+	marks: { file: string; line: number; x: number; word: boolean }[];
 }
 
 interface Index {
@@ -144,7 +144,12 @@ const buildIndex = (text: string): Index => {
 			const input = mark && inputs.get(mark.tag);
 			if (box && mark && input) {
 				const file = toRootRelative(input);
-				box.marks.push({ file, line: mark.line, x: mark.x * SP_TO_PT });
+				box.marks.push({
+					file,
+					line: mark.line,
+					x: mark.x * SP_TO_PT,
+					word: kind === 'x' || kind === '$',
+				});
 				const key = `${file}:${mark.line}`;
 				if (!byMark.has(key)) byMark.set(key, new Set());
 				byMark.get(key)?.add(box);
@@ -353,11 +358,13 @@ export function parseSynctex(bytes: Uint8Array): SourceMapData {
 			const hit = selectBox(true) ?? selectBox(false);
 			if (!hit) return null;
 
-			const mark = hit.marks.reduce<Box['marks'][number] | null>(
-				(best, item) =>
-					!best || Math.abs(item.x - x) < Math.abs(best.x - x) ? item : best,
-				null,
-			);
+			// A mark sits where a word ends, so the word under the pointer belongs to
+			// the next one. The space filling a paragraph's last line is not a word.
+			const words = hit.marks.some((item) => item.word)
+				? hit.marks.filter((item) => item.word)
+				: hit.marks;
+			const mark =
+				words.find((item) => item.x >= x) ?? words[words.length - 1];
 			if (mark) return { file: mark.file, line: mark.line };
 
 			const line = hit.isVbox ? Math.max(1, hit.line - 1) : hit.line;

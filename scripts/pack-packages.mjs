@@ -36,6 +36,12 @@ for(const tree of TREES){
     if(Object.keys(files).length)bundles.set(`${tree}/${folder}`,files);
   }
 }
+// Fonts and bibliography styles are grouped the same way, one level deeper.
+for(const tree of ['fonts/tfm','fonts/vf','fonts/type1','fonts/enc','fonts/sfd','bibtex/bst']){
+  const base=`/texlive/texmf-dist/${tree}`;if(!FS.analyzePath(base).exists)continue;const groups=new Map();
+  walk(base,(name,full)=>{if(have.has(name))return;const group=full.slice(base.length+1).split('/').slice(0,-1).join('/')||'other';if(!groups.has(group))groups.set(group,{});groups.get(group)[name]=Buffer.from(FS.readFile(full));});
+  for(const [group,files] of groups)bundles.set(`${tree}/${group}`,files);
+}
 const absent=[];
 for(const [folder,names] of Object.entries(MISSING)){
   const files={};

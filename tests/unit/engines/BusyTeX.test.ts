@@ -248,7 +248,7 @@ describe('BusyTeXService', () => {
             expect(latexSourceMapService.loadFromBytes).toHaveBeenCalledWith(synctex);
         });
 
-        it('calls latexSourceMapService.clear on failed compile', async () => {
+        it('keeps the positions of the PDF still on screen after a failed compile', async () => {
             await busyTexService.initialize('busytex-xetex');
             makeRunner().compile.mockResolvedValueOnce({
                 success: false, exitCode: 1, log: 'error', pdf: undefined, synctex: undefined,
@@ -256,7 +256,7 @@ describe('BusyTeXService', () => {
 
             await busyTexService.compile('main.tex', [makeFileNode()]);
 
-            expect(latexSourceMapService.clear).toHaveBeenCalled();
+            expect(latexSourceMapService.clear).not.toHaveBeenCalled();
         });
 
         it('loads cached misses and passes them to the engine', async () => {

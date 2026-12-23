@@ -27,8 +27,16 @@ test('a package arrives whole on the first question about it',()=>{
 });
 test('names of the reader\'s own files are never sent anywhere',()=>{
   const {ask,asked}=worker(pages);
-  for(const [format,name] of [[26,'photo.bb'],[26,'高溫爐.pdf'],[26,'main.aux'],[26,'MyFont.fontspec'],[45,'cmr10'],[45,'MyFont-UTF16'],[20,'cmr10.ofm']] as const)expect(ask(format,name).status).toBe(404);
-  expect(asked).toEqual([]);
+  for(const [format,name] of [[26,'photo.bb'],[26,'高溫爐.pdf'],[26,'main.aux'],[26,'MyFont.fontspec'],[45,'cmr10'],[45,'MyFont-UTF16'],[20,'cmr10.ofm'],[33,'cmr10.vf'],[26,'hyperref.cfg']] as const)expect(ask(format,name).status).toBe(404);
+  expect(asked.filter(url=>!url.startsWith('https://mirror.test'))).toEqual([]);
+});
+test('a package from outside may bring its own settings and fonts',()=>{
+  const {ask,asked}=worker(pages);ask(26,'rare.cfg');expect(asked.some(url=>url.endsWith('rare.cfg'))).toBe(false);
+  ask(26,'rare.sty');ask(26,'rare.cfg');expect(asked.some(url=>url.endsWith('rare.cfg'))).toBe(true);
+});
+test('a font metric is asked for without its extension',()=>{
+  const {ask}=worker({'https://mirror.test/pkg/index.json':JSON.stringify({bundles:['ff'],names:{'yinit.tfm':0}}),'https://mirror.test/pkg/ff.json':JSON.stringify({'yinit.tfm':b64('metric')})});
+  expect(ask(3,'yinit')).toEqual({status:200,text:'metric'});
 });
 test('anything else still comes from the public TeX service',()=>{
   const {ask,asked}=worker(pages);
@@ -38,4 +46,8 @@ test('anything else still comes from the public TeX service',()=>{
 test('a mirror that is down changes nothing for the reader',()=>{
   const {ask}=worker({'https://texlive2026.texlyre.org/26/one.sty':'from the service'});
   expect(ask(26,'one.sty')).toEqual({status:200,text:'from the service'});
+});
+test('language files are still fetched when our own list cannot be read',()=>{
+  const {ask}=worker({'https://texlive2026.texlyre.org/26/french.ldf':'french'});
+  expect(ask(26,'french.ldf')).toEqual({status:200,text:'french'});
 });

@@ -10,15 +10,16 @@
   const mirror=self.AZTEX_ENGINE_MIRROR,Native=self.XMLHttpRequest;
   if(!mirror?.packages||!Native)return;
   // Files TeX writes itself or probes beside a picture or font. No package has them.
-  const OWN=/\.(?:aux|out|toc|lof|lot|bbl|blg|idx|ind|nav|snm|vrb|bcf|run\.xml|rty|bb|xbb|bbx\.lock|fontspec|synctex|log)$/i;
-  const LOCAL=new Set(['natbib.cfg','hyperref.cfg','gettitlestring.cfg','rerunfilecheck.cfg','graphics.cfg.local','xeCJK.cfg.local']);
-  const TEXT=26,OFM=20,CID=45,CMAP=39;
+  const OWN=/\.(?:aux|out|toc|lof|lot|bbl|blg|idx|ind|nav|snm|vrb|bcf|run\.xml|rty|bb|xbb|fontspec|synctex|log)$/i;
+  // Files TeX merely looks for. Known packages arrive with all of theirs, so these
+  // are asked outside only once a package has come from outside, or when our own
+  // list could not be read and so cannot tell.
+  const OPTIONAL=/\.(?:cfg|dfu|clo|ldf|vf|ofm|ovf)$/i,TFM=3,CID=45,CMAP=39;
+  let outside=false;
   const absent=(format,name)=>{
-    if(/[^\x20-\x7e]/.test(name))return true;
-    if(format===TEXT)return OWN.test(name)||LOCAL.has(name);
-    // Classic and Latin Modern fonts have neither Omega metrics nor CJK maps.
-    if(format===OFM||format===CID||format===CMAP)return /^(?:cm|ec|tc|lm|ms[ab]m|eu[fsre]|rm-|cs-|qx-|ts1|t1)/.test(name)||/-(?:UTF16|UCS2)$/.test(name)&&!/^Adobe-/.test(name);
-    return false;
+    if(/[^\x20-\x7e]/.test(name)||OWN.test(name))return true;
+    if((format===CID||format===CMAP)&&!/^(?:Uni|Adobe-|GB|B5|ETen|ETHK|HK|CNS|KSC|EUC|Ext|Add|Identity|H$|V$|9|8|7)/.test(name))return true;
+    return !outside&&Boolean(index)&&!Object.hasOwn(index.names,name)&&OPTIONAL.test(name);
   };
   const ask=id=>{
     const request=new Native();request.open('GET',`${mirror.base}/pkg/${id}.json`,false);request.send(null);
@@ -42,17 +43,19 @@
       const question=rest[0]===false&&method==='GET'&&/^https?:\/\/[^/]*texlive[^/]*\/(\d+)\/([^/?#]+)$/.exec(url);
       if(question){
         const format=Number(question[1]),name=decodeURIComponent(question[2]);
-        if(absent(format,name))this.answer={status:404,body:new ArrayBuffer(0)};
-        else if(format===TEXT){const bytes=find(name);if(bytes)this.answer={status:200,body:bytes.slice().buffer};}
+        const bytes=OWN.test(name)?undefined:find(format===TFM&&!name.includes('.')?`${name}.tfm`:name);
+        if(bytes)this.answer={status:200,body:bytes.slice().buffer};
+        else if(absent(format,name))this.answer={status:404,body:new ArrayBuffer(0)};
+        this.package=/\.(?:sty|cls|tex)$/i.test(name)||format===TFM;
       }
       if(!this.answer)super.open(method,url,...rest);
     }
     // Setting these on a request that was never opened is not allowed.
-    set timeout(value){if(!this.answer)super.timeout=value;}
+    set timeout(value){if(!this.answer)super.timeout=Math.min(value,12000);}
     get timeout(){return super.timeout;}
     set responseType(value){if(!this.answer)super.responseType=value;}
     get responseType(){return super.responseType;}
-    send(body){if(!this.answer)super.send(body);}
+    send(body){if(this.answer)return;super.send(body);if(this.package&&super.status===200)outside=true;}
     get status(){return this.answer?this.answer.status:super.status;}
     get response(){return this.answer?this.answer.body:super.response;}
   };
