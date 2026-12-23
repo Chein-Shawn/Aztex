@@ -50,3 +50,4 @@ src/plugins/
 *.sw?
 public/downloads/
 src/__qa/
+cloud/engine/public/

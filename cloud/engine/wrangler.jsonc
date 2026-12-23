@@ -1,0 +1,10 @@
+{
+  // Static, public TeX engine files. No code, no reports, no personal data.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "aztex-engine",
+  "account_id": "a6d2e32cf23669922ba2aa7c65ecb47d",
+  "compatibility_date": "2026-12-19",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {"directory": "./public"}
+}

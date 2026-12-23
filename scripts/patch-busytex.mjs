@@ -1,4 +1,5 @@
 // Reproducible patch to shipped AGPL BusyTeX; fail on an incompatible upstream update.
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 const target='public/core/busytex/busytex_pipeline.js';
 let source=await fs.readFile(target,'utf8');
@@ -15,4 +16,22 @@ if(!source.includes('Aztex incremental pipeline v1')){
   source+='\n'+await fs.readFile('src/extensions/texlyre-busytex/incremental-pipeline.js','utf8');
   await fs.writeFile(target,source);
 }
-console.log('BusyTeX incremental pipeline ready.');
+if(!source.includes('aztexImportScript')){
+  const before='return Promise.resolve(self.importScripts(src));';
+  if(!source.includes(before))throw new Error('BusyTeX changed; review the engine mirror patch before building.');
+  source=source.replace(before,'return self.aztexImportScript ? self.aztexImportScript(src) : Promise.resolve(self.importScripts(src));');
+  await fs.writeFile(target,source);
+}
+// Put the faster download source in front of the worker, replacing any earlier one.
+const START='/* aztex-engine-mirror:start */',END='/* aztex-engine-mirror:end */\n',workerPath='public/core/busytex/busytex_worker.js';
+let worker=await fs.readFile(workerPath,'utf8');
+if(worker.startsWith(START))worker=worker.slice(worker.indexOf(END)+END.length);
+const manifest=JSON.parse(await fs.readFile('cloud/engine/manifest.json','utf8'));
+// Pieces from another engine version would make the first compile fail oddly.
+for(const [name,file] of Object.entries(manifest.files)){
+  const hash=crypto.createHash('sha256').update(await fs.readFile(`public/core/busytex/${name}`)).digest('hex');
+  if(hash!==file.sha256)throw new Error(`${name} differs from the published engine. Run scripts/publish-engine.mjs --deploy and commit cloud/engine/manifest.json.`);
+  delete file.sha256;
+}
+await fs.writeFile(workerPath,`${START}self.AZTEX_ENGINE_MIRROR=${JSON.stringify(manifest)};\n${await fs.readFile('src/extensions/texlyre-busytex/engine-mirror.js','utf8')}${END}${worker}`);
+console.log('BusyTeX incremental pipeline and engine mirror ready.');

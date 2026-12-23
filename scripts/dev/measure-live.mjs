@@ -1,6 +1,7 @@
 // Measures what a first-time visitor waits for, in a fresh Chrome profile.
 // Usage: node scripts/dev/measure-live.mjs <template-index> <runs> [base-url]
 // REPEAT=1 also times compiling again; PDF_LIMIT is the longest wait in ms.
+// CHROME_FLAGS passes one extra flag, for example to make a host unreachable.
 // Every run starts with empty caches; nothing touches the everyday Chrome.
 import {spawn} from 'node:child_process';
 import fs from 'node:fs/promises';
@@ -23,15 +24,15 @@ async function connect(port){
 }
 async function measure(run){
   const profile=await fs.mkdtemp(path.join(os.tmpdir(),'aztex-measure-')),port=9400+run;
-  const chrome=spawn(CHROME,['--headless=new',`--remote-debugging-port=${port}`,`--user-data-dir=${profile}`,'--no-first-run','--window-size=1600,1000','about:blank'],{stdio:'ignore'});
+  const chrome=spawn(CHROME,['--headless=new',`--remote-debugging-port=${port}`,`--user-data-dir=${profile}`,'--no-first-run','--window-size=1600,1000',...(process.env.CHROME_FLAGS?[process.env.CHROME_FLAGS]:[]),'about:blank'],{stdio:'ignore'});
   try{
     const socket=new WebSocket(await connect(port));await new Promise(resolve=>{socket.onopen=resolve;});
-    let id=0,bytes=0;const log=[];const waiting=new Map();
+    let id=0,bytes=0;const log=[],sessions=[];let blocked=false;const waiting=new Map();
     socket.onmessage=event=>{
       const message=JSON.parse(event.data);
       if(message.id)waiting.get(message.id)?.(message);
       if(message.method==='Runtime.exceptionThrown'||message.method==='Log.entryAdded')log.push(JSON.stringify(message.params.entry?.text||message.params.exceptionDetails?.exception?.description||'').slice(0,200));
-      if(message.method==='Target.attachedToTarget'){for(const method of ['Network.enable','Runtime.enable','Runtime.runIfWaitingForDebugger'])socket.send(JSON.stringify({id:++id,sessionId:message.params.sessionId,method}));}
+      if(message.method==='Target.attachedToTarget'){sessions.push(message.params.sessionId);if(blocked)socket.send(JSON.stringify({id:++id,sessionId:message.params.sessionId,method:'Network.emulateNetworkConditions',params:{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0}}));for(const method of ['Network.enable','Runtime.enable','Runtime.runIfWaitingForDebugger'])socket.send(JSON.stringify({id:++id,sessionId:message.params.sessionId,method}));}
       if(message.method==='Network.loadingFinished')bytes+=message.params.encodedDataLength||0;
     };
     const send=(method,params={})=>new Promise(resolve=>{waiting.set(++id,resolve);socket.send(JSON.stringify({id,method,params}));});
@@ -69,9 +70,19 @@ async function measure(run){
       await send('Input.insertText',{text:'Measured text. '});await sleep(300);
       if(await run_("document.querySelector('.cm-content').innerText.length")>length)edited=await again();
     }
+    // Come back later with no network: the report must still compile.
+    let offlineMs=null;
+    if(pdf&&process.env.OFFLINE){
+      await sleep(3000);await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+      blocked=true;for(const session of sessions)socket.send(JSON.stringify({id:++id,sessionId:session,method:'Network.emulateNetworkConditions',params:{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0}}));
+      const start=Date.now();await run_("window.__compile=0;document.querySelectorAll('.pdfViewer .page canvas, .renderer-page canvas').forEach(c=>c.remove());location.reload()");
+      await sleep(1000);await until("document.readyState==='complete'",20000);
+      if(!await until('window.__compile||0',15000))await run_("document.dispatchEvent(new CustomEvent('trigger-compile',{detail:{queue:true}}))");
+      const done=await until(painted,60000);offlineMs=done?done-start:null;
+    }
     const run_final=await run_("window.__compile||0"),screen=await run_("document.body.innerText.slice(0,1500)");if(process.env.DEBUG)console.error(screen.slice(-500),log,await run_('[window.__engine,window.__engineAt,crossOriginIsolated]'));
     socket.close();
-    return {template:Number(index),run,homeUsableMs:usable-opened,editableMs:editable?editable-chose:null,firstPdfAfterChoosingMs:pdf?pdf-chose:null,compileToPdfMs:pdf?pdf-compile:null,repeatUnchangedMs:unchanged,repeatEditedMs:edited,homeMB:+(homeBytes/1e6).toFixed(1),editorMB:+(editorBytes/1e6).toFixed(1),compiles:run_final,totalMB:+(bytes/1e6).toFixed(1)};
+    return {template:Number(index),run,homeUsableMs:usable-opened,editableMs:editable?editable-chose:null,firstPdfAfterChoosingMs:pdf?pdf-chose:null,compileToPdfMs:pdf?pdf-compile:null,repeatUnchangedMs:unchanged,repeatEditedMs:edited,...(process.env.OFFLINE?{engineOfflineMs:offlineMs}:{}),homeMB:+(homeBytes/1e6).toFixed(1),editorMB:+(editorBytes/1e6).toFixed(1),compiles:run_final,totalMB:+(bytes/1e6).toFixed(1)};
   }finally{chrome.kill();await sleep(500);await fs.rm(profile,{recursive:true,force:true,maxRetries:5,retryDelay:300}).catch(()=>{});}
 }
 for(let run=1;run<=Number(runs);run++)console.log(JSON.stringify(await measure(run)));
