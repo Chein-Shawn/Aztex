@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { createNamedLogger } from '@/logging';
+import { collabService } from '../services/CollabService';
 import { fileStoreService } from '../services/FileStoreService';
 import { latexSourceMapService } from '../services/LaTeXSourceMapService';
 import { typstSourceMapService } from '../services/TypstSourceMapService';
@@ -48,7 +49,7 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 	const [reverseClickMode, setReverseClickMode] =
 		useState<SourceMapClickMode>('double');
 	const [forwardClickMode, setForwardClickMode] =
-		useState<SourceMapClickMode>('double');
+		useState<SourceMapClickMode>('single');
 	const [showFloatingButtons, setShowFloatingButtons] = useState(false);
 	const [reverseClickEnabled, setReverseClickEnabled] = useState(true);
 	const [forwardClickEnabled, setForwardClickEnabled] = useState(true);
@@ -80,7 +81,7 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 			id: 'sourcemap-forward-click-mode',
 			category: 'UI',
 			subcategory: 'Source Map',
-			defaultValue: 'double',
+			defaultValue: 'single',
 		});
 		registerProperty({
 			id: 'sourcemap-show-floating-buttons',
@@ -257,6 +258,48 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 					.replace(/^\/+/, '')
 					.replace(/[^/]*$/, '');
 				const candidates = allFiles.filter((file) => !file.isDeleted);
+
+				// The reference list is written by BibTeX; go to where the report asks for it.
+				if (/\.bbl$/i.test(normalized)) {
+					const main = await fileStoreService.getFileByPath(
+						service.getMainFilePath?.() ?? '',
+						false,
+					);
+					const live = main?.documentId
+						? collabService
+								.getDocContainer(
+									fileStoreService.getCurrentProjectId(),
+									`yjs_${main.documentId}`,
+								)
+								?.doc.getText('codemirror')
+								.toString()
+						: undefined;
+					const text =
+						live ??
+						(typeof main?.content === 'string'
+							? main.content
+							: main?.content
+								? new TextDecoder().decode(main.content as ArrayBuffer)
+								: '');
+					const line = text
+						.split('\n')
+						.findIndex((row) =>
+							/^[^%]*\\(?:bibliography\s*\{|printbibliography)/.test(row),
+						);
+					if (!main || line < 0) return;
+					document.dispatchEvent(
+						new CustomEvent('navigate-to-compiled-file', {
+							detail: { filePath: main.path },
+						}),
+					);
+					gotoEditor(
+						main.documentId
+							? { kind: 'document', documentId: main.documentId }
+							: { kind: 'file', fileId: main.id },
+						{ line: line + 1 },
+					);
+					return;
+				}
 
 				const targetFile =
 					candidates.find((file) => file.path === `/${mainDir}${normalized}`) ??

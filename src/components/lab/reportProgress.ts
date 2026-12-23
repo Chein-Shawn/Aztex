@@ -1,4 +1,6 @@
 import {CloudError} from './cloudRuntime';
+import engine from '../../../cloud/engine/host.json';
+import published from '../../../cloud/engine/templates.json';
 export type SetupStage='verify'|'inspect'|'lock'|'template'|'unpack'|'local'|'restore'|'download'|'upload'|'backup'|'finish';
 export interface ReportProgress {stage:SetupStage;completed?:number;total?:number;loadedBytes?:number;totalBytes?:number;file?:string;firstOpening?:boolean;message?:string;}
 export const setupSteps=[
@@ -19,10 +21,20 @@ export async function waitForLocalStorage<T>(task:Promise<T>,timeoutMs=30000):Pr
   finally{clearTimeout(timer);}
 }
 
+// Large templates come from the faster host first; the site's own copy is the fallback.
+export async function fetchTemplate(template:string,onProgress?:ReportProgressListener):Promise<Uint8Array>{
+  const expected=(published as Record<string,string>)[template];
+  if(expected)try{
+    const bytes=await downloadTemplate(`${engine.base}/tpl/${expected}.zip`,onProgress,20000);
+    const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as Uint8Array<ArrayBuffer>))].map(value=>value.toString(16).padStart(2,'0')).join('');
+    if(hash===expected)return bytes;
+  }catch{/* The copy below works without the faster host. */}
+  return downloadTemplate(`${__BASE_PATH__}/templates/${template}.zip`,onProgress);
+}
 // Report actual downloaded bytes; the timer detects a stalled connection, not a slow but progressing one.
-export async function downloadTemplate(url:string,onProgress?:ReportProgressListener):Promise<Uint8Array>{
+export async function downloadTemplate(url:string,onProgress?:ReportProgressListener,stalledMs=60000):Promise<Uint8Array>{
   const controller=new AbortController();let timer:ReturnType<typeof setTimeout>;
-  const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(new Error('Template download stalled for one minute. Check your connection and retry.')),60000);};
+  const reset=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(new Error('Template download stalled for one minute. Check your connection and retry.')),stalledMs);};
   reset();
   try{
     const response=await fetch(url,{signal:controller.signal});

@@ -331,7 +331,11 @@ const EditorContent: React.FC<{
 						: forwardClickMode === 'double'
 							? 2
 							: 3;
-				if (clickCount >= required) handleForwardSyncRef.current();
+				// Dragging over text to select it also ends in a click.
+				const selecting =
+					forwardClickMode === 'single' &&
+					!viewRef.current?.state.selection.main.empty;
+				if (clickCount >= required && !selecting) handleForwardSyncRef.current();
 				clickCount = 0;
 			}, 300);
 		};

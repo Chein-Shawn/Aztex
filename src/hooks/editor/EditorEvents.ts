@@ -10,6 +10,7 @@ import {
 	replaceReviewTags,
 	resolveAllReviews,
 } from '../../extensions/codemirror/ReviewExtension';
+import { jumpTo } from '../../extensions/codemirror/JumpFlash';
 import { locateAnnotationTags } from '../../utils/annotationTagUtils';
 
 const moduleLog = createNamedLogger('EditorEvents');
@@ -216,18 +217,16 @@ export const registerEditorEventHandlers = (
 			const view = viewRef.current;
 			const doc = view.state.doc;
 
-			if (tabId) {
+			if (tabId || fileId || eventDocId) {
 				const isTargetFile =
 					isEditingFile && fileId && currentFileId === fileId;
 				const isTargetDoc =
 					!isEditingFile && eventDocId && documentId === eventDocId;
 
 				if (!isTargetFile && !isTargetDoc) return;
-			} else if (isEditingFile) {
-				if (fileId && currentFileId && currentFileId !== fileId) return;
-			} else if (eventDocId && documentId && eventDocId !== documentId) {
-				return;
 			}
+			// Tells the sender that an open editor has taken the jump.
+			event.preventDefault();
 
 			if (line && line > 0) {
 				if (line > doc.lines && attempt < 40) {
@@ -244,12 +243,7 @@ export const registerEditorEventHandlers = (
 				const lineNumber = Math.max(1, Math.min(line, doc.lines)) - 1;
 				const linePos = doc.line(lineNumber + 1).from;
 
-				view.dispatch({
-					selection: { anchor: linePos, head: linePos },
-					effects: [CMEditorView.scrollIntoView(linePos, { y: 'center' })],
-				});
-
-				view.focus();
+				jumpTo(view as CMEditorView, linePos);
 			}
 		} catch (error) {
 			moduleLog.error('Error in Codemirror line navigation:', error);
@@ -276,18 +270,16 @@ export const registerEditorEventHandlers = (
 			const view = viewRef.current;
 			const doc = view.state.doc;
 
-			if (tabId) {
+			if (tabId || fileId || eventDocId) {
 				const isTargetFile =
 					isEditingFile && fileId && currentFileId === fileId;
 				const isTargetDoc =
 					!isEditingFile && eventDocId && documentId === eventDocId;
 
 				if (!isTargetFile && !isTargetDoc) return;
-			} else if (isEditingFile) {
-				if (fileId && currentFileId && currentFileId !== fileId) return;
-			} else if (eventDocId && documentId && eventDocId !== documentId) {
-				return;
 			}
+			// Tells the sender that an open editor has taken the jump.
+			event.preventDefault();
 
 			if (position !== undefined && position >= 0) {
 				const validPosition = Math.max(0, Math.min(position, doc.length));

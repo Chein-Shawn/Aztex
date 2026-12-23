@@ -22,6 +22,14 @@ if(!source.includes('aztexImportScript')){
   source=source.replace(before,'return self.aztexImportScript ? self.aztexImportScript(src) : Promise.resolve(self.importScripts(src));');
   await fs.writeFile(target,source);
 }
+// The default squeezes pictures as hard as possible: half a minute for a report
+// with large photos, against four seconds here for a file about a fifth larger.
+if(!source.includes("['xdvipdfmx', '-z', '2']")){
+  const before="['xdvipdfmx'].concat(verbose_args_for('xdvipdfmx'))";
+  if(!source.includes(before))throw new Error('BusyTeX changed; review the PDF compression patch before building.');
+  source=source.replace(before,"['xdvipdfmx', '-z', '2'].concat(verbose_args_for('xdvipdfmx'))");
+  await fs.writeFile(target,source);
+}
 // Put the faster download source in front of the worker, replacing any earlier one.
 const START='/* aztex-engine-mirror:start */',END='/* aztex-engine-mirror:end */\n',workerPath='public/core/busytex/busytex_worker.js';
 let worker=await fs.readFile(workerPath,'utf8');
@@ -33,5 +41,6 @@ for(const [name,file] of Object.entries(manifest.files)){
   if(hash!==file.sha256)throw new Error(`${name} differs from the published engine. Run scripts/publish-engine.mjs --deploy and commit cloud/engine/manifest.json.`);
   delete file.sha256;
 }
-await fs.writeFile(workerPath,`${START}self.AZTEX_ENGINE_MIRROR=${JSON.stringify(manifest)};\n${await fs.readFile('src/extensions/texlyre-busytex/engine-mirror.js','utf8')}${END}${worker}`);
+manifest.packages=JSON.parse(await fs.readFile('cloud/engine/packages.json','utf8')).index;
+await fs.writeFile(workerPath,`${START}self.AZTEX_ENGINE_MIRROR=${JSON.stringify(manifest)};\n${await fs.readFile('src/extensions/texlyre-busytex/engine-mirror.js','utf8')}${await fs.readFile('src/extensions/texlyre-busytex/package-source.js','utf8')}${END}${worker}`);
 console.log('BusyTeX incremental pipeline and engine mirror ready.');

@@ -607,6 +607,23 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 			const pdfViewer = pdfViewerRef.current;
 			if (!pdfViewer) return;
 			renderHighlight(pdfViewer, highlight);
+			if (!highlight) return;
+			// The page comes into view first; a page not drawn yet has no frame until it is.
+			const timer = setTimeout(() => {
+				const frame = pdfViewer.viewer?.querySelector(
+					'.renderer-page-highlight',
+				);
+				const box = frame?.getBoundingClientRect();
+				const view = pdfViewer.container?.getBoundingClientRect();
+				if (box && view && (box.top < view.top + 24 || box.bottom > view.bottom - 24))
+					frame.scrollIntoView({
+						block: 'center',
+						behavior: matchMedia('(prefers-reduced-motion: reduce)').matches
+							? 'auto'
+							: 'smooth',
+					});
+			}, 120);
+			return () => clearTimeout(timer);
 		}, [highlight]);
 
 		useEffect(() => {

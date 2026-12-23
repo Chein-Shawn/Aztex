@@ -27,6 +27,10 @@ import {
 } from '../utils/urlUtils';
 import { popoutViewerService } from '../services/PopoutViewerService';
 import { compileResultService } from '../services/CompileResultService';
+import { fileStoreService } from '../services/FileStoreService';
+import { filePathCacheService } from '../services/FilePathCacheService';
+import { readLastPdf } from '../services/LastPdfService';
+import { latexSourceMapService } from '../services/LaTeXSourceMapService';
 
 const moduleLog = createNamedLogger('LaTeXContext');
 
@@ -52,9 +56,32 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		'idle' | 'success' | 'error'
 	>('idle');
 	const [activeCompiler, setActiveCompiler] = useState<string | null>(null);
+	// A PDF from an earlier visit, shown until this visit's compile confirms or replaces it.
+	const [restored, setRestored] = useState(false);
+	const shownPdfRef = useRef<Uint8Array | null>(null);
+	shownPdfRef.current = compiledPdf;
+	const restoredProjectRef = useRef<string | null>(null);
 	const compileInProgressRef = useRef(false);
 	const requestRef = useRef(0);
   useEffect(()=>()=>{requestRef.current++;compileInProgressRef.current=false;latexService.stopCompilation();},[]);
+
+	useEffect(() => {
+		const project = fileStoreService.getCurrentProjectId() || null;
+		if (!project || !fileTree.length || restoredProjectRef.current === project) return;
+		restoredProjectRef.current = project;
+		setCompiledPdf(null);
+		setRestored(false);
+		latexSourceMapService.clear();
+		void readLastPdf().then((last) => {
+			if (!last || shownPdfRef.current || fileStoreService.getCurrentProjectId() !== project) return;
+			setCompiledPdf(last.content);
+			setRestored(true);
+			setCurrentView('output');
+			setActiveCompiler('latex');
+			filePathCacheService.setMainFilePath(last.main);
+			if (last.positions?.length) latexSourceMapService.loadFromBytes(last.positions);
+		});
+	}, [fileTree]);
 
 	const latexEngine =
 		(getSetting('latex-engine')?.value as LaTeXEngine) ?? 'pdftex';
@@ -145,7 +172,8 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			if (result.status === 0 && result.pdf) {
 				switch (format) {
 					case 'pdf': {
-						setCompiledPdf(result.pdf);
+						setRestored(false);
+						if(!result.unchanged||shownPdfRef.current?.length!==result.pdf.length)setCompiledPdf(result.pdf);
 						setCurrentView('output');
 						setLogIndicator('success');
 						const fileName =
@@ -338,7 +366,8 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			if (result.status === 0 && result.pdf) {
 				switch (format) {
 					case 'pdf': {
-						setCompiledPdf(result.pdf);
+						setRestored(false);
+						if(!result.unchanged||shownPdfRef.current?.length!==result.pdf.length)setCompiledPdf(result.pdf);
 						setCurrentView('output');
 						setLogIndicator('success');
 						const fileName =
@@ -420,6 +449,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 				setIsExporting,
 				compileError,
 				compiledPdf,
+				restored,
 				compiledCanvas,
 				compileLog,
 				currentFormat,

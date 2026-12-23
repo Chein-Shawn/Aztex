@@ -10,7 +10,8 @@ interface GotoOptions {
 	tabId?: string;
 }
 
-function dispatchGoto(target: EditorTarget | null, opts: GotoOptions): void {
+// Returns whether an open editor took the jump.
+function dispatchGoto(target: EditorTarget | null, opts: GotoOptions): boolean {
 	const detail = {
 		...opts,
 		fileId: target?.kind === 'file' ? target.fileId : undefined,
@@ -22,45 +23,58 @@ function dispatchGoto(target: EditorTarget | null, opts: GotoOptions): void {
 			? 'codemirror-goto-char'
 			: 'codemirror-goto-line';
 
-	document.dispatchEvent(new CustomEvent(eventName, { detail }));
+	return !document.dispatchEvent(
+		new CustomEvent(eventName, { detail, cancelable: true }),
+	);
 }
 
+let stopWaiting: (() => void) | undefined;
+
+// Jumps in the editor that shows the target. When that file is still being
+// opened, the jump waits for it instead of being lost.
 export function gotoEditor(
 	target: EditorTarget | null,
 	opts: GotoOptions,
 	options?: { waitForReady?: boolean; timeoutMs?: number },
 ): void {
-	if (!options?.waitForReady || !target) {
+	stopWaiting?.();
+	if (!target) {
 		dispatchGoto(target, opts);
 		return;
 	}
+	if (!options?.waitForReady && dispatchGoto(target, opts)) return;
 
-	const matches = (detail: {
-		fileId?: string;
-		documentId?: string;
-		isEditingFile: boolean;
-	}) =>
-		target.kind === 'file'
-			? detail.isEditingFile && detail.fileId === target.fileId
-			: !detail.isEditingFile && detail.documentId === target.documentId;
-
-	const handler = (e: Event) => {
-		if (!matches((e as CustomEvent).detail)) return;
-		cleanup();
-		dispatchGoto(target, opts);
+	// A shared document has its text only once it is synchronised.
+	const ready =
+		target.kind === 'document' ? 'editor-ready-yjs' : 'editor-ready';
+	let settle: ReturnType<typeof setTimeout> | undefined;
+	const handler = (event: Event) => {
+		const detail = (event as CustomEvent).detail;
+		if (
+			target.kind === 'file'
+				? !detail.isEditingFile || detail.fileId !== target.fileId
+				: detail.isEditingFile || detail.documentId !== target.documentId
+		)
+			return;
+		stop();
+		// Opening a tab also restores its old cursor; the jump comes after that.
+		settle = setTimeout(() => dispatchGoto(target, opts), 80);
 	};
-
 	const fallback = setTimeout(() => {
-		cleanup();
+		stop();
 		dispatchGoto(target, opts);
-	}, options.timeoutMs ?? 3000);
-
-	const cleanup = () => {
-		document.removeEventListener('editor-ready', handler);
+	}, options?.timeoutMs ?? 5000);
+	const stop = () => {
+		document.removeEventListener(ready, handler);
 		clearTimeout(fallback);
+		if (stopWaiting === cancel) stopWaiting = undefined;
 	};
-
-	document.addEventListener('editor-ready', handler);
+	const cancel = () => {
+		stop();
+		clearTimeout(settle);
+	};
+	stopWaiting = cancel;
+	document.addEventListener(ready, handler);
 }
 
 export function clickWhenReady(

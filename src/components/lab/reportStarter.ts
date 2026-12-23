@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 import { IndexeddbPersistence } from 'y-indexeddb';
 import { fileStoreService } from '../../services/FileStoreService';
 import JSZip from 'jszip';
-import {downloadTemplate,waitForLocalStorage,type ReportProgressListener} from './reportProgress';
+import {fetchTemplate,waitForLocalStorage,type ReportProgressListener} from './reportProgress';
 
 export const REPORT_STARTER = String.raw`\documentclass[11pt,a4paper]{article}
 \usepackage[margin=2.5cm]{geometry}
@@ -42,7 +42,7 @@ export async function seedReport(docUrl: string,onProgress?:ReportProgressListen
     if ((data.get('documents') as unknown[] | undefined)?.length) return;
     await fileStoreService.initialize(docUrl);
     onProgress?.({stage:'template',loadedBytes:0});
-    const archiveBytes=await downloadTemplate(`${__BASE_PATH__}/templates/${template}.zip`,onProgress);
+    const archiveBytes=await fetchTemplate(template,onProgress);
     onProgress?.({stage:'unpack'});
     const archive = await JSZip.loadAsync(archiveBytes);
     const source = await archive.file('main.tex')?.async('string');

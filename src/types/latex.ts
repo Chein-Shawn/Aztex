@@ -34,6 +34,7 @@ export interface LaTeXContextType {
 	setIsExporting: (value: boolean) => void;
 	compileError: string | null;
 	compiledPdf: Uint8Array | null;
+	restored: boolean;
 	compiledCanvas: Uint8Array | null;
 	clearCache: () => Promise<void>;
 	compileWithClearCache: (

@@ -19,9 +19,9 @@ tex = tex.replace(/\\begin\{center\}[\s\S]*?\\end\{center\}/,String.raw`\begin{c
 tex = tex.replace(/\\includegraphics\[[^\]]*\]\{image_(?:7|11)\.png\}/g, String.raw`\fbox{\parbox[c][4cm][c]{0.85\linewidth}{\centering 樣品照片（請自行加入）}}`);
 tex = tex.replace(/(2d_\{hkl\}\\sin\\theta=n\\lambda\.[\s\S]*?\\\])\s*\\end\{itemize\}/,'$1');
 for (const name of ['image_7.png','image_11.png']) await fs.rm(path.join(output,name),{force:true});
-tex = tex.replace(/\\setCJKmainfont[^\n]+/,String.raw`\setCJKmainfont[Path=fonts/,AutoFakeBold=2,AutoFakeSlant=0.2]{NotoSerifCJKtc-Regular.otf}`)
- .replace(/\\setCJKsansfont[^\n]+/,String.raw`\setCJKsansfont[Path=fonts/,AutoFakeBold=2]{NotoSansCJKtc-Regular.otf}`)
- .replace(/\\setCJKmonofont[^\n]+/,String.raw`\setCJKmonofont[Path=fonts/]{NotoSansMonoCJKtc-Regular.otf}`);
+tex = tex.replace(/\\setCJKmainfont[^\n]+/,String.raw`\setCJKmainfont[Path=fonts/,AutoFakeBold=2,AutoFakeSlant=0.2]{NotoSerifTC-Regular.otf}`)
+ .replace(/\\setCJKsansfont[^\n]+/,String.raw`\setCJKsansfont[Path=fonts/,AutoFakeBold=2]{NotoSansTC-Regular.otf}`)
+ .replace(/\\setCJKmonofont[^\n]+/,String.raw`\setCJKmonofont[Path=fonts/]{NotoSansTC-Regular.otf}`);
 tex = tex.replace('\\begin{document}',String.raw`\hypersetup{pdfauthor={},pdfsubject={Anonymized educational report example}}
 \begin{document}`);
 if (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?:[BRDbrd]\d{8})|\/Users\//.test(tex)) throw new Error('Potential identity/path found; inspect before continuing');
@@ -69,7 +69,7 @@ for(const ref of new Set(refs)) {
 }
 await fs.writeFile(path.join(output,'TEMPLATE-NOTES.txt'), 'Report example supplied by the user. The cover portrait with faces already covered by opaque red marks is retained at the user\'s explicit request. Group identifiers and experiment dates replaced by placeholders. Two sample photos with class/group labels replaced by neutral LaTeX placeholders. Image EXIF/text metadata removed losslessly. Original PDF, logs, aux/synctex and unused files excluded. One unmatched itemize terminator repaired for compilation. Scientific content is retained as an example, not independently validated. Fill in your own results before submitting.\n');
 files.push('TEMPLATE-NOTES.txt');
-await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify({name:'高溫超導與交流磁化率實驗',engine:'xetex',files:[...files,'fonts/NotoSerifCJKtc-Regular.otf','fonts/NotoSansCJKtc-Regular.otf','fonts/NotoSansMonoCJKtc-Regular.otf','fonts/OFL.txt']},null,2));
+await fs.writeFile(path.join(output,'manifest.json'),JSON.stringify({name:'高溫超導與交流磁化率實驗',engine:'xetex',files:[...files,'fonts/NotoSerifTC-Regular.otf','fonts/NotoSansTC-Regular.otf','fonts/OFL.txt']},null,2));
 const qa=path.resolve('public/__qa');
 await fs.mkdir(qa,{recursive:true});
 const imgs=files.filter(name=>/\.(png|jpe?g)$/i.test(name));

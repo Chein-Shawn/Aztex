@@ -1,0 +1,59 @@
+// Bundles LaTeX packages that are not preloaded, one file per package folder,
+// so that using a package costs one request instead of one per file.
+//   node scripts/pack-packages.mjs     then deploy with publish-engine.mjs
+// Sources: the full TeX Live data already downloaded for the app, and, for the
+// few folders it lacks, the same public TeX Live service the engine falls back to.
+import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import vm from 'node:vm';
+import {createRequire} from 'node:module';
+const root=path.resolve(import.meta.dirname,'..'),assets=path.join(root,'public/core/busytex'),output=path.join(root,'cloud/engine/public/pkg');
+const REMOTE='https://texlive2026.texlyre.org/26/',LIMIT=9*1024*1024;
+const MISSING={
+  revtex:['revtex4-2.cls','aps4-2.rtx','aps10pt4-2.rtx','aps11pt4-2.rtx','aps12pt4-2.rtx','apsrmp4-2.rtx','aip4-2.rtx','sor4-2.rtx','revsymb4-2.sty','ltxutil.sty','ltxgrid.sty','ltxdocext.sty','ltxfront.sty'],
+  xecjk:['xeCJK.sty','xeCJK.cfg','xeCJKfntef.sty','CJKfntef.sty','xeCJK-listings.sty','xunicode-addon.sty','xunicode-extra.def','ctexhook.sty'],
+  ctex:['ctex.sty','ctexart.cls','ctexrep.cls','ctexbook.cls','ctexbeamer.cls','ctexcap.sty','ctexsize.sty','ctexheading.sty','ctexpatch.sty','ctexopts.cfg','ctex-engine-xetex.def','ctex-engine-luatex.def','ctex-engine-pdftex.def','ctex-fontset-fandol.def','ctex-fontset-mac.def','ctex-fontset-macnew.def','ctex-fontset-windows.def','ctex-fontset-ubuntu.def','ctex-heading-article.def','ctex-heading-book.def','ctex-heading-report.def','ctex-heading-beamer.def','ctex-name-gbk.cfg','ctex-name-utf8.cfg','ctex-scheme-chinese.def','ctex-scheme-plain.def','ctex-scheme-chinese-article.def','ctex-scheme-chinese-book.def','ctex-scheme-chinese-report.def','ctex-scheme-chinese-beamer.def','ctex-scheme-plain-article.def','ctex-scheme-plain-book.def','ctex-scheme-plain-report.def','ctex-scheme-plain-beamer.def','zhnumber.sty','zhnumber-utf8.cfg','zhwindowsfonts.tex','zhlineskip.sty'],
+  ieeetran:['IEEEtran.cls'],elsarticle:['elsarticle.cls'],acmart:['acmart.cls'],
+  silence:['silence.sty'],xurl:['xurl.sty'],placeins:['placeins.sty'],
+};
+const quiet={log(){},warn(){},error(){}};
+const box=vm.createContext({console:quiet,process,require:createRequire(import.meta.url),Buffer,WebAssembly,Response,URL,TextEncoder,TextDecoder,ArrayBuffer,Uint8Array,Uint32Array,Int32Array,setTimeout,clearTimeout,setInterval,clearInterval,performance,__dirname:assets,__filename:path.join(assets,'busytex.js')});
+box.self=box;box.fetch=async url=>new Response(await fs.readFile(String(url)),{headers:{'Content-Type':String(url).endsWith('.wasm')?'application/wasm':'application/octet-stream'}});
+const load=async file=>{vm.runInContext(await fs.readFile(file,'utf8'),box,{filename:file});};
+await load(path.join(assets,'busytex_pipeline.js'));
+const pipeline=new box.BusytexPipeline(path.join(assets,'busytex.js'),path.join(assets,'busytex.wasm'),[],[path.join(assets,'texlive-extra.js')],[],()=>{},()=>{},true,load);
+await pipeline.on_initialized_promise;const {FS}=await pipeline.Module;
+const listed=async name=>new Set((await fs.readFile(path.join(assets,`texlive-${name}.js`),'utf8')).match(/"filename":\s*"[^"]+"/g).map(line=>line.slice(0,-1).split('/').pop()));
+const have=new Set([...await listed('basic'),...await listed('recommended')]);
+const bundles=new Map(),TREES=['latex','generic','xelatex','lualatex','luatex','plain'];
+const walk=(folder,visit)=>{for(const name of FS.readdir(folder)){if(name==='.'||name==='..')continue;const full=`${folder}/${name}`;if(FS.isDir(FS.stat(full).mode))walk(full,visit);else visit(name,full);}};
+for(const tree of TREES){
+  const base=`/texlive/texmf-dist/tex/${tree}`;if(!FS.analyzePath(base).exists)continue;
+  for(const folder of FS.readdir(base)){
+    const at=`${base}/${folder}`;if(folder.startsWith('.')||!FS.isDir(FS.stat(at).mode))continue;
+    const files={};walk(at,(name,full)=>{if(!have.has(name))files[name]=Buffer.from(FS.readFile(full));});
+    if(Object.keys(files).length)bundles.set(`${tree}/${folder}`,files);
+  }
+}
+const absent=[];
+for(const [folder,names] of Object.entries(MISSING)){
+  const files={};
+  await Promise.all(names.map(async name=>{if(have.has(name)||[...bundles.values()].some(bundle=>Object.hasOwn(bundle,name)))return;const response=await fetch(REMOTE+name);if(response.ok)files[name]=Buffer.from(await response.arrayBuffer());else absent.push(name);}));
+  if(Object.keys(files).length)bundles.set(`added/${folder}`,files);
+}
+await fs.rm(output,{recursive:true,force:true});await fs.mkdir(output,{recursive:true});
+const names={},hashes=[],skipped=[];let total=0,largest=0;
+for(const [folder,files] of [...bundles].sort(([a],[b])=>a<b?-1:1)){
+  const size=Object.values(files).reduce((sum,bytes)=>sum+bytes.length,0);if(size>LIMIT){skipped.push(`${folder} ${(size/1e6).toFixed(1)}MB`);continue;}
+  const body=JSON.stringify(Object.fromEntries(Object.entries(files).sort(([a],[b])=>a<b?-1:1).map(([name,bytes])=>[name,bytes.toString('base64')])));
+  const hash=crypto.createHash('sha256').update(body).digest('hex').slice(0,24);await fs.writeFile(path.join(output,`${hash}.json`),body);
+  total+=body.length;largest=Math.max(largest,body.length);const index=hashes.push(hash)-1;
+  for(const name of Object.keys(files))names[name]??=index;
+}
+const index=JSON.stringify({bundles:hashes,names}),id=crypto.createHash('sha256').update(index).digest('hex').slice(0,24);
+await fs.writeFile(path.join(output,`${id}.json`),index);
+await fs.writeFile(path.join(root,'cloud/engine/packages.json'),JSON.stringify({index:id,packages:hashes.length,files:Object.keys(names).length},null,1)+'\n');
+console.log(`${hashes.length} packages, ${Object.keys(names).length} files, ${(total/1e6).toFixed(0)} MB; index ${(index.length/1e3).toFixed(0)} kB; largest ${(largest/1e6).toFixed(1)} MB`);
+if(skipped.length)console.log('Left out, too large:',skipped.join(', '));if(absent.length)console.log('Not found:',absent.join(', '));
+process.exit(0);

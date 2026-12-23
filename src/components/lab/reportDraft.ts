@@ -9,7 +9,7 @@ export const templates=[
   {id:'article',name:'Article',description:'A minimal article with sections, equations and references.',tag:'LaTeX · 1 page'},
   {id:'math-notes',name:'Math notes',description:'Theorems, proofs and aligned equations.',tag:'LaTeX · Mathematics'},
   {id:'beamer',name:'Presentation',description:'A short Beamer presentation with slides and equations.',tag:'Beamer · Slides'},
-  {id:'superconductor',name:'Physics laboratory report',description:'The complete superconductivity report with figures and Chinese fonts.',tag:'XeLaTeX · 80 MiB'},
+  {id:'superconductor',name:'Physics laboratory report',description:'The complete superconductivity report with figures and Chinese fonts.',tag:'XeLaTeX · 20 MB'},
 ] as const;
 const ACTIVE='aztex-active-draft';
 const database=()=>openDB('aztex-report-drafts',1,{upgrade(db){db.createObjectStore('drafts',{keyPath:'id'});}});

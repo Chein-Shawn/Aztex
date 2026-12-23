@@ -59,6 +59,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 	const {
 		compileLog,
 		compiledPdf,
+		restored,
 		compiledCanvas,
 		currentView,
 		toggleOutputView,
@@ -503,6 +504,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 			</div>
 
 			{logIndicator==='error'&&hasAnyOutput&&<p className='az-output-stale' role='status'>{t('Compilation failed. PDF preview shows the last successful version.')}</p>}
+			{restored&&logIndicator!=='error'&&currentView==='output'&&<p className='az-output-stale' data-kind='restored' role='status'>{t('Last compiled version')}</p>}
 			{!compileLog && !hasAnyOutput ? (
 				<div className='empty-state ui-empty-state'>
 					<p>

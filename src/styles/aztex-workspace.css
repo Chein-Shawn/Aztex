@@ -181,3 +181,6 @@
 .toast-container{--ui-toast-top:auto;bottom:44px;left:50%!important;right:auto!important;transform:translateX(-50%)}
 .az-editor-context-menu kbd{padding:2px 6px;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:5px;background:var(--pico-secondary-background,#f3f6f8)!important;color:var(--pico-muted-color,#5f6b79)!important;box-shadow:none}
 .az-ai-panel>header [data-ai-close]{width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:0;display:grid;place-items:center;font-size:20px;line-height:1}
+.cm-line.az-jump-flash{outline:2px solid #ffc107;outline-offset:-1px;border-radius:4px;background:#ffeb3b40;animation:az-jump-flash 2s ease-out}
+@keyframes az-jump-flash{0%{background:#ffeb3bb0}60%{outline-color:#ffc107}100%{outline-color:#ffc10700;background:#ffeb3b00}}
+@media (prefers-reduced-motion:reduce){.cm-line.az-jump-flash{animation:none}}

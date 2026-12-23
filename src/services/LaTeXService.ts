@@ -14,6 +14,9 @@ import type { FileNode } from '../types/files';
 import type {LaTeXEngine} from '../types/latex';
 import { downloadFiles } from '../utils/archiveUtils';
 import { fileStoreService } from './FileStoreService';
+import { filePathCacheService } from './FilePathCacheService';
+import { latexSourceMapService } from './LaTeXSourceMapService';
+import { forgetLastPdf, readLastPdf, saveLastPdf, sourceFingerprint, stillCurrent } from './LastPdfService';
 import {collabService} from './CollabService';
 import {executeEnginePlan,planEngines,engineName} from './AutomaticLaTeXCompiler';
 import {
@@ -153,6 +156,14 @@ class LaTeXService {
       const stored=await fileStoreService.getAllFiles(false,false,true);
       const nodes=await this.loadFileContents(stored.length?stored:this.collectAllFiles(fileTree),stored.length>0);
 			const sources=nodes.filter(n=>/\.(tex|ltx|latex|sty|cls)$/i.test(n.path)).map(n=>({path:n.path,content:typeof n.content==='string'?n.content:new TextDecoder().decode(n.content as ArrayBuffer)}));
+			const fingerprint=await sourceFingerprint(mainFileName,nodes);
+			const last=await readLastPdf();
+			if(generation!==this.compileGeneration)return this.stoppedCompileResult();
+			if(stillCurrent(last,fingerprint,this.currentEngineType,automatic)){
+				filePathCacheService.setMainFilePath(mainFileName);
+				if(last.positions?.length)latexSourceMapService.loadFromBytes(last.positions);
+				return {status:0,pdf:last.content,log:await this.readLastLog(last.pdf),engine:last.engine,unchanged:true};
+			}
 			const key=`${fileStoreService.getCurrentProjectId()}/${mainFileName}`;
 			const plan=planEngines(sources,mainFileName,this.currentEngineType,automatic,this.successfulEngines.get(key));
 			this.showLoadingNotification(
@@ -181,6 +192,8 @@ class LaTeXService {
 			}
 
 			this.reportCompileOutcome(result, operationId, format);
+			if(result.status===0&&result.pdf?.length&&isBusyTeXEngine(this.currentEngineType)&&fileStoreService.getCurrentProjectId()===activeProject)
+				await saveLastPdf(mainFileName,fingerprint,result,this.currentEngineType,automatic).catch(error=>moduleLog.warn('Could not keep the last PDF:',error));
 			return result;
 		} catch (error) {
 			if (generation !== this.compileGeneration) {
@@ -204,6 +217,7 @@ class LaTeXService {
 				operationId,
 			);
 			await this.activeEngine().clearCache();
+			await forgetLastPdf();
 			this.showSuccessNotification(
 				t('{typesetter} cache cleared successfully', {
 					typesetter: t('LaTeX'),
@@ -581,6 +595,11 @@ class LaTeXService {
 			} catch(error) {if(node.content!==undefined)result.push(node);else throw error;}
 		}
 		return result;
+	}
+
+	private async readLastLog(pdf: string): Promise<string> {
+		const file=await fileStoreService.getFileByPath(pdf.replace(/\.pdf$/,'.log'),true).catch(()=>null);
+		return typeof file?.content==='string'?file.content:file?.content?new TextDecoder().decode(file.content as ArrayBuffer):'';
 	}
 
 	private getBaseName(filePath: string): string {

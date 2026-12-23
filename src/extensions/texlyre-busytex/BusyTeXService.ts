@@ -172,8 +172,8 @@ class BusyTeXService {
 				await this.storeWorkFiles();
 			}
 		} else {
+			// The last good PDF stays on screen, so its positions stay too.
 			await this.saveCompilationLog(mainFileName, result.log);
-			latexSourceMapService.clear();
 		}
 
 		return result;

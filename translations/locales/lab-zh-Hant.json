@@ -507,7 +507,6 @@
   "The diagram export has an unsupported format or size.": "圖表匯出格式或大小不正確。",
   "The document uses {{directive}} but no loaded package defines that environment.": "這份文件用了 {{directive}}，但沒有任何已載入的套件定義這個環境。",
   "The drawing tool could not complete the operation. Please retry.": "繪圖工具無法完成操作，請重試。",
-  "The example report includes images and Chinese fonts. First setup transfers about 80 MiB; later openings use saved files.": "範例包含圖片與中文字型，首次準備需傳輸約 80 MiB；之後會使用已保存的檔案。",
   "The file {{name}} was not found.": "找不到檔案 {{name}}。",
   "The label that \\ref points at does not exist.": "\\ref 指向的標籤不存在。",
   "The preamble takes settings such as \\usepackage and \\newcommand only. Move ordinary text after \\begin{document}.": "前言區只能放 \\usepackage、\\newcommand 這類設定；一般文字要搬到 \\begin{document} 之後。",
@@ -713,5 +712,6 @@
   "This request is too long for browser AI. Use Gemini instead.": "內容太長，瀏覽器內建 AI 處理不了，請改用 Gemini。",
   "Copy citation": "複製引用指令",
   "Copy this entry": "複製這筆文獻",
-  "Edit this entry with AI": "用 AI 修改這筆文獻"
+  "Edit this entry with AI": "用 AI 修改這筆文獻",
+  "Last compiled version": "上次編譯的版本"
 }

@@ -22,10 +22,14 @@ interface Box {
 	height: number;
 	depth: number;
 	isVbox: boolean;
+	// Spaces and other marks inside this line of text. A paragraph's own box only
+	// knows where the paragraph ends; these know the line each word came from.
+	marks: { file: string; line: number; x: number }[];
 }
 
 interface Index {
 	byFileLine: Map<string, Box[]>;
+	byMark: Map<string, Set<Box>>;
 	byPage: Map<number, Box[]>;
 }
 
@@ -78,6 +82,8 @@ const buildIndex = (text: string): Index => {
 	const inputs = new Map<number, string>();
 	const byFileLine = new Map<string, Box[]>();
 	const byPage = new Map<number, Box[]>();
+	const byMark = new Map<string, Set<Box>>();
+	const open: (Box | null)[] = [];
 	let page = 0;
 	let inContent = false;
 	let rootPrefix = '';
@@ -128,7 +134,25 @@ const buildIndex = (text: string): Index => {
 			continue;
 		}
 
+		if (kind === ')') {
+			open.pop();
+			continue;
+		}
+		if (kind === 'x' || kind === 'k' || kind === 'g' || kind === '$') {
+			const box = open[open.length - 1];
+			const mark = box ? parseRecord(raw) : null;
+			const input = mark && inputs.get(mark.tag);
+			if (box && mark && input) {
+				const file = toRootRelative(input);
+				box.marks.push({ file, line: mark.line, x: mark.x * SP_TO_PT });
+				const key = `${file}:${mark.line}`;
+				if (!byMark.has(key)) byMark.set(key, new Set());
+				byMark.get(key)?.add(box);
+			}
+			continue;
+		}
 		if (kind !== 'h' && kind !== '[' && kind !== '(' && kind !== 'r') continue;
+		if (kind === '(') open.push(null);
 
 		const fields = parseRecord(raw);
 		if (!fields) continue;
@@ -162,7 +186,9 @@ const buildIndex = (text: string): Index => {
 			height: fields.height * SP_TO_PT,
 			depth: fields.depth * SP_TO_PT,
 			isVbox: kind === '[',
+			marks: [],
 		};
+		if (kind === '(') open[open.length - 1] = box;
 
 		const list = byFileLine.get(key);
 		if (list) list.push(box);
@@ -171,7 +197,7 @@ const buildIndex = (text: string): Index => {
 		byPage.get(page)?.push(box);
 	}
 
-	return { byFileLine, byPage };
+	return { byFileLine, byPage, byMark };
 };
 
 export function parseSynctex(bytes: Uint8Array): SourceMapData {
@@ -222,7 +248,19 @@ export function parseSynctex(bytes: Uint8Array): SourceMapData {
 				}
 			}
 
-			const candidates = exact.length > 0 ? exact : nearest;
+			// The lines of text this source line really produced, when TeX recorded them.
+			const marked = [...index.byMark]
+				.filter(
+					([key]) =>
+						Number(key.substring(key.lastIndexOf(':') + 1)) === line &&
+						rankFile(key.substring(0, key.lastIndexOf(':'))) === bestRank,
+				)
+				.flatMap(([, boxes]) => [...boxes]);
+			const candidates = marked.some((b) => b.width > 0)
+				? marked
+				: exact.length > 0
+					? exact
+					: nearest;
 			if (candidates.length === 0) return null;
 
 			const page = candidates[0].page;
@@ -236,7 +274,20 @@ export function parseSynctex(bytes: Uint8Array): SourceMapData {
 				height: b.height + b.depth,
 			}));
 
-			return { page, rects };
+			// Nested TeX boxes would draw frames inside frames; show one around them all.
+			const x = Math.min(...rects.map((r) => r.x));
+			const y = Math.min(...rects.map((r) => r.y));
+			return {
+				page,
+				rects: [
+					{
+						x,
+						y,
+						width: Math.max(...rects.map((r) => r.x + r.width)) - x,
+						height: Math.max(...rects.map((r) => r.y + r.height)) - y,
+					},
+				],
+			};
 		},
 
 		reverse(page: number, x: number, y: number): SourceMapReverseResult | null {
@@ -301,6 +352,13 @@ export function parseSynctex(bytes: Uint8Array): SourceMapData {
 
 			const hit = selectBox(true) ?? selectBox(false);
 			if (!hit) return null;
+
+			const mark = hit.marks.reduce<Box['marks'][number] | null>(
+				(best, item) =>
+					!best || Math.abs(item.x - x) < Math.abs(best.x - x) ? item : best,
+				null,
+			);
+			if (mark) return { file: mark.file, line: mark.line };
 
 			const line = hit.isVbox ? Math.max(1, hit.line - 1) : hit.line;
 
