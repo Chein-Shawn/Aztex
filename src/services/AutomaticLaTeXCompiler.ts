@@ -28,7 +28,7 @@ const wrongEngine=(log:string)=>/requires? (?:either |the )?(?:Xe|Lua|pdf)(?:La)
 export const isSourceError=(log:string)=>/Undefined control sequence|Missing \$ inserted|Runaway argument|File ended while scanning|Extra }, or forgotten|Emergency stop.*missing|I can't find file|LaTeX Error: File [`'][^\n]+not found/i.test(log);
 export async function executeEnginePlan(plan:EnginePlan,compile:(engine:LaTeXEngine)=>Promise<CompileResult>,options:{cancelled?:()=>boolean;onAttempt?:(engine:LaTeXEngine,index:number,total:number)=>void}={}):Promise<CompileResult>{
   const attempts:{engine:string;status:number;durationMs:number}[]=[];
-  let result:CompileResult={status:-1,log:'No compiler was attempted.'};
+  let result:CompileResult={status:-1,log:'No compiler was attempted.'},usable:CompileResult|undefined;
   for(const engine of plan.engines){
     if(options.cancelled?.())return {status:-1,log:'Compilation stopped by user.',attempts};
     options.onAttempt?.(engine,attempts.length+1,plan.engines.length);const started=Date.now();
@@ -37,11 +37,16 @@ export async function executeEnginePlan(plan:EnginePlan,compile:(engine:LaTeXEng
     if(options.cancelled?.())return {status:-1,log:'Compilation stopped by user.',attempts};
     attempts.push({engine,status:result.status,durationMs:Date.now()-started});
     result={...result,engine,attempts:[...attempts]};
-    if(result.status===0&&result.pdf?.length)break;
+    if(result.status===0&&result.pdf?.length){
+      if(!/^! /m.test(result.log)||!wrongEngine(result.log))break;
+      // A PDF with letters missing: keep it, but see whether another engine does better.
+      usable??=result;continue;
+    }
     // Changing engines cannot repair a mistake in the text; it only delays the
     // explanation. Try the next one when TeX asks for it, or stopped without a reason.
     if(!wrongEngine(result.log)&&(isSourceError(result.log)||/^(?:! |[^\n:]{1,200}\.\w+:\d+: )/m.test(result.log)))break;
   }
+  if(usable&&(result.status!==0||!result.pdf?.length||/^! /m.test(result.log)))result={...usable,attempts:[...attempts]};
   const summary=attempts.map(a=>`${engineName(a.engine)}: ${a.status===0?'OK':`failed (${a.status})`}`).join(' → ');
   return {...result,log:`[Aztex ${plan.reason==='manual'?'compiler':'automatic compiler'}: ${summary}]\n${result.log}`};
 }

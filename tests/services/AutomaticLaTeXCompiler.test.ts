@@ -45,3 +45,10 @@ test('another engine is tried when TeX asks for one or stops without a reason',a
     const compile=jest.fn().mockResolvedValue({status:1,log});await executeEnginePlan({engines:['busytex-pdftex','busytex-xetex'],reason:'default'},compile);expect(compile).toHaveBeenCalledTimes(2);
   }
 });
+test('a PDF finished past mistakes is kept, unless another engine really answers the complaint',async()=>{
+  const pdf=new Uint8Array([1]),slip={status:0,pdf,log:'! Undefined control sequence.\nl.3 \\fra'},letters={status:0,pdf,log:'! LaTeX Error: Unicode character 高 (U+9AD8)'};
+  const plan=()=>({engines:['busytex-pdftex','busytex-xetex'],reason:'default'} as any);
+  const once=jest.fn().mockResolvedValue(slip);expect((await executeEnginePlan(plan(),once)).status).toBe(0);expect(once).toHaveBeenCalledTimes(1);
+  const better=jest.fn().mockResolvedValueOnce(letters).mockResolvedValue(ok);expect(await executeEnginePlan(plan(),better)).toMatchObject({status:0,engine:'busytex-xetex'});
+  const worse=jest.fn().mockResolvedValueOnce(letters).mockResolvedValue({status:1,log:'engine stopped'});expect(await executeEnginePlan(plan(),worse)).toMatchObject({status:0,engine:'busytex-pdftex',attempts:[{status:0},{status:1}]});
+});

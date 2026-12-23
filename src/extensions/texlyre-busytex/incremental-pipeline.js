@@ -15,7 +15,8 @@
     const paths=new Set(files.map(f=>f.path));
     const inputs=saved?[...files,...saved.files.filter(f=>!paths.has(f.path))]:files;
     const result=await original.call(this,inputs,main,...args);
-    if(key&&result.exit_code===0&&this.Module){
+    // Files left by a compile with errors may be incomplete; keep the last sound ones.
+    if(key&&result.exit_code===0&&!/^! /m.test(result.log)&&this.Module){
       const {FS,PATH}=await this.Module,cache=[];let size=0;
       const walk=directory=>{for(const name of FS.readdir(directory)){if(name==='.'||name==='..')continue;const full=PATH.join(directory,name),stat=FS.stat(full);if(FS.isDir(stat.mode))walk(full);else if(auxiliary.test(name)&&size<16*1024*1024){const contents=Uint8Array.from(FS.readFile(full));size+=contents.length;cache.push({path:full.slice(this.project_dir.length+1),contents});}}};
       walk(this.project_dir);

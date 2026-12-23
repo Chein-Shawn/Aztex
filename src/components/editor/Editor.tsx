@@ -318,32 +318,15 @@ const EditorContent: React.FC<{
 		const el = editorRef.current;
 		if (!el) return;
 
-		let clickCount = 0;
-		let clickTimer: ReturnType<typeof setTimeout> | null = null;
-
-		const handleClick = () => {
-			clickCount++;
-			if (clickTimer) clearTimeout(clickTimer);
-			clickTimer = setTimeout(() => {
-				const required =
-					forwardClickMode === 'single'
-						? 1
-						: forwardClickMode === 'double'
-							? 2
-							: 3;
-				// Dragging over text to select it also ends in a click.
-				const selecting =
-					forwardClickMode === 'single' &&
-					!viewRef.current?.state.selection.main.empty;
-				if (clickCount >= required && !selecting) handleForwardSyncRef.current();
-				clickCount = 0;
-			}, 300);
+		// The browser counts clicks only when they land on the same spot in a row.
+		const handleClick = (event: MouseEvent) => {
+			if (event.detail === (forwardClickMode === 'triple' ? 3 : 2))
+				handleForwardSyncRef.current();
 		};
 
 		el.addEventListener('click', handleClick);
 		return () => {
 			el.removeEventListener('click', handleClick);
-			if (clickTimer) clearTimeout(clickTimer);
 		};
 	}, [forwardClickEnabled, forwardClickMode, isSourceMapAvailable, editorRef]);
 

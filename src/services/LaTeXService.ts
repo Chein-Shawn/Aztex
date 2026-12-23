@@ -1,4 +1,5 @@
 // src/services/LaTeXService.ts
+import { countTexErrors } from '../utils/texErrors';
 import { nanoid } from 'nanoid';
 
 import { t } from '@/i18n';
@@ -183,6 +184,7 @@ class LaTeXService {
 				this.showLoadingNotification(t('Trying {{engine}} ({{index}}/{{total}})…',{engine:engineName(engine),index,total}),operationId,format);
 				document.dispatchEvent(new CustomEvent('aztex-compiler-attempt',{detail:{engine,index,total}}));
 			}});
+			if(result.status===0&&result.pdf?.length&&result.engine)this.currentEngineType=result.engine as LaTeXEngine;
 			if(result.status===0&&result.pdf?.length&&automatic&&plan.reason!=='directive'){
 				this.successfulEngines.set(key,this.currentEngineType);if(this.successfulEngines.size>50)this.successfulEngines.delete(this.successfulEngines.keys().next().value!);
 			}
@@ -530,7 +532,14 @@ class LaTeXService {
 	): void {
 		const succeeded =
 			result.status === 0 && result.pdf && result.pdf.length > 0;
-		if (succeeded) {
+		if (succeeded && countTexErrors(result.log)) {
+			// The output panel names the errors; a success message would hide them.
+			this.showErrorNotification(t('The PDF is ready, but the report has errors'), {
+				operationId,
+				duration: 5000,
+				format,
+			});
+		} else if (succeeded) {
 			this.showSuccessNotification(
 				t('{typesetter} {format} compilation completed', {
 					typesetter: t('LaTeX'),

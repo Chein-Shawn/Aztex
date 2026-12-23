@@ -49,7 +49,7 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 	const [reverseClickMode, setReverseClickMode] =
 		useState<SourceMapClickMode>('double');
 	const [forwardClickMode, setForwardClickMode] =
-		useState<SourceMapClickMode>('single');
+		useState<SourceMapClickMode>('double');
 	const [showFloatingButtons, setShowFloatingButtons] = useState(false);
 	const [reverseClickEnabled, setReverseClickEnabled] = useState(true);
 	const [forwardClickEnabled, setForwardClickEnabled] = useState(true);
@@ -81,7 +81,7 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 			id: 'sourcemap-forward-click-mode',
 			category: 'UI',
 			subcategory: 'Source Map',
-			defaultValue: 'single',
+			defaultValue: 'double',
 		});
 		registerProperty({
 			id: 'sourcemap-show-floating-buttons',
@@ -110,10 +110,9 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 		const reverseEnabled = getProperty('sourcemap-reverse-click-enable');
 		const forwardEnabled = getProperty('sourcemap-forward-click-enable');
 
-		if (reverseMode !== undefined)
-			setReverseClickMode(reverseMode as SourceMapClickMode);
-		if (forwardMode !== undefined)
-			setForwardClickMode(forwardMode as SourceMapClickMode);
+		// A single click only places the cursor, also where 'single' was saved before.
+		setReverseClickMode(reverseMode === 'triple' ? 'triple' : 'double');
+		setForwardClickMode(forwardMode === 'triple' ? 'triple' : 'double');
 		if (floatingButtons !== undefined)
 			setShowFloatingButtons(Boolean(floatingButtons));
 		if (reverseEnabled !== undefined)

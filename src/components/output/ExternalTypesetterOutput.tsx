@@ -175,7 +175,6 @@ const ExternalTypesetterOutput: React.FC<ExternalTypesetterOutputProps> = ({
 
 			clickTimerRef.current = setTimeout(() => {
 				const required: Record<SourceMapClickMode, number> = {
-					single: 1,
 					double: 2,
 					triple: 3,
 				};

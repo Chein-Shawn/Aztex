@@ -194,3 +194,5 @@
 #root .az-editor-shell .lab-cloud-status .az-button.az-primary{background:var(--lab-teal);border-color:var(--lab-teal);color:#fff}
 @media(prefers-reduced-motion:reduce){#root .az-editor-shell :is(button,.button){transition:none}}
 #root .az-editor-shell :has(>.compile-button),#root .az-editor-shell .header-compile-button{align-items:center}
+#root .az-editor-shell .az-output-stale[data-kind=errors]{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fdf0dc;color:#5c3a10;font-size:13px}
+#root .az-editor-shell .az-output-stale[data-kind=errors] .button{flex:none;min-height:30px;border-color:#b9814f;background:#fff;color:#5c3a10;font-size:13px}

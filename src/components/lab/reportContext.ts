@@ -52,7 +52,8 @@ export function describeEngine(outcome?:CompileOutcome|null):string {
   if(outcome.attempts?.length&&outcome.attempts.length>1)
     lines.push(`Engines tried, in order: ${outcome.attempts.map(a=>`${a.engine} (exit ${a.status})`).join(', ')}`);
   if(typeof outcome.status==='number')lines.push(`Exit status: ${outcome.status}`);
-  if(outcome.pdf?.length)lines.push(`A partial PDF of ${Math.round(outcome.pdf.length/1024)} KB was still produced.`);
+  if(outcome.status===0&&outcome.errors)lines.push(`TeX stepped over ${outcome.errors} errors and finished the PDF.`);
+  else if(outcome.pdf?.length)lines.push(`A partial PDF of ${Math.round(outcome.pdf.length/1024)} KB was still produced.`);
   else if(outcome.status!==0)lines.push('No PDF was produced at all.');
   return lines.join('\n');
 }

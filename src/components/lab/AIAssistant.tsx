@@ -39,7 +39,7 @@ export default function AIAssistant({id}:{id:string}) {
   // Closing or starting something else abandons the current request.
   const generation=useRef(0),abort=useRef<AbortController|undefined>(undefined),resume=useRef(false),ruled=useRef<CompileOutcome|null>(null);
   const trigger=useRef<HTMLButtonElement>(null),panel=useRef<HTMLElement>(null);
-  const dock=document.getElementById('aztex-ai-dock'),failed=Boolean(outcome&&outcome.status!==0);
+  const dock=document.getElementById('aztex-ai-dock'),failed=Boolean(outcome&&(outcome.status!==0||outcome.errors));
   const chromeUsable=['available','downloadable','downloading'].includes(chrome);
   const usable:Record<Service,boolean>={gemini,openrouter:router,chrome:chromeUsable};
   const service:Service|undefined=picked&&usable[picked]?picked:gemini?'gemini':router?'openrouter':chrome==='available'?'chrome':undefined;

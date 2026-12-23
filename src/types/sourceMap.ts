@@ -1,5 +1,5 @@
 // src/types/sourceMap.ts
-export type SourceMapClickMode = 'single' | 'double' | 'triple';
+export type SourceMapClickMode = 'double' | 'triple';
 
 export interface SourceMapRect {
 	x: number;

@@ -1,5 +1,6 @@
+import {calmDragScroll} from '../../extensions/codemirror/calmDragScroll';
 import {imageHover} from '../../components/editor/imageHover';
-import {latexVisualField,visualInitialCaret} from '../../components/editor/latexVisual';
+import {latexVisualField,visualInitialCaret,visualPointer} from '../../components/editor/latexVisual';
 // src/hooks/editor/useEditorView.ts
 import {
 	type CompletionSource,
@@ -776,7 +777,8 @@ export const useEditorView = (
 			extensions.push(autocompletion());
 		}
 
-		if(info.fileType==='latex')extensions.push(latexVisualField,visualInitialCaret,imageHover);
+		if(info.fileType==='latex')extensions.push(latexVisualField,visualPointer,visualInitialCaret,imageHover);
+		extensions.push(calmDragScroll);
 		if (isViewOnly) extensions.push(EditorState.readOnly.of(true));
 
 		if (!isEditingFile && ytextRef.current && undoManagerRef.current) {

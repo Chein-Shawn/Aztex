@@ -759,5 +759,8 @@
   "Collaborator": "協作者",
   "Start editing": "開始編輯",
   "Start with {{name}}": "使用「{{name}}」開始",
-  "Double-click to start": "按兩下立即開始"
+  "Double-click to start": "按兩下立即開始",
+  "The PDF is ready, but {{count}} errors may have changed parts of it.": "PDF 已產生，但報告有 {{count}} 個錯誤，部分內容可能不正確。",
+  "Show the errors": "查看錯誤",
+  "The PDF is ready, but the report has errors": "PDF 已產生，但報告有錯誤"
 }

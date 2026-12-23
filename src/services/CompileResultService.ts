@@ -12,6 +12,8 @@ export interface CompileOutcome {
 	startedAt: number;
 	finishedAt: number;
 	engine?:string;
+	// Errors TeX could step over. The PDF exists, but parts may be wrong.
+	errors?:number;
 	attempts?:{engine:string;status:number;durationMs:number}[];
 	// The rendered document, when this compile produced one. A failing compile
 	// often still emits a partial PDF, which is exactly what helps an AI see

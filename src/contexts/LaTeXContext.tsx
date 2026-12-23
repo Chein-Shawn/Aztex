@@ -25,6 +25,7 @@ import {
 	replaceHash,
 	getProjectName,
 } from '../utils/urlUtils';
+import { countTexErrors } from '../utils/texErrors';
 import { popoutViewerService } from '../services/PopoutViewerService';
 import { compileResultService } from '../services/CompileResultService';
 import { fileStoreService } from '../services/FileStoreService';
@@ -51,9 +52,10 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 	const [compiledPdf, setCompiledPdf] = useState<Uint8Array | null>(null);
 	const [compiledCanvas, setCompiledCanvas] = useState<Uint8Array | null>(null);
 	const [compileLog, setCompileLog] = useState<string>('');
+	const [texErrors, setTexErrors] = useState(0);
 	const [currentView, setCurrentView] = useState<'log' | 'output'>('log');
 	const [logIndicator, setLogIndicator] = useState<
-		'idle' | 'success' | 'error'
+		'idle' | 'warn' | 'success' | 'error'
 	>('idle');
 	const [activeCompiler, setActiveCompiler] = useState<string | null>(null);
 	// A PDF from an earlier visit, shown until this visit's compile confirms or replaces it.
@@ -169,8 +171,11 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			if (requestId !== requestRef.current) return;
 
 			setCompileLog(result.log);
+			const errors = countTexErrors(result.log);
+			setTexErrors(errors);
 			compileResultService.publish({
 				status: result.status,
+				errors,
 				engine: result.engine,
 				attempts: result.attempts,
 				log: result.log,
@@ -184,7 +189,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 						setRestored(false);
 						if(!result.unchanged||shownPdfRef.current?.length!==result.pdf.length)setCompiledPdf(result.pdf);
 						setCurrentView('output');
-						setLogIndicator('success');
+						setLogIndicator(errors ? 'warn' : 'success');
 						const fileName =
 							mainFileName
 								.split('/')
@@ -202,7 +207,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 					case 'canvas-pdf': {
 						setCompiledCanvas(result.pdf);
 						setCurrentView('output');
-						setLogIndicator('success');
+						setLogIndicator(errors ? 'warn' : 'success');
 						const canvasFileName =
 							mainFileName
 								.split('/')
@@ -363,8 +368,11 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			if (requestId !== requestRef.current) return;
 
 			setCompileLog(result.log);
+			const errors = countTexErrors(result.log);
+			setTexErrors(errors);
 			compileResultService.publish({
 				status: result.status,
+				errors,
 				engine: result.engine,
 				attempts: result.attempts,
 				log: result.log,
@@ -378,7 +386,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 						setRestored(false);
 						if(!result.unchanged||shownPdfRef.current?.length!==result.pdf.length)setCompiledPdf(result.pdf);
 						setCurrentView('output');
-						setLogIndicator('success');
+						setLogIndicator(errors ? 'warn' : 'success');
 						const fileName =
 							mainFileName
 								.split('/')
@@ -396,7 +404,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 					case 'canvas-pdf': {
 						setCompiledCanvas(result.pdf);
 						setCurrentView('output');
-						setLogIndicator('success');
+						setLogIndicator(errors ? 'warn' : 'success');
 						const canvasFileName =
 							mainFileName
 								.split('/')
@@ -467,6 +475,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 				toggleOutputView,
 				currentView,
 				logIndicator,
+				texErrors,
 				latexEngine,
 				setLatexEngine: handleSetLatexEngine,
 				clearCache,

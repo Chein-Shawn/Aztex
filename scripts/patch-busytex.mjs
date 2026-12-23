@@ -16,6 +16,23 @@ if(!source.includes('Aztex incremental pipeline v1')){
   source+='\n'+await fs.readFile('src/extensions/texlyre-busytex/incremental-pipeline.js','utf8');
   await fs.writeFile(target,source);
 }
+// Always carry the present version of our own part, also over an earlier patch.
+{
+  const start=source.indexOf('/* Aztex incremental pipeline v1.');
+  if(start<0)throw new Error('The incremental pipeline is missing.');
+  source=source.slice(0,start)+await fs.readFile('src/extensions/texlyre-busytex/incremental-pipeline.js','utf8');
+}
+// One mistake must not cost the rest of the report. Stopping there also skipped
+// \\bibliography at the end of the file, which left every citation as [?].
+if(source.includes("'--halt-on-error'")){
+  source=source.replaceAll(" '--halt-on-error',",'');
+  for(const message of ["'! Undefined control sequence.', ","'undefined old font command'"]){
+    if(!source.includes(message))throw new Error('BusyTeX changed; review the error handling patch before building.');
+    source=source.replace(message,'');
+  }
+  if(source.includes('halt-on-error'))throw new Error('BusyTeX changed; review the error handling patch before building.');
+}
+await fs.writeFile(target,source);
 if(!source.includes('aztexImportScript')){
   const before='return Promise.resolve(self.importScripts(src));';
   if(!source.includes(before))throw new Error('BusyTeX changed; review the engine mirror patch before building.');

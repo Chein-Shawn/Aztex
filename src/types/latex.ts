@@ -53,6 +53,8 @@ export interface LaTeXContextType {
 	currentView: 'log' | 'output';
 	currentFormat: LaTeXOutputFormat;
 	logIndicator: 'idle' | 'warn' | 'error' | 'success';
+	// Errors in the document that did not prevent a PDF.
+	texErrors: number;
 	latexEngine: LaTeXEngine;
 	activeCompiler: string | null;
 	setLatexEngine: (engine: LaTeXEngine) => Promise<void>;

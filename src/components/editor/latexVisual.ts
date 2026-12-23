@@ -6,6 +6,7 @@ import {Decoration,EditorView,WidgetType,ViewPlugin,type ViewUpdate,type Decorat
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
 export const visualModeEffect=StateEffect.define<boolean>();
+const pointerReleased=StateEffect.define<null>();
 export interface VisualRange {from:number;to:number;kind:string;body:string;}
 export function visualRanges(source:string):VisualRange[]{
   if(source.length>300000)return [];
@@ -58,14 +59,20 @@ class LatexWidget extends WidgetType {
   }
   ignoreEvent(){return true;}
 }
+// A cursor opens the fragment it touches. Selected text opens one only when the
+// selection ends inside it, so selecting across formulas does not move the page.
+const opens=(s:{from:number;to:number;empty:boolean},r:VisualRange)=>s.empty?s.from<=r.to&&s.to>=r.from:(s.from>r.from&&s.from<r.to)||(s.to>r.from&&s.to<r.to);
 function decorate(state:EditorState,enabled:boolean):DecorationSet{
   if(!enabled)return Decoration.none;
-  const ranges=visualRanges(state.doc.toString()).filter(r=>!state.selection.ranges.some(s=>s.from<=r.to&&s.to>=r.from));
+  const ranges=visualRanges(state.doc.toString()).filter(r=>!state.selection.ranges.some(s=>opens(s,r)));
   return Decoration.set(ranges.map(r=>Decoration.replace({widget:new LatexWidget(r)}).range(r.from,r.to)),true);
 }
 export const latexVisualField=StateField.define<{enabled:boolean;decorations:DecorationSet}>({
   create(state){const enabled=localStorage.getItem('aztex-editor-mode')!=='source';return {enabled,decorations:decorate(state,enabled)};},
-  update(value,tr){let enabled=value.enabled;for(const effect of tr.effects)if(effect.is(visualModeEffect))enabled=effect.value;if(enabled!==value.enabled||tr.docChanged||tr.selection)return {enabled,decorations:decorate(tr.state,enabled)};return value;},
+  update(value,tr){let enabled=value.enabled;for(const effect of tr.effects)if(effect.is(visualModeEffect))enabled=effect.value;const released=tr.effects.some(effect=>effect.is(pointerReleased));
+    // Nothing opens or closes while the mouse button is down.
+    if(enabled===value.enabled&&!tr.docChanged&&!released&&tr.isUserEvent('select.pointer'))return value;
+    if(enabled!==value.enabled||tr.docChanged||tr.selection||released)return {enabled,decorations:decorate(tr.state,enabled)};return value;},
   provide:field=>EditorView.decorations.from(field,value=>value.decorations),
 });
 
@@ -82,4 +89,13 @@ export const visualInitialCaret=ViewPlugin.fromClass(class {
     const preamble=visualRanges(state.doc.toString()).find(r=>r.kind==='preamble');
     queueMicrotask(()=>{if(this.destroyed)return;if(enabled&&preamble&&view.state.doc===state.doc&&view.state.selection.main.head===0)view.dispatch({selection:{anchor:Math.min(state.doc.length,preamble.to+1)},scrollIntoView:true});recordEditable();});
   }
+});
+
+// Opens what the cursor ended up in, once the mouse button is up.
+export const visualPointer=ViewPlugin.fromClass(class {
+  private pending=false;private timer:ReturnType<typeof setTimeout>|undefined;
+  private readonly up=()=>{if(!this.pending)return;this.pending=false;this.timer=setTimeout(()=>this.view.dispatch({effects:pointerReleased.of(null)}));};
+  constructor(private readonly view:EditorView){document.addEventListener('mouseup',this.up);}
+  update(update:ViewUpdate){if(update.transactions.some(tr=>tr.isUserEvent('select.pointer')))this.pending=true;}
+  destroy(){clearTimeout(this.timer);document.removeEventListener('mouseup',this.up);}
 });

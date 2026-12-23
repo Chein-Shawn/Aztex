@@ -62,6 +62,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 		restored,
 		compiledCanvas,
 		currentView,
+		texErrors,
 		toggleOutputView,
 		logIndicator,
 		currentFormat,
@@ -376,7 +377,6 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 
 			clickTimerRef.current = setTimeout(() => {
 				const required: Record<SourceMapClickMode, number> = {
-					single: 1,
 					double: 2,
 					triple: 3,
 				};
@@ -504,6 +504,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 			</div>
 
 			{logIndicator==='error'&&hasAnyOutput&&<p className='az-output-stale' role='status'>{t('Compilation failed. PDF preview shows the last successful version.')}</p>}
+			{logIndicator==='warn'&&texErrors>0&&currentView==='output'&&<p className='az-output-stale' data-kind='errors' role='alert'><span>{t('The PDF is ready, but {{count}} errors may have changed parts of it.',{count:texErrors})}</span><button type='button' className='button' onClick={()=>toggleOutputView()}>{t('Show the errors')}</button></p>}
 			{restored&&logIndicator!=='error'&&currentView==='output'&&<p className='az-output-stale' data-kind='restored' role='status'>{t('Last compiled version')}</p>}
 			{!compileLog && !hasAnyOutput ? (
 				<div className='empty-state ui-empty-state'>

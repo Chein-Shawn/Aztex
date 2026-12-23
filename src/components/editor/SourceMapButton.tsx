@@ -14,7 +14,6 @@ interface SourceMapButtonProps {
 }
 
 const CLICK_MODE_OPTIONS: { label: string; value: SourceMapClickMode }[] = [
-	{ label: t('Single'), value: 'single' },
 	{ label: t('Double'), value: 'double' },
 	{ label: t('Triple'), value: 'triple' },
 ];

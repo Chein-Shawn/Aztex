@@ -256,7 +256,6 @@ const TypstOutput: React.FC<TypstOutputProps> = ({
 
 			clickTimerRef.current = setTimeout(() => {
 				const required: Record<SourceMapClickMode, number> = {
-					single: 1,
 					double: 2,
 					triple: 3,
 				};
