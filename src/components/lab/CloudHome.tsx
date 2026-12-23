@@ -5,13 +5,13 @@ import {useTranslation} from 'react-i18next';
 import {cloudJSON,cloudRuntime,LAB_API} from './cloudRuntime';
 import {openCloudProject} from './cloudProjects';
 import {createReportRepository,listReportRepositories,listSelectableRepositories,reportTitle,repositoryCapabilities,type RepositoryCapabilities,type WorkspaceRepository} from './repositoryService';
-import {saveWorkspaceIntent,readWorkspaceIntent,clearWorkspaceIntent,consumeGithubReturn,githubInstallationUrl,safeRepository} from './workspaceFlow';
+import {pauseWorkspaceIntent,saveWorkspaceIntent,readWorkspaceIntent,clearWorkspaceIntent,consumeGithubReturn,githubInstallationUrl,safeRepository} from './workspaceFlow';
 import WorkspaceChrome,{WorkspaceIcon} from './WorkspaceChrome';
 import Modal from '../common/Modal';
 import GitHubPermissionHelp from './GitHubPermissionHelp';
 import ReportOpeningProgress from './ReportOpeningProgress';
 import ReportSetupFailure from './ReportSetupFailure';
-import type {ReportProgress} from './reportProgress';
+import {OpeningCancelled,ReportSetupError,type ReportProgress} from './reportProgress';
 interface Props {onOpenProject:(url:string,name?:string,description?:string,type?:string,group?:string,id?:string)=>void;onLogout:()=>void;}
 const recentKey=()=>`aztex-recent:${cloudRuntime.user?.id}`;
 const recentReports=():Record<string,number>=>{try{return JSON.parse(localStorage.getItem(recentKey())||'{}');}catch{return {};}};
@@ -25,19 +25,29 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
   const [capability,setCapability]=useState<RepositoryCapabilities|null>(null),[permissionError,setPermissionError]=useState(false);
   const [installationCount,setInstallationCount]=useState(0);
   const [progress,setProgress]=useState<ReportProgress>();
-  const [setupFailure,setSetupFailure]=useState<{repository:string;error:Error}>();
+  const [setupFailure,setSetupFailure]=useState<{repository:WorkspaceRepository|string;error:Error;source?:ReportDraft}>();
   const [draft,setDraft]=useState<ReportDraft>();
   const restored=useRef(false),busy=loading||creating||Boolean(opening);
 
-  async function open(repo:WorkspaceRepository|string,source?:ReportDraft){
+  const cancel=useRef<AbortController>(undefined);
+  async function open(repo:WorkspaceRepository|string,source?:ReportDraft,takeover=false){
     const fullName=typeof repo==='string'?repo:repo.full_name;
-    setOpening(fullName);setError('');setSetupFailure(undefined);setProgress({stage:'verify'});
+    const opener=new AbortController();cancel.current=opener;
+    setOpening(fullName);setError('');setNotice('');setSetupFailure(undefined);setProgress({stage:'verify'});
     try{
-      const status=await openCloudProject(fullName,setProgress,source?(id,progress)=>seedDraft(source,id,progress):undefined,source?.id);
+      const status=await openCloudProject(fullName,setProgress,source?(id,progress)=>seedDraft(source,id,progress):undefined,source?.id,{signal:opener.signal,takeover});
       localStorage.setItem(recentKey(),JSON.stringify({...recentReports(),[fullName]:Date.now()}));
       clearWorkspaceIntent();if(source){try{await clearReportDraft();}catch{}setDraft(undefined);}
       onOpenProject(`yjs:${status.id}`,typeof repo==='string'?fullName.split('/')[1]:reportTitle(repo),fullName,'latex',undefined,status.id);
-    }catch(error){setSetupFailure({repository:fullName,error:error as Error});}finally{setOpening('');}
+    }catch(error){
+      pauseWorkspaceIntent();
+      if(error instanceof OpeningCancelled)setNotice(source?'Opening cancelled. Your files are still here, and the new repository stays in your GitHub account.':'Opening cancelled.');
+      else if(error instanceof ReportSetupError&&error.reason==='empty'){
+        // Offer to fill the empty repository; whatever goes in is chosen here.
+        saveWorkspaceIntent({kind:'create',title:typeof repo==='string'?fullName.split('/')[1]:reportTitle(repo),createdRepository:fullName,paused:true});
+        setNotice('This repository has no report yet. Choose a template or upload your files.');setDialog('create');
+      }else setSetupFailure({repository:repo,error:error as Error,source});
+    }finally{setOpening('');}
   }
   const refresh=useCallback(async()=>{
     setLoading(true);
@@ -47,10 +57,12 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
       if(!restored.current){
         restored.current=true;const returned=consumeGithubReturn(),intent=readWorkspaceIntent(),source=await activeReportDraft();setDraft(source);
         if(returned)setNotice('GitHub access updated. Continue with your report below.');
-        if(intent?.createdRepository){const found=catalog.repositories.find(r=>r.full_name===intent.createdRepository);if(found){void open(found,source);return;}}
-        if(intent?.kind==='connect'&&intent.repository){const found=catalog.repositories.find(r=>r.full_name===intent.repository);if(found){void open(found,source);return;}setDialog('connect');setRepository(intent.repository);return;}
-        if(source){const name=intent?.title||source.name;setDialog('create');setTitle(name);if(cap?.canCreate){void create(source,name,catalog.installationCount);return;}}
-        if(intent){setDialog(intent.kind);setTitle(intent.title||source?.name||'');setRepository(intent.repository||'');}
+        const waiting=Boolean(intent&&!intent.paused);
+        if(waiting&&intent?.createdRepository){const found=catalog.repositories.find(r=>r.full_name===intent.createdRepository);if(found){void open(found,source);return;}}
+        if(waiting&&intent?.kind==='connect'&&intent.repository){const found=catalog.repositories.find(r=>r.full_name===intent.repository);if(found){void open(found,source);return;}setDialog('connect');setRepository(intent.repository);return;}
+        // Only a sign-in or a choice made just now continues by itself.
+        if(source&&(returned||waiting)){const name=intent?.title||source.name;setDialog('create');setTitle(name);if(cap?.canCreate){void create(source,name,catalog.installationCount);return;}}
+        if(intent&&waiting){setDialog(intent.kind);setTitle(intent.title||source?.name||'');setRepository(intent.repository||'');}
       }
     }catch(error){setError((error as Error).message);}finally{setLoading(false);}
   },[]);
@@ -86,12 +98,12 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
   const createdRepository=readWorkspaceIntent()?.createdRepository;
   const displayed=repos.filter(repo=>(filter==='all'||recent[repo.full_name])&&`${reportTitle(repo)} ${repo.full_name}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>sort==='name'?reportTitle(a).localeCompare(reportTitle(b)):filter==='recent'?(recent[b.full_name]||0)-(recent[a.full_name]||0):0);
   const choices=(selectable.length?selectable:repos).filter(repo=>`${reportTitle(repo)} ${repo.full_name}`.toLowerCase().includes(selectionSearch.toLowerCase()));
-  return <WorkspaceChrome onLogout={onLogout}>
-    <header className='az-page-header'><div><span className='az-breadcrumb'>Aztex / {t('Workspace')}</span><h1>{t('Reports')}</h1></div><div className='az-header-actions'><button className='az-button' onClick={()=>{setDialog('connect');setError('');}}><WorkspaceIcon name='github'/>{t('Connect an existing project')}</button><button className='az-button az-primary' onClick={()=>{setDialog('create');setError('');}}><WorkspaceIcon name='plus'/>{t('New report')}</button></div></header>
+  return <WorkspaceChrome onLogout={onLogout} onHome={()=>{setDialog(null);setSearch('');setFilter('all');window.scrollTo({top:0,behavior:'smooth'});}}>
+    <header className='az-page-header'><div><span className='az-breadcrumb'>Aztex / {t('Workspace')}</span><h1>{t('Reports')}</h1></div><div className='az-header-actions'><button className='az-button' onClick={()=>{setDialog('connect');setError('');}}><WorkspaceIcon name='github'/>{t('Connect an existing project')}</button><button className='az-button az-primary' onClick={()=>{if(!draft)clearWorkspaceIntent();setDialog('create');setError('');}}><WorkspaceIcon name='plus'/>{t('New report')}</button></div></header>
     <div className='az-page-content'>
       {notice&&<div className='az-notice' role='status'><WorkspaceIcon name='check'/>{t(notice)}<button aria-label={t('Dismiss')} onClick={()=>setNotice('')}>×</button></div>}
       {error&&!dialog&&<div className='az-error' role='alert'>{t(error)}</div>}
-      {setupFailure&&!dialog&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository)}/>}
+      {setupFailure&&!dialog&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository,setupFailure.source)} onTakeover={()=>void open(setupFailure.repository,setupFailure.source,true)}/>}
       <div className='az-summary'><span><WorkspaceIcon name='report'/>{t('{{count}} linked reports',{count:repos.length})}</span><span><WorkspaceIcon name='lock'/>{t('Private on your GitHub')}</span><span className='az-muted'>{t('Compilation on this device')}</span></div>
       {invitations.length>0&&<section className='az-invitations' aria-label={t('Report invitations')}>
         <h2>{t('You were invited to a report')}</h2>
@@ -113,7 +125,7 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
     <Modal isOpen={dialog!==null&&!opening} onClose={()=>{if(!creating){setDialog(null);setError('');clearWorkspaceIntent();}}} title={t(dialog==='create'?'New report':'Connect an existing project')} size='medium'>
       <div className='az-dialog'><ol className='az-steps'><li className='is-done'><span>1</span>{t('GitHub sign-in')}</li><li className='is-current'><span>2</span>{t(dialog==='create'?'Create report':'Choose project')}</li><li><span>3</span>{t('Open editor')}</li></ol>
       {notice&&<p className='az-notice'>{t(notice)}</p>}
-      {setupFailure&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository)}/>}
+      {setupFailure&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository,setupFailure.source)} onTakeover={()=>void open(setupFailure.repository,setupFailure.source,true)}/>}
       {dialog==='create'?<div>
         {draft?<>
           <label className='az-field'>{t('Report name')}<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={100} disabled={creating||Boolean(createdRepository)}/></label>
@@ -136,6 +148,6 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
       <div className='az-dialog-help'><GitHubPermissionHelp/></div>
       </div>
     </Modal>
-    <Modal isOpen={Boolean(opening)} onClose={()=>{}} showCloseButton={false} closeOnClickOutside={false} title={t('Opening report')} size='small'>{opening&&<ReportOpeningProgress repository={opening} progress={progress}/>}</Modal>
+    <Modal isOpen={Boolean(opening)} onClose={()=>{}} showCloseButton={false} closeOnClickOutside={false} title={t('Opening report')} size='small'>{opening&&<ReportOpeningProgress repository={opening} progress={progress} onCancel={()=>cancel.current?.abort(new OpeningCancelled())}/>}</Modal>
   </WorkspaceChrome>;
 }

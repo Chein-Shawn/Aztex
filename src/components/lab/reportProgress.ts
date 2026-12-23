@@ -2,7 +2,7 @@ import {CloudError} from './cloudRuntime';
 import engine from '../../../cloud/engine/host.json';
 import published from '../../../cloud/engine/templates.json';
 export type SetupStage='verify'|'inspect'|'lock'|'template'|'unpack'|'local'|'restore'|'download'|'upload'|'backup'|'finish';
-export interface ReportProgress {stage:SetupStage;completed?:number;total?:number;loadedBytes?:number;totalBytes?:number;file?:string;firstOpening?:boolean;message?:string;}
+export interface ReportProgress {stage:SetupStage;completed?:number;total?:number;loadedBytes?:number;totalBytes?:number;file?:string;firstOpening?:boolean;message?:string;/** The report is being written to GitHub; stopping now could leave it half done. */final?:boolean;}
 export const setupSteps=[
   {label:'Check GitHub access',stages:['verify']},
   {label:'Read report status',stages:['inspect','lock']},
@@ -13,8 +13,11 @@ export const setupSteps=[
 export type ReportProgressListener=(progress:ReportProgress)=>void;
 export const setupLabels:Record<SetupStage,string>={verify:'Checking GitHub access',inspect:'Reading repository',lock:'Reserving report setup',template:'Downloading report template',unpack:'Extracting report template',local:'Saving files on this device',restore:'Restoring shared report',download:'Downloading report files',upload:'Uploading report files to GitHub',backup:'Creating Git backup',finish:'Preparing editor'};
 export class ReportSetupError extends CloudError {
-  constructor(message:string,public progress:ReportProgress,public retryAt?:number,status=0){super(status,message);}
+  /** Why it stopped, where the reader can do something about it. */
+  reason?:'reserved'|'empty';
+  constructor(message:string,public progress:ReportProgress,public retryAt?:number,status=0,reason?:'reserved'|'empty'){super(status,message);this.reason=reason;}
 }
+export class OpeningCancelled extends Error {constructor(){super('Opening was cancelled.');this.name='OpeningCancelled';}}
 export async function waitForLocalStorage<T>(task:Promise<T>,timeoutMs=30000):Promise<T>{
   let timer:ReturnType<typeof setTimeout>|undefined;
   try{return await Promise.race([task,new Promise<never>((_,reject)=>{timer=setTimeout(()=>reject(new Error('Local report storage did not respond. Check browser storage permission and available disk space, then retry.')),timeoutMs);})]);}

@@ -1,6 +1,7 @@
 import {openDB} from 'idb';
 import JSZip from 'jszip';
 import {isReportPath} from './gitProtocol';
+import {isWorkspaceArchive,reportsInArchive} from './workspaceArchive';
 import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
 import type {ReportProgressListener} from './reportProgress';
 export interface DraftFile {path:string;content:string|ArrayBuffer;}
@@ -22,15 +23,33 @@ export async function activeReportDraft():Promise<ReportDraft|undefined>{
   const db=await database();try{return await db.get('drafts',id) as ReportDraft|undefined;}finally{db.close();}
 }
 export async function clearReportDraft(){const id=sessionStorage.getItem(ACTIVE)||localStorage.getItem(ACTIVE);sessionStorage.removeItem(ACTIVE);localStorage.removeItem(ACTIVE);if(id){const db=await database();try{await db.delete('drafts',id);}finally{db.close();}}}
-export async function filesFromUpload(files:File[]):Promise<DraftFile[]>{
+/** The archive holds several reports; the reader says which one to open. */
+export class SeveralReports extends Error {constructor(public names:string[]){super('This archive holds several reports. Choose one to open.');}}
+export interface Upload {files:DraftFile[];name?:string;}
+// Folders and files that computers and editors add on their own; never part of a report.
+const CLUTTER=/(^|\/)(__MACOSX|\.DS_Store|Thumbs\.db|desktop\.ini|\.git|\.gitignore|\.gitattributes|\.vscode|\.idea|\.latexmkrc|\.texlyre_metadata\.json|\.vocaldive|\.aztex)(\/|$)/i;
+const TRAVERSAL=/(^|\/)\.\.?(\/|$)/;
+export async function filesFromUpload(files:File[],choice?:number):Promise<DraftFile[]>{return (await readUpload(files,choice)).files;}
+export async function readUpload(files:File[],choice?:number):Promise<Upload>{
+  let title:string|undefined;
   const entries:{path:string;content:Uint8Array}[]=[];
   if(files.length===1&&/\.zip$/i.test(files[0].name)){
     if(files[0].size>100*1048576)throw new Error('Upload limit: 100 MiB.');
-    const zip=await JSZip.loadAsync(await files[0].arrayBuffer()),items=Object.values(zip.files).filter(f=>!f.dir&&!/(^|\/)(__MACOSX|\.DS_Store)(\/|$)/.test(f.name));
+    const zip=await JSZip.loadAsync(await files[0].arrayBuffer()),all=Object.values(zip.files).filter(f=>!f.dir);
+    // Checked before anything is set aside, so a hidden name cannot hide an unsafe path.
+    if(all.some(f=>f.unsafeOriginalName&&f.unsafeOriginalName!==f.name||TRAVERSAL.test(f.name)||f.name.startsWith('/')||f.name.includes('\\')))throw new Error('Archive contains an unsafe file path.');
+    let renamed:Map<string,string>|undefined,items=all.filter(f=>!CLUTTER.test(f.name));
+    if(isWorkspaceArchive(zip)){
+      const reports=await reportsInArchive(zip);
+      if(!reports.length)throw new Error('This Aztex export has no LaTeX report in it.');
+      if(reports.length>1&&choice===undefined)throw new SeveralReports(reports.map((report,index)=>report.name||`#${index+1}`));
+      const report=reports[choice??0];if(!report)throw new Error('Choose one of the reports in the archive.');
+      title=report.name||undefined;renamed=new Map([...report.files].map(([path,entry])=>[entry,path]));items=[...report.files.values()].map(name=>zip.file(name)!);
+    }
     if(items.length>500||items.reduce((sum,f)=>sum+((f as any)._data?.uncompressedSize||0),0)>100*1048576)throw new Error('Report limit: 500 files and 100 MiB.');
-    const prefix=items.length&&items.every(f=>f.name.startsWith(items[0].name.split('/')[0]+'/'))?items[0].name.split('/')[0]+'/':'';
+    const prefix=!renamed&&items.length&&items.every(f=>f.name.startsWith(items[0].name.split('/')[0]+'/'))?items[0].name.split('/')[0]+'/':'';
     let expanded=0;
-    for(const entry of items){const path=entry.name.slice(prefix.length);if(entry.unsafeOriginalName&&entry.unsafeOriginalName!==entry.name)throw new Error('Archive contains an unsafe file path.');
+    for(const entry of items){const path=renamed?.get(entry.name)??entry.name.slice(prefix.length);
       // Validate traversal even for files we discard, then skip compiler output.
       if(!isReportPath(path.replace(/\.(aux|log|synctex(?:\.gz)?|fls|fdb_latexmk|xdv|toc|bbl|blg)$/i,'.tex')))throw new Error('Archive contains an unsafe file path.');
       if(/\.(aux|log|synctex(?:\.gz)?|fls|fdb_latexmk|xdv|toc|bbl|blg)$/i.test(path))continue;
@@ -43,13 +62,13 @@ export async function filesFromUpload(files:File[]):Promise<DraftFile[]>{
       });entries.push({path,content});}
   }else {
     if(files.length>500||files.some(file=>file.size>25*1048576)||files.reduce((sum,file)=>sum+file.size,0)>100*1048576)throw new Error('Report limit: 500 files, 100 MiB total and 25 MiB per file.');
-    for(const file of files)entries.push({path:(file.webkitRelativePath||file.name),content:new Uint8Array(await file.arrayBuffer())});
+    for(const file of files.filter(file=>!CLUTTER.test(file.webkitRelativePath||file.name)))entries.push({path:(file.webkitRelativePath||file.name),content:new Uint8Array(await file.arrayBuffer())});
   }
   if(!entries.length||entries.length>500||entries.reduce((sum,f)=>sum+f.content.length,0)>100*1048576)throw new Error('Report limit: 500 files and 100 MiB.');
   const seen=new Set();const result:DraftFile[]=[];
   for(const entry of entries){if(/\.(aux|log|synctex(?:\.gz)?|fls|fdb_latexmk|xdv|toc|bbl|blg)$/i.test(entry.path))continue;if(!isReportPath(entry.path)||seen.has(entry.path)||entry.content.length>25*1048576)throw new Error('Use unique report file paths, with each file below 25 MiB. Hidden configuration files are not accepted.');seen.add(entry.path);result.push({path:entry.path,content:/\.(tex|ltx|latex|bib|sty|cls|bst|txt|csv|md)$/i.test(entry.path)?new TextDecoder().decode(entry.content):Uint8Array.from(entry.content).buffer});}
   if(!chooseMainTexFile(result.filter(f=>typeof f.content==='string') as {path:string;content:string}[]))throw new Error('The upload needs a LaTeX source file (.tex).');
-  return result;
+  return {files:result,name:title};
 }
 export async function seedDraft(draft:ReportDraft,projectId:string,onProgress?:ReportProgressListener){
   if(draft.snapshot){const {restoreWorkspaceSnapshot}=await import('./localWorkspace');await restoreWorkspaceSnapshot(projectId,draft.snapshot,onProgress);return;}

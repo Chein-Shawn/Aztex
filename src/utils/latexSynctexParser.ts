@@ -7,7 +7,8 @@ import type {
 	SourceMapReverseResult,
 } from '../types/sourceMap';
 
-const SP_TO_PT = 1 / 65536;
+// TeX measures 72.27 points to the inch, a PDF page 72.
+const SP_TO_PT = 72 / 72.27 / 65536;
 const CONTAINER_HEIGHT_LINE_MULTIPLE = 16;
 const FALLBACK_VERTICAL_LINE_TOLERANCE = 1.5;
 
@@ -31,6 +32,10 @@ interface Index {
 	byFileLine: Map<string, Box[]>;
 	byMark: Map<string, Set<Box>>;
 	byPage: Map<number, Box[]>;
+	// Where TeX's own origin sits on the page. XeLaTeX records a margin of one
+	// inch here; pdfLaTeX records none.
+	left: number;
+	top: number;
 }
 
 const decode = (bytes: Uint8Array): string => {
@@ -87,6 +92,8 @@ const buildIndex = (text: string): Index => {
 	let page = 0;
 	let inContent = false;
 	let rootPrefix = '';
+	let left = 0;
+	let top = 0;
 
 	const toRootRelative = (file: string): string => {
 		const path = file.replace(/\/\.\//g, '/');
@@ -108,6 +115,12 @@ const buildIndex = (text: string): Index => {
 		}
 
 		if (!inContent) {
+			const margin = raw.match(/^([XY]) Offset:(-?\d+)/);
+			if (margin) {
+				if (margin[1] === 'X') left = Number(margin[2]) * SP_TO_PT;
+				else top = Number(margin[2]) * SP_TO_PT;
+				continue;
+			}
 			if (raw === 'Content:') {
 				inContent = true;
 				const main = (inputs.get(1) ?? '').replace(/\/\.\//g, '/');
@@ -202,7 +215,7 @@ const buildIndex = (text: string): Index => {
 		byPage.get(page)?.push(box);
 	}
 
-	return { byFileLine, byPage, byMark };
+	return { byFileLine, byPage, byMark, left, top };
 };
 
 export function parseSynctex(bytes: Uint8Array): SourceMapData {
@@ -273,8 +286,8 @@ export function parseSynctex(bytes: Uint8Array): SourceMapData {
 			if (onPage.length === 0) return null;
 
 			const rects = onPage.map((b) => ({
-				x: b.x,
-				y: b.y - b.height,
+				x: b.x + index.left,
+				y: b.y - b.height + index.top,
 				width: b.width,
 				height: b.height + b.depth,
 			}));
@@ -295,7 +308,13 @@ export function parseSynctex(bytes: Uint8Array): SourceMapData {
 			};
 		},
 
-		reverse(page: number, x: number, y: number): SourceMapReverseResult | null {
+		reverse(
+			page: number,
+			pageX: number,
+			pageY: number,
+		): SourceMapReverseResult | null {
+			const x = pageX - index.left;
+			const y = pageY - index.top;
 			const boxes = index.byPage.get(page);
 			if (!boxes?.length) return null;
 

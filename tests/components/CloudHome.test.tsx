@@ -3,6 +3,7 @@ import CloudHome from '../../src/components/lab/CloudHome';
 import {cloudJSON,cloudRuntime} from '../../src/components/lab/cloudRuntime';
 import {openCloudProject} from '../../src/components/lab/cloudProjects';
 import {listReportRepositories,repositoryCapabilities,createReportRepository} from '../../src/components/lab/repositoryService';
+import {OpeningCancelled,ReportSetupError} from '../../src/components/lab/reportProgress';
 import {saveWorkspaceIntent,readWorkspaceIntent} from '../../src/components/lab/workspaceFlow';
 let mockDraft:any;
 jest.mock('../../src/components/lab/reportDraft',()=>({...jest.requireActual('../../src/components/lab/reportDraft'),activeReportDraft:jest.fn(async()=>mockDraft),clearReportDraft:jest.fn(async()=>{mockDraft=undefined;}),seedDraft:jest.fn(),saveReportDraft:jest.fn(async(value:any)=>{mockDraft={...value,id:'draft-id',created:Date.now()};return mockDraft;})}));
@@ -37,7 +38,7 @@ test('a pending invitation is accepted inside Aztex and the report list refreshe
 test('verified authorization return automatically opens the chosen report once',async()=>{
   saveWorkspaceIntent({kind:'connect',repository:repo.full_name});history.replaceState(null,'','/?installation_id=1');const open=jest.fn();
   render(<CloudHome onOpenProject={open} onLogout={()=>{}}/>);
-  await waitFor(()=>expect(open).toHaveBeenCalledTimes(1));expect(openCloudProject).toHaveBeenCalledWith(repo.full_name,expect.any(Function),undefined,undefined);expect(readWorkspaceIntent()).toBeNull();
+  await waitFor(()=>expect(open).toHaveBeenCalledTimes(1));expect(openCloudProject).toHaveBeenCalledWith(repo.full_name,expect.any(Function),undefined,undefined,expect.any(Object));expect(readWorkspaceIntent()).toBeNull();
 });
 test('return parameters cannot open an unauthorized report',async()=>{
   saveWorkspaceIntent({kind:'connect',repository:'other/private'});history.replaceState(null,'','/?installation_id=1');
@@ -62,5 +63,26 @@ test('a report chosen before sign-in creates and opens that same draft on return
   mockDraft={id:'draft-id',name:'Chosen before login',template:'math-notes',created:Date.now()};saveWorkspaceIntent({kind:'create',title:mockDraft.name});history.replaceState(null,'','/?auth=complete');
   (createReportRepository as jest.Mock).mockResolvedValue(repo);const open=jest.fn();render(<CloudHome onOpenProject={open} onLogout={()=>{}}/>);
   await waitFor(()=>expect(open).toHaveBeenCalledTimes(1));expect(createReportRepository).toHaveBeenCalledWith('Chosen before login','draft-id');
-  expect(openCloudProject).toHaveBeenCalledWith(repo.full_name,expect.any(Function),expect.any(Function),'draft-id');expect(mockDraft).toBeUndefined();
+  expect(openCloudProject).toHaveBeenCalledWith(repo.full_name,expect.any(Function),expect.any(Function),'draft-id',expect.any(Object));expect(mockDraft).toBeUndefined();
+});
+test('a failed upload is retried with the same files, never without them',async()=>{
+  mockDraft={id:'draft-id',name:'My upload',files:[{path:'main.tex',content:'x'}],created:Date.now()};saveWorkspaceIntent({kind:'create',title:mockDraft.name});
+  (createReportRepository as jest.Mock).mockResolvedValue(repo);(openCloudProject as jest.Mock).mockRejectedValueOnce(new Error('Network interrupted')).mockResolvedValue({id:'id'});
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);fireEvent.click(await screen.findByText('Try again'));
+  await waitFor(()=>expect(openCloudProject).toHaveBeenCalledTimes(2));expect((openCloudProject as jest.Mock).mock.calls[1].slice(2,4)).toEqual([expect.any(Function),'draft-id']);
+});
+test('a cancelled or failed report is not opened again by itself, and its files stay selected',async()=>{
+  mockDraft={id:'draft-id',name:'My upload',files:[{path:'main.tex',content:'x'}],created:Date.now()};saveWorkspaceIntent({kind:'create',title:mockDraft.name});
+  (createReportRepository as jest.Mock).mockResolvedValue(repo);(openCloudProject as jest.Mock).mockRejectedValue(new OpeningCancelled());
+  const {unmount}=render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findAllByText(/^Opening cancelled/);
+  expect(screen.queryByText('Could not prepare report')).toBeNull();unmount();
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByText('report');await new Promise(done=>setTimeout(done,50));
+  expect(openCloudProject).toHaveBeenCalledTimes(1);expect(createReportRepository).toHaveBeenCalledTimes(1);expect(mockDraft).toBeTruthy();
+});
+test('an empty repository asks what to put in it and fills that repository',async()=>{
+  (openCloudProject as jest.Mock).mockRejectedValueOnce(new ReportSetupError('empty',{stage:'lock'},undefined,0,'empty')).mockResolvedValue({id:'id'});
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);fireEvent.click(await screen.findByText('Open'));
+  await screen.findByLabelText('New report');fireEvent.click(screen.getAllByText('Start editing')[0]);
+  await waitFor(()=>expect(openCloudProject).toHaveBeenCalledTimes(2));expect((openCloudProject as jest.Mock).mock.calls[1][0]).toBe(repo.full_name);
+  expect((openCloudProject as jest.Mock).mock.calls[1][2]).toEqual(expect.any(Function));expect(createReportRepository).not.toHaveBeenCalled();
 });

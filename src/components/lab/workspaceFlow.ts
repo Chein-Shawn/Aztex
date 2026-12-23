@@ -1,4 +1,4 @@
-export interface WorkspaceIntent {kind:'create'|'connect';title?:string;repository?:string;createdRepository?:string;started:number;}
+export interface WorkspaceIntent {kind:'create'|'connect';title?:string;repository?:string;createdRepository?:string;/** Wait for the reader; do not continue by itself. */paused?:boolean;started:number;}
 const KEY='aztex-workspace-intent';
 export const saveWorkspaceIntent=(intent:Omit<WorkspaceIntent,'started'>)=>sessionStorage.setItem(KEY,JSON.stringify({...intent,started:Date.now()}));
 export function readWorkspaceIntent():WorkspaceIntent|null{
@@ -6,6 +6,8 @@ export function readWorkspaceIntent():WorkspaceIntent|null{
     for(const key of ['title','repository','createdRepository'])if(value[key]!==undefined&&typeof value[key]!=='string')return null;
     return value;}catch{return null;}
 }
+// A report that failed or was cancelled is not opened again behind the reader's back.
+export const pauseWorkspaceIntent=()=>{const intent=readWorkspaceIntent();if(intent)saveWorkspaceIntent({...intent,paused:true});};
 export const clearWorkspaceIntent=()=>sessionStorage.removeItem(KEY);
 export function consumeGithubReturn(){
   const url=new URL(location.href),returned=url.searchParams.has('installation_id')||url.searchParams.get('auth')==='complete';

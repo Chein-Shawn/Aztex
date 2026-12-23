@@ -10,6 +10,7 @@ import {
 	Suspense,
 } from 'react';
 
+import { t } from '@/i18n';
 import { createNamedLogger } from '@/logging';
 import { useAuth } from '../../hooks/useAuth';
 import { useDiskFiles } from '../../hooks/useDiskFiles';
@@ -29,13 +30,14 @@ import {
 } from '../../utils/urlUtils';
 import { batchExtractArchive } from '../../utils/archiveUtils';
 import { extractTempPrf } from '../../utils/chelysWebauthn';
-import AuthApp from './AuthApp';
+import SessionEnded from './SessionEnded';
 import EditorApp from './EditorApp';
 import LoadingScreen from './LoadingScreen';
 import ProjectApp from './ProjectApp';
 import CloudHome from '../lab/CloudHome';
 import {cloudRuntime,cloudJSON} from '../lab/cloudRuntime';
 import {confirmLeavingReports} from '../lab/peerRepository';
+import {forgetBlobs} from '../lab/blobStore';
 import PrivacyModal from '../common/PrivacyModal';
 import ShareTargetModal from '../project/ShareTargetModal';
 
@@ -134,6 +136,7 @@ const AppRouter: React.FC = () => {
 	const [targetFilePath, setTargetFilePath] = useState<string | null>(null);
 	const [isCreatingProject, setIsCreatingProject] = useState(false);
 	const [showPrivacy, setShowPrivacy] = useState(false);
+	const [isLeaving, setIsLeaving] = useState(false);
 	const [pendingShare, setPendingShare] = useState<PendingShare | null>(null);
 	const { launchedFiles, clearLaunchedFiles } = useDiskFiles(docUrl);
 
@@ -357,13 +360,6 @@ const AppRouter: React.FC = () => {
 		checkPendingShare();
 	}, [isAuthenticated, isInitializing]);
 
-	const handleAuthSuccess = () => {
-		if (docUrl) {
-			setCurrentView('editor');
-		} else {
-			setCurrentView('projects');
-		}
-	};
 
 	const handleOpenProject = (
 		projectDocUrl: string,
@@ -417,7 +413,18 @@ const AppRouter: React.FC = () => {
 
 	const handleLogout = async () => {
 		if(cloudRuntime.user&&!confirmLeavingReports())return;
-		if (cloudRuntime.user) await cloudJSON('/auth/logout', {});
+		setIsLeaving(true);
+		if (cloudRuntime.user) {
+			try {
+				await cloudJSON('/auth/logout', {});
+			} catch {
+				setIsLeaving(false);
+				window.alert(t('Could not sign out. Check your connection and try again.'));
+				return;
+			}
+		}
+		localStorage.removeItem('aztex-signed-in');
+		await forgetBlobs();
 		checkedProjectRef.current = null;
 		await logout();
 		setDocUrl(null);
@@ -427,8 +434,8 @@ const AppRouter: React.FC = () => {
 		sessionStorage.removeItem('currentProjectId');
 		sessionStorage.removeItem('lastCheckedDocUrl');
 		replaceHash('');
+		// The visitor page comes up after this; nothing in between may show.
 		window.location.reload();
-		setCurrentView('auth');
 	};
 
 	const handleBackToProjects = async () => {
@@ -473,7 +480,7 @@ const AppRouter: React.FC = () => {
 
 	const incomingFiles = pendingShare?.files ?? launchedFiles;
 
-	if (isInitializing || isCreatingProject) {
+	if (isInitializing || isCreatingProject || isLeaving) {
 		return <LoadingScreen />;
 	}
 
@@ -489,7 +496,7 @@ const AppRouter: React.FC = () => {
 	return (
 		<>
 			{!isAuthenticated ? (
-				<AuthApp onAuthSuccess={handleAuthSuccess} />
+				<SessionEnded />
 			) : currentView === 'projects' ? (
 				cloudRuntime.user ? <CloudHome onOpenProject={handleOpenProject} onLogout={handleLogout}/> : <LocalHome onOpenProject={handleOpenProject} />
 			) : currentView === 'editor' && docUrl ? (

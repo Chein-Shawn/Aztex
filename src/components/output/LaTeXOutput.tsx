@@ -32,6 +32,7 @@ import {
 	toArrayBuffer,
 } from '../../utils/fileUtils';
 import { gotoEditor } from '../../utils/editorNavigator';
+import type { ClickedText } from '../../utils/sourceTextMatch';
 
 const moduleLog = createNamedLogger('LaTeXOutput');
 
@@ -366,7 +367,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 	);
 
 	const handleLocationClick = useCallback(
-		(page: number, x: number, y: number) => {
+		(page: number, x: number, y: number, clicked?: ClickedText) => {
 			if (!reverseClickEnabled) return;
 
 			clickCountRef.current++;
@@ -382,7 +383,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 				};
 
 				if (clickCountRef.current >= required[reverseClickMode]) {
-					reverseSync(page, x, y);
+					reverseSync(page, x, y, clicked);
 				}
 
 				clickCountRef.current = 0;

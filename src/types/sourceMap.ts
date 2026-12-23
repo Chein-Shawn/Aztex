@@ -1,4 +1,6 @@
 // src/types/sourceMap.ts
+import type { ClickedText } from '../utils/sourceTextMatch';
+
 export type SourceMapClickMode = 'double' | 'triple';
 
 export interface SourceMapRect {
@@ -43,7 +45,12 @@ export interface SourceMapContextType {
 	isAvailable: boolean;
 	currentHighlight: SourceMapHighlight | null;
 	forwardSync: (file: string, line: number, column?: number) => void;
-	reverseSync: (page: number, x: number, y: number) => void;
+	reverseSync: (
+		page: number,
+		x: number,
+		y: number,
+		clicked?: ClickedText,
+	) => void;
 	clearHighlight: () => void;
 	reverseClickMode: SourceMapClickMode;
 	forwardClickMode: SourceMapClickMode;

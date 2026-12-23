@@ -15,6 +15,10 @@ import type { FileNode } from '../../types/files';
 import type { YjsDocUrl } from '../../types/yjs';
 import { gotoEditor } from '../../utils/editorNavigator';
 import {
+	type FilesDeletedDetail,
+	filesDeletedEvent,
+} from '../../utils/fileDeletion';
+import {
 	buildUrlWithFragments,
 	parseUrlFragments,
 	replaceHash,
@@ -67,7 +71,7 @@ export const useEditorNavigation = ({
 	const { selectedFileId, getFile, fileTree, selectFile, getFileContent } =
 		useFileTree();
 	const { getProjectById, updateProject } = useAuth();
-	const { openTab, tabs } = useEditorTabs();
+	const { openTab, closeTab, tabs } = useEditorTabs();
 	const [activeView, setActiveView] = useState<EditorSidebarView>('files');
 	const lastOpenedFilePathRef = useRef<string | null>(null);
 	const lastOpenedDocIdRef = useRef<string | null>(null);
@@ -625,7 +629,7 @@ export const useEditorNavigation = ({
 	useEffect(() => {
 		const handleDocumentLinked = (event: Event) => {
 			const { documentId } = (event as CustomEvent).detail;
-			if (documentId) openDocumentById(documentId, 'documents');
+			if (documentId) openDocumentById(documentId, 'files');
 		};
 
 		document.addEventListener('document-linked', handleDocumentLinked);
@@ -633,6 +637,66 @@ export const useEditorNavigation = ({
 			document.removeEventListener('document-linked', handleDocumentLinked);
 		};
 	}, [openDocumentById]);
+
+	// Closes what was deleted, here or by a collaborator, and returns to the main file.
+	const leaveDeleted = useCallback(
+		({ fileIds, documentIds, mainFile }: FilesDeletedDetail) => {
+			const gone = tabs.filter(
+				(tab) =>
+					(tab.fileId && fileIds.includes(tab.fileId)) ||
+					(tab.documentId && documentIds.includes(tab.documentId)),
+			);
+			for (const tab of gone) closeTab(tab.id);
+
+			const openIsGone = isEditingFile
+				? Boolean(selectedFileId && fileIds.includes(selectedFileId))
+				: Boolean(selectedDocId && documentIds.includes(selectedDocId));
+			if (!openIsGone) return;
+			lastOpenedDocIdRef.current = null;
+			lastOpenedFilePathRef.current = null;
+			void (async () => {
+				const files = await fileStoreService.getAllFiles(false, false, false);
+				const next =
+					files.find((file) => file.path === mainFile) ??
+					files.find((file) => file.path === '/main.tex') ??
+					files.find((file) => /\.tex$/i.test(file.path));
+				if (next) await handleUserFileSelect(next.id);
+				else onSelectDocument('');
+			})();
+		},
+		[
+			tabs,
+			closeTab,
+			isEditingFile,
+			selectedFileId,
+			selectedDocId,
+			handleUserFileSelect,
+			onSelectDocument,
+		],
+	);
+
+	const deletedHereRef = useRef<Set<string>>(new Set());
+	useEffect(() => {
+		const handleDeleted = (event: Event) => {
+			const { detail } = event as CustomEvent<FilesDeletedDetail>;
+			for (const id of detail.documentIds) deletedHereRef.current.add(id);
+			leaveDeleted(detail);
+		};
+		document.addEventListener(filesDeletedEvent, handleDeleted);
+		return () => document.removeEventListener(filesDeletedEvent, handleDeleted);
+	}, [leaveDeleted]);
+
+	const knownDocumentsRef = useRef<Set<string>>(new Set());
+	useEffect(() => {
+		const present = new Set(documents.map((entry) => entry.id));
+		const removed = [...knownDocumentsRef.current].filter(
+			(id) => !present.has(id) && !deletedHereRef.current.has(id),
+		);
+		knownDocumentsRef.current = present;
+		if (removed.length > 0 && present.size > 0) {
+			leaveDeleted({ fileIds: [], documentIds: removed });
+		}
+	}, [documents, leaveDeleted]);
 
 	const fileContentReady =
 		isEditingFile && loadedFile?.fileId === (selectedFileId || '');

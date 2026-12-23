@@ -5,14 +5,16 @@ import {github,digest} from '../../src/components/lab/githubClient';
 import {cloudRuntime,CloudError} from '../../src/components/lab/cloudRuntime';
 import * as runtimeModule from '../../src/components/lab/cloudRuntime';
 import type {FileNode} from '../../src/types/files';
-import {seedReport} from '../../src/components/lab/reportStarter';
+import {OpeningCancelled} from '../../src/components/lab/reportProgress';
 
 const mockFiles=new Map<string,FileNode>();
 const mockDocs=new Map<string,Y.Doc>();
 jest.mock('../../src/services/FileStoreService',()=>({fileStoreService:{initialize:jest.fn(),getAllFiles:async()=>[...mockFiles.values()],replaceUnlinkedTexts:async(_id:string,edits:any[])=>{for(const e of edits){const file=mockFiles.get(e.path);if(!file||file.content!==e.base)throw new Error("changed");}for(const e of edits)mockFiles.set(e.path,{...mockFiles.get(e.path)!,content:e.content});},getFileByPath:async(p:string)=>mockFiles.get(p),createDirectoryPath:jest.fn(),storeFile:async(f:FileNode)=>{mockFiles.set(f.path,f);},deleteFile:async(id:string)=>{for(const f of mockFiles.values())if(f.id===id)f.isDeleted=true;}},fileStorageEventEmitter:{onChange:()=>()=>{}}}));
+// The device's own copies of Git objects, kept in memory so each test starts empty.
+const mockKept={blobs:new Map<string,Uint8Array>(),trees:new Map<string,any>()};
+jest.mock('../../src/components/lab/blobStore',()=>({readBlob:async(sha:string)=>mockKept.blobs.get(sha),keepBlob:async(sha:string,bytes:Uint8Array)=>{mockKept.blobs.set(sha,bytes);},readTree:async(sha:string)=>mockKept.trees.get(sha),keepTree:async(sha:string,id:string,tree:any)=>{mockKept.trees.set(sha,{id,tree:{...tree}});},trimBlobs:async()=>{}}));
 jest.mock('../../src/services/AuthService',()=>({authService:{createProject:jest.fn()}}));
 jest.mock('../../src/services/CollabService',()=>({collabService:{connect:(_id:string,name:string)=>{if(!mockDocs.has(name))mockDocs.set(name,new (require('yjs').Doc)());return {doc:mockDocs.get(name)};},getDocContainer:()=>({provider:{awareness:{clientID:9,getStates:()=>new Map([[9,{aztexBackup:'00000000-0000-4000-8000-00000000002a'}]]),setLocalStateField:jest.fn()}}}),disconnect:jest.fn()}}));
-jest.mock('../../src/components/lab/reportStarter',()=>({seedReport:jest.fn()}));
 jest.mock('../../src/components/lab/githubClient',()=>({...jest.requireActual('../../src/components/lab/githubClient'),github:jest.fn()}));
 
 const id='00000000-0000-4000-8000-00000000002a',docId='11111111-1111-4111-8111-111111111111';
@@ -45,7 +47,9 @@ async function fakeGithub(path:string,body?:any,method=body===undefined?'GET':'P
 beforeEach(async()=>{
   jest.clearAllMocks();
   Object.defineProperty(globalThis,'crypto',{value:webcrypto,configurable:true});
-  counter=0;blobs=new Map();trees=new Map();commits=new Map();mockFiles.clear();mockDocs.clear();raceOnCommit=false;racePath='other.tex';
+  counter=0;blobs=new Map();trees=new Map();commits=new Map();mockFiles.clear();mockDocs.clear();mockKept.blobs.clear();mockKept.trees.clear();localStorage.clear();
+  // This environment cannot read back the binary updates of an earlier test.
+  globalThis.indexedDB=new (require('fake-indexeddb/lib/FDBFactory').default||require('fake-indexeddb/lib/FDBFactory'))();raceOnCommit=false;racePath='other.tex';
   cloudRuntime.user={id:'7',login:'student',appSlug:'test'};
   const source=encode('first version'),sha=blob(source),sourceHash=await digest(source);
   const metadata=new Y.Doc(),text=new Y.Doc();text.getText('codemirror').insert(0,'first version');
@@ -93,17 +97,48 @@ test('delete-only Yjs edits mark Git backup pending and stale AI proposals do no
   const text=mockDocs.get(`yjs_${docId}`)!.getText('codemirror');text.delete(0,1);await report.refreshPending();expect(report.status().pending).toBe(true);
   await expect(report.patch([{path:'main.tex',base:'first version',content:'AI replacement'}])).rejects.toThrow(/changed/);expect(text.toString()).toBe('irst version');
 });
-test('failed initialization releases its own claim so retry is not mistaken for another browser',async()=>{
-  branch=commit({});(seedReport as jest.Mock).mockRejectedValueOnce(new Error('Template download interrupted')).mockRejectedValueOnce(new Error('Still offline'));
-  await expect(openPeerProject(repo.full_name)).rejects.toThrow('Template download interrupted');
-  expect(trees.get(commits.get(branch)!.tree)!['.vocaldive/initializing.json']).toBeUndefined();
-  await expect(openPeerProject(repo.full_name)).rejects.toThrow('Still offline');
-  expect((github as jest.Mock).mock.calls.filter(c=>c[2]==='DELETE')).toHaveLength(2);
+const LOCKFILE='.vocaldive/initializing.json',locked=()=>trees.get(commits.get(branch)!.tree)![LOCKFILE];
+const own=async(content='\\documentclass{article}\\begin{document}My own report\\end{document}')=>{mockFiles.set('/main.tex',{id:'main',path:'/main.tex',name:'main.tex',type:'file',content,lastModified:1});};
+const reserve=(owner:string,expires=Date.now()+60000)=>{branch=commit({[LOCKFILE]:blob(encode(JSON.stringify({owner,expires})))});return expires;};
+test('failed initialization releases its own claim, and the retry writes the same upload',async()=>{
+  branch=commit({});const upload=jest.fn().mockRejectedValueOnce(new Error('Template download interrupted')).mockImplementation(()=>own());
+  await expect(openPeerProject(repo.full_name,undefined,upload,'draft')).rejects.toThrow('Template download interrupted');expect(locked()).toBeUndefined();
+  expect((await openPeerProject(repo.full_name,undefined,upload,'draft')).pending).toBe(false);
+  expect(new TextDecoder().decode(blobs.get(trees.get(commits.get(branch)!.tree)!['main.tex']))).toContain('My own report');
 });
-test('an active claim from another browser is preserved and exposes its retry time',async()=>{
-  const expires=Date.now()+60000;branch=commit({'.vocaldive/initializing.json':blob(encode(JSON.stringify({owner:'other-browser',expires})))});
-  await expect(openPeerProject(repo.full_name)).rejects.toMatchObject({status:409,retryAt:expires,progress:{stage:'lock'}});
+test('an empty repository never receives a sample: the reader is asked, and nothing is written',async()=>{
+  branch=commit({'README.md':blob(encode('hello'))});const before=branch;
+  await expect(openPeerProject(repo.full_name)).rejects.toMatchObject({reason:'empty'});expect(branch).toBe(before);
+});
+test('an active claim from another device is preserved, exposes its time, and can be continued here',async()=>{
+  const expires=reserve('other-browser');
+  await expect(openPeerProject(repo.full_name,undefined,own as any,'draft')).rejects.toMatchObject({status:409,retryAt:expires,reason:'reserved',progress:{stage:'lock'}});
   expect((github as jest.Mock).mock.calls.filter(c=>c[2]==='DELETE')).toHaveLength(0);
+  expect((await openPeerProject(repo.full_name,undefined,()=>own(),'draft',{takeover:true})).initialized).toBe(true);expect(locked()).toBeUndefined();
+});
+test('a claim this browser left behind by a reload is taken over without waiting',async()=>{
+  localStorage.setItem('aztex-setup-owner','this-browser');reserve('this-browser');
+  expect((await openPeerProject(repo.full_name,undefined,()=>own(),'draft')).initialized).toBe(true);
+});
+test('cancelling during setup removes the claim, frees the next opening, and commits no report',async()=>{
+  branch=commit({});const controller=new AbortController();
+  const task=openPeerProject(repo.full_name,undefined,async(_id,progress)=>{progress({stage:'local'});controller.abort(new OpeningCancelled());progress({stage:'local'});},'draft',{signal:controller.signal});
+  await expect(task).rejects.toBeInstanceOf(OpeningCancelled);expect(locked()).toBeUndefined();
+  expect(Object.keys(trees.get(commits.get(branch)!.tree)!)).toEqual([]);expect(()=>peerReport(id)).toThrow();
+  expect((await openPeerProject(repo.full_name,undefined,()=>own(),'draft')).initialized).toBe(true);
+});
+test('a cancel after the report was written to GitHub no longer leaves it half done',async()=>{
+  branch=commit({});const controller=new AbortController();let final=false;
+  const status=await openPeerProject(repo.full_name,value=>{if(value.final){final=true;controller.abort(new OpeningCancelled());}},()=>own(),'draft',{signal:controller.signal});
+  expect(final).toBe(true);expect(status.initialized).toBe(true);expect(status.pending).toBe(false);
+});
+test('opening again fetches only what changed',async()=>{
+  const image=new Uint8Array([137,80,78,71,0,1]),sha=blob(image);await openPeerProject(repo.full_name);
+  mockFiles.set('/plot.png',{id:'plot',name:'plot.png',path:'/plot.png',type:'file',content:image.buffer,isBinary:true,lastModified:2});
+  await peerReport(id).backup();peerReport(id).close();(github as jest.Mock).mockClear();
+  await openPeerProject(repo.full_name);const asked=(github as jest.Mock).mock.calls.map(c=>c[0] as string);
+  expect(asked.filter(path=>path.includes('/git/blobs/'))).toEqual([]);expect(asked).not.toContain(`${'/repos/student/report'}/git/blobs/${sha}`);
+  expect(asked.filter(path=>!path.includes('preview')&&!path.includes('/git/ref/')&&path!=='/repos/student/report')).toEqual([]);
 });
 test('simultaneous open requests await one initialization, not a half-ready session',async()=>{
   let release!:(repo:unknown)=>void;(github as jest.Mock).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));

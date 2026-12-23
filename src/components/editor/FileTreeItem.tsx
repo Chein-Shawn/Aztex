@@ -20,11 +20,9 @@ import {
 	FolderOpenIcon,
 	FolderPlusIcon,
 	InfoIcon,
-	LinkIcon,
 	MoreVerticalIcon,
 	MoveIcon,
 	TrashIcon,
-	UnlinkIcon,
 	UploadIcon,
 } from '../common/Icons';
 import DropdownMenu from '../common/DropdownMenu';
@@ -53,8 +51,6 @@ interface FileTreeItemProps {
 	onSetRenameValue: (value: string) => void;
 	onSetNameError: (error: string | null) => void;
 	onSetActiveMenu: (id: string | null) => void;
-	onLinkToDocument: (fileId: string) => void;
-	onUnlinkFromDocument: (fileId: string) => void;
 	onDisconnectFromDisk: (fileId: string) => void;
 	onMoveFile: (node: FileNode) => void;
 	onDuplicateFile: (node: FileNode) => void;
@@ -106,8 +102,6 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 	onSetRenameValue,
 	onSetNameError,
 	onSetActiveMenu,
-	onLinkToDocument,
-	onUnlinkFromDocument,
 	onDisconnectFromDisk,
 	onMoveFile,
 	onDuplicateFile,
@@ -167,15 +161,6 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 			</>
 		);
 	};
-
-	const shouldShowLinkButton =
-		node.type === 'file' &&
-		(!node.isBinary ||
-			!!pluginRegistry.getCollaborativeViewerForFile(
-				node.name,
-				node.mimeType,
-			)) &&
-		!isTemporaryFile(node.name);
 
 	return (
 		<div
@@ -341,42 +326,6 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 				)}
 
 				<div className='file-actions'>
-					{shouldShowLinkButton &&
-						(!hasDocument ? (
-							<button
-								type='button'
-								className='ui-icon-button'
-								data-variant='subtle'
-								title={
-									isTemporaryFile(node.path)
-										? t('Link Document (Not recommended for temporary files)')
-										: t('Link Document')
-								}
-								onClick={(e) => {
-									e.stopPropagation();
-									onLinkToDocument(node.id);
-								}}
-							>
-								<LinkIcon />
-								{isTemporaryFile(node.path) && (
-									<span className='warning-indicator'>{t('⚠️')}</span>
-								)}
-							</button>
-						) : (
-							<button
-								type='button'
-								className='ui-icon-button'
-								data-variant='subtle'
-								title={t('Unlink Document')}
-								onClick={(e) => {
-									e.stopPropagation();
-									onUnlinkFromDocument(node.id);
-								}}
-							>
-								<UnlinkIcon />
-							</button>
-						))}
-
 					<div
 						className='action-menu'
 						ref={(el) => {
@@ -566,6 +515,7 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 								className='ui-menu-item'
 								onClick={(e) => {
 									e.stopPropagation();
+									onSetActiveMenu(null);
 									onDeleteFileOrDirectory(node.id);
 								}}
 							>
@@ -676,8 +626,6 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 							onSetRenameValue={onSetRenameValue}
 							onSetNameError={onSetNameError}
 							onSetActiveMenu={onSetActiveMenu}
-							onLinkToDocument={onLinkToDocument}
-							onUnlinkFromDocument={onUnlinkFromDocument}
 							onDisconnectFromDisk={onDisconnectFromDisk}
 							onMoveFile={onMoveFile}
 							onDuplicateFile={onDuplicateFile}

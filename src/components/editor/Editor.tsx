@@ -2,7 +2,6 @@ import VisualTools from './VisualTools';
 // src/components/editor/Editor.tsx
 import { t } from '@/i18n';
 import EditorContextMenu from './EditorContextMenu';
-import { Trans } from 'react-i18next';
 import React from 'react';
 import {
 	useCallback,
@@ -68,7 +67,6 @@ import {
 	CopyIcon,
 	DownloadIcon,
 	FileTextIcon,
-	LinkIcon,
 	SaveIcon,
 	ToolbarShowIcon,
 } from '../common/Icons';
@@ -1280,26 +1278,6 @@ const Editor: React.FC<EditorComponentProps> = ({
 		return (
 			<div className='editor-container empty-state ui-empty-state'>
 				<p>{t('Select a file or create a new one to start editing.')}</p>
-
-				<br />
-				<br />
-				<br />
-				<br />
-
-				<p style={{ fontStyle: 'italic' }}>
-					<Trans
-						i18nKey='Linking files allows you to view the cursor positions and text changes by your collaborators in real-time. To link a text file to a document, select or hover over the file and click the <icon /> <strong>Link</strong> button that appears next to it.'
-						components={{
-							strong: <strong />,
-							icon: (
-								<>
-									{' '}
-									<LinkIcon />{' '}
-								</>
-							),
-						}}
-					/>
-				</p>
 			</div>
 		);
 	}

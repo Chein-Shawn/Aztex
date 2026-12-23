@@ -20,6 +20,8 @@ import {
 	createLatexPdfInteractionManager,
 } from './latexInteraction';
 import { createNamedLogger } from '@/logging';
+import { type ClickedText, clickedText } from '@/utils/sourceTextMatch';
+
 const moduleLog = createNamedLogger('PdfJsFullViewer');
 
 type Highlight = {
@@ -40,7 +42,12 @@ type Props = {
 	onDocumentReady: (numPages: number) => void;
 	onPageChange: (page: number) => void;
 	onPageSize: (page: number, size: PageSize) => void;
-	onLocationClick?: (page: number, x: number, y: number) => void;
+	onLocationClick?: (
+		page: number,
+		x: number,
+		y: number,
+		clicked?: ClickedText,
+	) => void;
 	onError: (error: Error) => void;
 	memoryOptimized?: boolean;
 };
@@ -702,6 +709,7 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 					page,
 					((event.clientX - rect.left) / rect.width) * size.width,
 					((event.clientY - rect.top) / rect.height) * size.height,
+					clickedText(event),
 				);
 			};
 

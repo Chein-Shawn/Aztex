@@ -1,6 +1,8 @@
+import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {setupLabels,setupSteps,type ReportProgress} from './reportProgress';
-export default function ReportOpeningProgress({repository,progress}:{repository:string;progress?:ReportProgress}){
+export default function ReportOpeningProgress({repository,progress,onCancel}:{repository:string;progress?:ReportProgress;onCancel?:()=>void}){
+  const [cancelling,setCancelling]=useState(false);
   const {t}=useTranslation(),step=Math.max(0,setupSteps.findIndex(item=>item.stages.includes(progress?.stage||'verify')));
   const total=progress?.totalBytes||progress?.total,done=progress?.totalBytes?progress.loadedBytes:progress?.completed;
   return <div className='az-opening' role='status' aria-live='polite'>
@@ -12,5 +14,6 @@ export default function ReportOpeningProgress({repository,progress}:{repository:
     {progress?.totalBytes?<span>{((progress.loadedBytes||0)/1048576).toFixed(1)} / {(progress.totalBytes/1048576).toFixed(1)} MiB</span>:progress?.total?<span>{t('{{done}} / {{total}} files',{done:progress.completed||0,total:progress.total})}</span>:progress?.loadedBytes?<span>{(progress.loadedBytes/1048576).toFixed(1)} MiB</span>:null}
     {progress?.message&&<p>{t(progress.message)}</p>}
     {(progress?.stage==='template'||progress?.stage==='upload')&&<p>{t('First setup transfers the selected files and fonts. The progress bar shows the current step.')}</p>}
+    {onCancel&&<button type='button' className='az-button az-cancel-opening' disabled={cancelling||progress?.final} onClick={()=>{setCancelling(true);onCancel();}}>{t(progress?.final?'Almost done…':cancelling?'Cancelling…':'Cancel')}</button>}
   </div>;
 }

@@ -14,3 +14,9 @@ test('a source line is marked with one frame around the text it produced',()=>{
   const first=map.forward('main.tex',5)!;expect(first.rects).toHaveLength(1);expect(first.rects[0].y).toBeCloseTo(92,0);expect(first.rects[0].height).toBeCloseTo(10,0);
   expect(map.forward('main.tex',6)!.rects[0].height).toBeCloseTo(22,0);
 });
+test('XeLaTeX records its page margin, and both directions honour it',()=>{
+  const xe=parseSynctex(new TextEncoder().encode(text.replace('X Offset:0','X Offset:4736287').replace('Y Offset:0','Y Offset:4736287')));
+  // One inch is 72 points on a PDF page.
+  expect(xe.reverse(1,85+72,98+72)).toMatchObject({line:5});expect(xe.reverse(1,130+72,110+72)).toMatchObject({line:6});
+  expect(xe.forward('main.tex',5)!.rects[0].y).toBeCloseTo(92+72,0);expect(xe.forward('main.tex',5)!.rects[0].x).toBeCloseTo(70+72,0);
+});

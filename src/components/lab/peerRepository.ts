@@ -2,17 +2,18 @@
 // The operator's Worker takes no part in editing. Only a view link, made by the
 // owner, lets it pass report files through to a reader; it keeps none of them.
 import * as Y from 'yjs';
+import {t} from '@/i18n';
 import {IndexeddbPersistence} from 'y-indexeddb';
 import {fileStoreService,fileStorageEventEmitter} from '../../services/FileStoreService';
 import {authService} from '../../services/AuthService';
 import {collabService} from '../../services/CollabService';
 import type {FileNode} from '../../types/files';
 import type {CloudFile,CloudStatus} from './cloudProjects';
-import {seedReport} from './reportStarter';
+import {keepBlob,keepTree,readBlob,readTree,trimBlobs} from './blobStore';
 import {CloudError,cloudRuntime,repositoryKey,setProjectTransport} from './cloudRuntime';
 import {github,bytes64,from64,digest} from './githubClient';
 import {reportTitle} from './repositoryService';
-import {ReportSetupError,waitForLocalStorage,type ReportProgress,type ReportProgressListener} from './reportProgress';
+import {OpeningCancelled,ReportSetupError,waitForLocalStorage,type ReportProgress,type ReportProgressListener} from './reportProgress';
 import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
 import {threeWayMerge,computeReplacementChange} from '../../utils/textDiffUtils';
 import {restorePreview,savePreview} from './previewBackup';
@@ -31,6 +32,24 @@ const encode=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value));
 const stable=(value:any):any=>Array.isArray(value)?value.map(stable):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(k=>[k,stable(value[k])])):value;
 const sessions=new Map<string,PeerReport>();
 const openingTasks=new Map<string,Promise<CloudStatus>>();
+export interface OpenOptions {signal?:AbortSignal;/** Continue although another device reserved the setup. */takeover?:boolean;}
+const DOWNLOADS=6;
+async function each<T>(items:T[],run:(item:T)=>Promise<unknown>):Promise<void>{
+  const queue=[...items];let failed=false;
+  await Promise.all(Array.from({length:Math.min(DOWNLOADS,items.length)},async()=>{while(queue.length&&!failed)try{await run(queue.shift()!);}catch(error){failed=true;throw error;}}));
+}
+// Remembers which setup reservations this browser made, so it never waits for itself.
+function setupOwner():string{
+  const key='aztex-setup-owner';let owner=localStorage.getItem(key);
+  if(!owner){owner=crypto.randomUUID();localStorage.setItem(key,owner);}
+  return owner;
+}
+// The browser drops this lock when the tab closes, however it closes.
+async function whileSettingUp<T>(id:string,busy:()=>Error,run:()=>Promise<T>):Promise<T>{
+  if(!globalThis.navigator?.locks)return run();
+  return await navigator.locks.request(`aztex-setup-${id}`,{ifAvailable:true},lock=>{if(!lock)throw busy();return run();}) as T;
+}
+const isNotice=(path:string)=>/^((readme|license|licence)(\.[\w-]+)?)$/i.test(path);
 class BackupRace extends Error {constructor(readonly base:Tree){super('GitHub received a newer commit during backup.');}}
 export const peerReport=(id:string)=>{const report=sessions.get(id);if(!report)throw new Error('Open the repository from your report list first.');return report;};
 export const peerStatusEvent='aztex-peer-status';
@@ -66,8 +85,14 @@ export class PeerReport{
   private checking?:Promise<string[]>;
   private onMutation=()=>{this.generation++;this.pending=true;this.emit();};
   progressState:ReportProgress={stage:'inspect'};
-  constructor(readonly repo:Repo,private onProgress?:ReportProgressListener,private initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,private initializationId?:string){this.id=projectId(repo.id);}
-  progress=(value:ReportProgress)=>{this.progressState={...value,firstOpening:this.progressState.firstOpening||value.stage==='lock'};this.onProgress?.(this.progressState);};
+  private signal?:AbortSignal;
+  private takeover:boolean;
+  constructor(readonly repo:Repo,private onProgress?:ReportProgressListener,private initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,private initializationId?:string,options:OpenOptions={}){this.id=projectId(repo.id);this.signal=options.signal;this.takeover=Boolean(options.takeover);}
+  private api=<T=any>(path:string,body?:unknown,method?:string,raw=false):Promise<T>=>this.signal||raw?github<T>(path,body,method,{signal:this.signal,raw}):method?github<T>(path,body,method):body===undefined?github<T>(path):github<T>(path,body);
+  // Reported at every file, so it is also where a cancelled opening stops.
+  progress=(value:ReportProgress)=>{
+    this.signal?.throwIfAborted();
+    this.progressState={...value,firstOpening:this.progressState.firstOpening||value.stage==='lock'};this.onProgress?.(this.progressState);};
   get base(){return `/repos/${this.repo.full_name}`;}
   get files(){return this.metadata.getMap<Entry>('cloudFiles');}
   get metadata(){return this.docs.get('yjs_metadata')!.doc;}
@@ -90,27 +115,40 @@ export class PeerReport{
     this.docs.set(name,{doc,release:()=>{doc.off('update',changed);collabService.disconnect(this.id,name);}});
     return doc;
   }
-  async currentHead():Promise<string|null>{try{return (await github(`${this.base}/git/ref/heads/${encodeURIComponent(this.repo.default_branch||'main')}`)).object.sha;}catch(e){if(e instanceof CloudError&&[404,409].includes(e.status))return null;throw e;}}
+  async currentHead():Promise<string|null>{try{return (await this.api(`${this.base}/git/ref/heads/${encodeURIComponent(this.repo.default_branch||'main')}`)).object.sha;}catch(e){if(e instanceof CloudError&&[404,409].includes(e.status))return null;throw e;}}
   async remoteTree(head:string|null):Promise<Tree>{
     if(!head)return {};
-    const commit=await github(`${this.base}/git/commits/${head}`);
+    const kept=await readTree(head);if(kept){this.treeIds.set(head,kept.id);return {...kept.tree};}
+    const commit=await this.api(`${this.base}/git/commits/${head}`);
     this.treeIds.set(head,commit.tree.sha);
-    const result=await github(`${this.base}/git/trees/${commit.tree.sha}?recursive=1`);
+    const result=await this.api(`${this.base}/git/trees/${commit.tree.sha}?recursive=1`);
     if(result.truncated)throw new Error('Repository tree is too large. Use a repository dedicated to this report.');
     if(result.tree.some((e:any)=>e.mode==='120000'||e.type==='commit'))throw new Error('Report repositories cannot contain symlinks or submodules.');
-    return Object.fromEntries(result.tree.filter((e:any)=>e.type==='blob').map((e:any)=>[e.path,e.sha]));
+    const tree:Tree=Object.fromEntries(result.tree.filter((e:any)=>e.type==='blob').map((e:any)=>[e.path,e.sha]));
+    void keepTree(head,commit.tree.sha,tree);return tree;
   }
+  private blobTasks=new Map<string,Promise<Uint8Array>>();
   async blob(sha:string):Promise<Uint8Array>{
     const cached=this.blobCache.get(sha);if(cached)return cached.bytes;
-    const result=await github(`${this.base}/git/blobs/${sha}`);
-    if(result.size>25*1024*1024||result.encoding!=='base64')throw new Error('File exceeds the 25 MiB report limit.');
-    const content=from64(result.content);this.blobCache.set(sha,{sha,bytes:content});return content;
+    let task=this.blobTasks.get(sha);
+    if(!task){task=this.fetchBlob(sha).finally(()=>this.blobTasks.delete(sha));this.blobTasks.set(sha,task);}
+    return task;
+  }
+  private async fetchBlob(sha:string):Promise<Uint8Array>{
+    let content=await readBlob(sha);
+    if(!content){
+      const result=await this.api(`${this.base}/git/blobs/${sha}`,undefined,'GET',true);
+      const wrapped=!ArrayBuffer.isView(result);
+      if(wrapped?result.size>25*1024*1024||result.encoding!=='base64':result.byteLength>25*1024*1024)throw new Error('File exceeds the 25 MiB report limit.');
+      content=wrapped?from64(result.content):result as Uint8Array;void keepBlob(sha,content);
+    }
+    this.blobCache.set(sha,{sha,bytes:content});return content;
   }
   async putBlob(content:Uint8Array):Promise<{sha:string;hash:string}>{
     if(content.length>25*1024*1024)throw new Error('File exceeds the 25 MiB report limit.');
     const hash=await digest(content),known=this.sourceBlobs.get(hash);if(known)return {sha:known,hash};
-    const result=await github(`${this.base}/git/blobs`,{content:bytes64(content),encoding:'base64'});
-    this.blobCache.set(result.sha,{sha:result.sha,bytes:content});this.sourceBlobs.set(hash,result.sha);return {sha:result.sha,hash};
+    const result=await this.api(`${this.base}/git/blobs`,{content:bytes64(content),encoding:'base64'});
+    this.blobCache.set(result.sha,{sha:result.sha,bytes:content});this.sourceBlobs.set(hash,result.sha);void keepBlob(result.sha,content);return {sha:result.sha,hash};
   }
   async readManifest(tree:Tree):Promise<Manifest|undefined>{
     if(!tree[MANIFEST])return;
@@ -120,7 +158,7 @@ export class PeerReport{
     return manifest;
   }
   async hydrate(manifest:Manifest){
-    for(const [name,sha]of Object.entries(manifest.states)){const doc=await this.doc(name);Y.applyUpdate(doc,await this.blob(sha),'github-recovery');}
+    await each(Object.entries(manifest.states),async([name,sha])=>{const [doc,state]=await Promise.all([this.doc(name),this.blob(sha)]);Y.applyUpdate(doc,state,'github-recovery');});
     // The manifest covers assets and linked documents, including files never opened in this browser.
     for(const entry of manifest.files)this.sourceBlobs.set(entry.sourceHash,entry.sha);
     this.manifest=manifest;
@@ -132,24 +170,35 @@ export class PeerReport{
     if(manifest&&this.initializer&&manifest.originDraft!==this.initializationId)throw new Error('Choose an empty private repository for this upload or template. Existing report files are preserved.');
     await this.doc('yjs_metadata');
     if(manifest){this.progress({stage:'restore'});await this.hydrate(manifest);await this.downloadFiles();this.initialized=true;}
-    else{
+    else await whileSettingUp(this.id,()=>new ReportSetupError('Another tab in this browser is preparing this report. Return to that tab, or close it and retry.',{stage:'lock'},undefined,409,'reserved'),()=>this.setUp());
+    this.provider?.awareness.setLocalStateField('aztexBackup',this.id);
+    this.metadata.getMap('cloudCheckpoint').observe(()=>void this.verifyCheckpoint());
+    this.progress({stage:'backup'});await this.checkRemote();
+    await this.refreshPending();
+    this.progress({stage:'finish'});this.onProgress=undefined;this.initializer=undefined;this.signal=undefined;void trimBlobs();
+    // Neither showing nor saving the PDF may hold up or endanger the report itself.
+    void restorePreview(this.base,()=>!this.closed&&fileStoreService.getCurrentProjectId()===this.id).catch(error=>console.warn('The last PDF could not be fetched.',error));
+  }
+  private async setUp(){
       this.progress({stage:'lock'});
       // A GitHub compare-and-create lock prevents two browsers seeding different Yjs documents.
-      let old:any;try{old=await github(`${this.base}/contents/${LOCK}`);}catch(e){if(!(e instanceof CloudError&&e.status===404))throw e;}
-      if(old){const value=JSON.parse(new TextDecoder().decode(from64(old.content)));if(value.expires>Date.now())throw new ReportSetupError('Report setup is reserved by another tab or an interrupted attempt.',this.progressState,value.expires,409);}
-      const claim=await github(`${this.base}/contents/${LOCK}`,{message:'Aztex: reserve report initialization',content:bytes64(encode({owner:crypto.randomUUID(),expires:Date.now()+10*60000})),...(old?{sha:old.sha}:{})},'PUT');
+      const owner=setupOwner();let old:any;try{old=await this.api(`${this.base}/contents/${LOCK}`);}catch(e){if(!(e instanceof CloudError&&e.status===404))throw e;}
+      if(old){const value=JSON.parse(new TextDecoder().decode(from64(old.content)));if(value.expires>Date.now()&&value.owner!==owner&&!this.takeover)throw new ReportSetupError('Another device is preparing this report.',this.progressState,value.expires,409,'reserved');}
+      // An empty repository has nothing to open. What goes in it is the reader's choice, never a sample.
+      if(!this.initializer&&!Object.keys(this.tree).some(p=>isReportPath(p)&&!isNotice(p))&&!(this.metadata.getMap('data').get('documents') as unknown[]|undefined)?.length)throw new ReportSetupError('This repository has no report yet. Choose a template or upload your files.',this.progressState,undefined,0,'empty');
+      const claim=await this.api(`${this.base}/contents/${LOCK}`,{message:'Aztex: reserve report initialization',content:bytes64(encode({owner,expires:Date.now()+10*60000})),...(old?{sha:old.sha}:{})},'PUT');
       const claimSha=claim.content.sha;
       try{
       this.head=await this.currentHead();this.tree=await this.remoteTree(this.head);
-      // Import an existing LaTeX repository; only an empty report uses the sample template.
+      // Import an existing LaTeX repository.
       const existing=Object.keys(this.tree).filter(isReportPath);
-      if(this.initializer&&existing.some(p=>!/^((readme|license|licence)(\.[\w-]+)?)$/i.test(p)))throw new Error('Choose an empty private repository for this upload or template. Existing report files are preserved.');
+      if(this.initializer&&existing.some(p=>!isNotice(p)))throw new Error('Choose an empty private repository for this upload or template. Existing report files are preserved.');
       if(existing.length){
         if(existing.length>500)throw new Error('Report limit: 500 files.');
-        let completed=0;for(const path of existing){this.progress({stage:'download',file:path,completed,total:existing.length});const content=await this.blob(this.tree[path]);await this.store(path,content);this.progress({stage:'download',file:path,completed:++completed,total:existing.length});}
+        let completed=0;this.progress({stage:'download',completed,total:existing.length});
+        await each(existing,async path=>{const content=await this.blob(this.tree[path]);await this.store(path,content);this.progress({stage:'download',file:path,completed:++completed,total:existing.length});});
       }
       if(this.initializer)await this.initializer(this.id,this.progress);
-      else if(!existing.length)await seedReport(`yjs:${this.id}`,this.progress);
       // seedReport writes through another IndexedDB handle; wait for its persisted metadata.
       const persisted=new Y.Doc(),db=new IndexeddbPersistence(`texlyre-project-${this.id}-yjs_metadata`,persisted);
       try{await waitForLocalStorage(db.whenSynced);Y.applyUpdate(this.metadata,Y.encodeStateAsUpdate(persisted));}finally{await db.destroy();persisted.destroy();}
@@ -161,25 +210,20 @@ export class PeerReport{
       await this.scanFiles(true);
       await this.link(main.path.replace(/^\//,''));
       // Verify the initializer still owns the claim before its first commit.
-      const lock=await github(`${this.base}/contents/${LOCK}`);if(lock.sha!==claimSha)throw new Error('Initialization ownership changed. Reopen the report.');
+      const lock=await this.api(`${this.base}/contents/${LOCK}`);if(lock.sha!==claimSha)throw new Error('Initialization ownership changed. Reopen the report.');
       this.initialized=true;
       this.progress({stage:'backup'});
       await this.backup(true);
       }catch(error){
-        // Release only our own unchanged claim. Never erase another browser's reservation.
+        // Release only our own unchanged claim, also after a cancel. Never erase another browser's reservation.
         try{const current=await github(`${this.base}/contents/${LOCK}`);if(current.sha===claimSha)await github(`${this.base}/contents/${LOCK}`,{message:'Aztex: release failed report setup',sha:claimSha},'DELETE');}catch{}
         throw error;
       }
-    }
-    this.provider?.awareness.setLocalStateField('aztexBackup',this.id);
-    this.metadata.getMap('cloudCheckpoint').observe(()=>void this.verifyCheckpoint());
-    this.progress({stage:'backup'});await this.checkRemote();
-    await this.refreshPending();
-    this.progress({stage:'finish'});this.onProgress=undefined;this.initializer=undefined;
-    // Neither showing nor saving the PDF may hold up or endanger the report itself.
-    void restorePreview(this.base,()=>!this.closed&&fileStoreService.getCurrentProjectId()===this.id).catch(error=>console.warn('The last PDF could not be fetched.',error));
   }
-  async store(path:string,content:Uint8Array,entry?:Entry){
+  // Files arrive several at a time but are written one by one, so a new folder is made once.
+  private storing:Promise<unknown>=Promise.resolve();
+  store(path:string,content:Uint8Array,entry?:Entry):Promise<void>{const task=this.storing.then(()=>this.writeFile(path,content,entry));this.storing=task.catch(()=>{});return task;}
+  private async writeFile(path:string,content:Uint8Array,entry?:Entry){
     this.assertOpen();
     if(!isReportPath(path))throw new Error('Invalid report file path');
     const local=await fileStoreService.getFileByPath(`/${path}`,true),parent=path.slice(0,path.lastIndexOf('/'));
@@ -193,14 +237,17 @@ export class PeerReport{
   }
   private async downloadCurrentFiles(){
       let completed=0;const entries=[...this.files.values()];
-      for(const entry of entries){
-        if(!this.initialized)this.progress({stage:'download',file:entry.path,completed:++completed,total:entries.length});
+      const done=(entry:Entry)=>{if(!this.initialized)this.progress({stage:'download',file:entry.path,completed:++completed,total:entries.length});};
+      if(!this.initialized)this.progress({stage:'download',completed,total:entries.length});
+      await each(entries,async entry=>{await this.downloadEntry(entry);done(entry);});
+  }
+  private async downloadEntry(entry:Entry){
         const local=await fileStoreService.getFileByPath(`/${entry.path}`,true);
-        if(entry.deleted){if(local&&!local.isDeleted)await this.localWrite(()=>fileStoreService.deleteFile(local.id,{showDeleteDialog:false,allowLinkedFileDelete:true}));continue;}
-        if(entry.documentId){await this.recoverDocument(entry);if(local?.documentId===entry.documentId&&!local.isDeleted)continue;}
-        const content=await this.blob(entry.sha);if(local&&!local.isDeleted&&!entry.documentId&&await digest(bytes(local))===entry.sourceHash)continue;
-        await this.store(entry.path,content,entry);
-      }
+        if(entry.deleted){if(local&&!local.isDeleted)await this.localWrite(()=>fileStoreService.deleteFile(local.id,{showDeleteDialog:false,allowLinkedFileDelete:true}));return;}
+        if(entry.documentId){await this.recoverDocument(entry);if(local?.documentId===entry.documentId&&!local.isDeleted)return;}
+        // Compare first: a file this device already has is not fetched again.
+        if(local&&!local.isDeleted&&!entry.documentId&&await digest(bytes(local))===entry.sourceHash)return;
+        await this.store(entry.path,await this.blob(entry.sha),entry);
   }
   async scanFiles(showProgress=false){
     this.assertOpen();
@@ -227,7 +274,15 @@ export class PeerReport{
     })().finally(()=>{this.scanTask=undefined;});
     return this.scanTask;
   }
-  private async recoverDocument(entry:Entry){const doc=await this.doc(`yjs_${entry.documentId}`);if(entry.recoverySha)Y.applyUpdate(doc,await this.blob(entry.recoverySha),'github-seed');return doc;}
+  private seeded=new Set<string>();
+  private async recoverDocument(entry:Entry){
+    const name=`yjs_${entry.documentId}`,doc=await this.doc(name),seed=entry.recoverySha,key=`${name}:${seed}`;
+    // The saved state already contains the text a document started from.
+    const included=()=>Boolean(this.manifest?.states[name])&&this.manifest!.files.some(f=>f.documentId===entry.documentId&&f.recoverySha===seed);
+    if(seed&&!this.seeded.has(key)&&!included())Y.applyUpdate(doc,await this.blob(seed),'github-seed');
+    if(seed)this.seeded.add(key);
+    return doc;
+  }
   async text(path:string){const entry=this.files.get(path);if(!entry||entry.deleted)return '';if(entry.documentId)return (await this.recoverDocument(entry)).getText('codemirror').toString();return new TextDecoder().decode(await this.blob(entry.sha));}
   async snapshot(upload=false):Promise<Snapshot>{
     const files:Entry[]=[];
@@ -331,12 +386,14 @@ export class PeerReport{
     for(const [name,sha]of Object.entries(states))updates.push({path:`.vocaldive/state/${name}.bin`,mode:'100644',type:'blob',sha});
     updates.push({path:MANIFEST,mode:'100644',type:'blob',sha:(await this.putBlob(encode(manifest))).sha});
     if(base[LOCK])updates.push({path:LOCK,mode:'100644',type:'blob',sha:null});
-    const baseTree=parent?(this.treeIds.get(parent)||(await github(`${this.base}/git/commits/${parent}`)).tree.sha):undefined;
-    const tree=await github(`${this.base}/git/trees`,{...(baseTree?{base_tree:baseTree}:{}),tree:updates});
-    const commit=await github(`${this.base}/git/commits`,{message,tree:tree.sha,parents:parent?[parent]:[]});
+    const baseTree=parent?(this.treeIds.get(parent)||(await this.api(`${this.base}/git/commits/${parent}`)).tree.sha):undefined;
+    const tree=await this.api(`${this.base}/git/trees`,{...(baseTree?{base_tree:baseTree}:{}),tree:updates});
+    const commit=await this.api(`${this.base}/git/commits`,{message,tree:tree.sha,parents:parent?[parent]:[]});
     // A fresh parent check plus force:false rejects races; never rewrite Git history.
     if(await this.currentHead()!==parent)throw new BackupRace(base);
-    try{await github(`${this.base}/git/refs/heads/${encodeURIComponent(this.repo.default_branch||'main')}`,{sha:commit.sha,force:false},'PATCH');}
+    // From here the report exists on GitHub; a cancel can no longer undo it.
+    if(this.signal){this.progress({stage:'backup',final:true});this.signal=undefined;}
+    try{await this.api(`${this.base}/git/refs/heads/${encodeURIComponent(this.repo.default_branch||'main')}`,{sha:commit.sha,force:false},'PATCH');}
     catch(error){
       // A rejected non-fast-forward is itself evidence of a race, even when an
       // immediately repeated ref read has not caught up. Other validation errors stay visible.
@@ -345,6 +402,7 @@ export class PeerReport{
     }
     this.treeIds.set(commit.sha,tree.sha);this.head=commit.sha;this.manifest=manifest;this.tree={...this.tree,...Object.fromEntries(updates.filter(e=>e.sha).map(e=>[e.path,e.sha!]))};
     for(const e of updates)if(!e.sha)delete this.tree[e.path];
+    void keepTree(commit.sha,tree.sha,this.tree);
     this.metadata.getMap('cloudCheckpoint').set('saved',{head:this.head,savedAt:manifest.savedAt,fingerprint:manifest.fingerprint});
     this.error=null;this.conflict=null;await this.refreshPending();return this.status();
   }
@@ -425,24 +483,24 @@ export class PeerReport{
   close(){this.closed=true;this.provider?.awareness.setLocalStateField('aztexBackup',null);for(const {release}of this.docs.values())release();this.docs.clear();sessions.delete(this.id);}
 }
 
-export function openPeerProject(fullName:string,onProgress?:ReportProgressListener,initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,initializationId?:string):Promise<CloudStatus>{
+export function openPeerProject(fullName:string,onProgress?:ReportProgressListener,initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,initializationId?:string,options:OpenOptions={}):Promise<CloudStatus>{
   const existing=openingTasks.get(fullName);if(existing)return existing;
   if(openingTasks.size)return Promise.reject(new Error('Another report is opening. Wait for it to finish before switching reports.'));
   let progress:ReportProgress={stage:'verify'};
-  const task=preparePeerProject(fullName,value=>{progress=value;onProgress?.(value);},initializer,initializationId).catch(error=>{if(error instanceof ReportSetupError)throw error;throw new ReportSetupError((error as Error).message,progress,undefined,error instanceof CloudError?error.status:0);}).finally(()=>openingTasks.delete(fullName));openingTasks.set(fullName,task);return task;
+  const task=preparePeerProject(fullName,value=>{progress=value;onProgress?.(value);},initializer,initializationId,options).catch(error=>{if(error instanceof ReportSetupError||error instanceof OpeningCancelled)throw error;throw new ReportSetupError((error as Error).message,progress,undefined,error instanceof CloudError?error.status:0);}).finally(()=>openingTasks.delete(fullName));openingTasks.set(fullName,task);return task;
 }
-async function preparePeerProject(fullName:string,onProgress?:ReportProgressListener,initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,initializationId?:string):Promise<CloudStatus>{
+async function preparePeerProject(fullName:string,onProgress?:ReportProgressListener,initializer?:(id:string,progress:ReportProgressListener)=>Promise<void>,initializationId?:string,options:OpenOptions={}):Promise<CloudStatus>{
   if(!/^[\w.-]+\/[\w.-]+$/.test(fullName))throw new Error('Use owner/repository.');
   onProgress?.({stage:'verify'});
-  const repo=await github<Repo>(`/repos/${fullName}`);
+  const repo=await (options.signal?github<Repo>(`/repos/${fullName}`,undefined,'GET',{signal:options.signal}):github<Repo>(`/repos/${fullName}`));
   if(!repo.private||!repo.permissions?.push)throw new Error('A private repository with write access is required.');
   const id=projectId(repo.id);
   if(sessions.has(id)){const report=peerReport(id);if(initializer&&report.manifest?.originDraft!==initializationId)throw new Error('Choose an empty private repository for this upload or template. Existing report files are preserved.');return report.status();}
   for(const report of [...sessions.values()]){report.close();await report.finishLocalWrites();}
   localStorage.setItem(repositoryKey(id),repo.full_name);cloudRuntime.projects.add(id);
   await fileStoreService.initialize(`yjs:${id}`);
-  const report=new PeerReport(repo,onProgress,initializer,initializationId);sessions.set(id,report);
-  try{await report.initialize();await authService.createProject({name:reportTitle(repo),description:repo.full_name,type:'latex',tags:[],isFavorite:false,docUrl:`yjs:${id}`});return report.status();}catch(e){report.close();cloudRuntime.projects.delete(id);if(e instanceof ReportSetupError)throw e;throw new ReportSetupError((e as Error).message,report.progressState,undefined,e instanceof CloudError?e.status:0);}
+  const report=new PeerReport(repo,onProgress,initializer,initializationId,options);sessions.set(id,report);
+  try{await report.initialize();await authService.createProject({name:reportTitle(repo),description:repo.full_name,type:'latex',tags:[],isFavorite:false,docUrl:`yjs:${id}`});return report.status();}catch(e){report.close();await report.finishLocalWrites();cloudRuntime.projects.delete(id);if(options.signal?.aborted)throw new OpeningCancelled();if(e instanceof ReportSetupError)throw e;throw new ReportSetupError((e as Error).message,report.progressState,undefined,e instanceof CloudError?e.status:0);}
 }
 export function startPeerSession(id:string){
   const report=peerReport(id);let stopped=false,scanning=false,retry=false,timer:ReturnType<typeof setTimeout>|undefined,lastBackup=0,lastPreview=0;
@@ -470,4 +528,4 @@ export async function repositoryTransport(path:string,init:RequestInit):Promise<
   return Response.json(result);
 }
 export const enablePeerRepositories=()=>setProjectTransport(repositoryTransport);
-export function confirmLeavingReports(){return ![...sessions.values()].some(r=>r.pending||r.saving)||window.confirm('尚有內容未備份至 GitHub。確定要離開嗎？建議先按「立即備份」。');}
+export function confirmLeavingReports(){return ![...sessions.values()].some(r=>r.pending||r.saving)||window.confirm(t('Some changes are not backed up to GitHub yet. Leave anyway? Pressing Back up now first is safer.'));}

@@ -14,6 +14,7 @@ import { collabService } from '../services/CollabService';
 import { fileStoreService } from '../services/FileStoreService';
 import { latexSourceMapService } from '../services/LaTeXSourceMapService';
 import { typstSourceMapService } from '../services/TypstSourceMapService';
+import type { FileNode } from '../types/files';
 import type {
 	SourceMapContextType,
 	SourceMapHighlight,
@@ -24,6 +25,7 @@ import { useLaTeX } from '../hooks/useLaTeX';
 import { useTypst } from '../hooks/useTypst';
 import { useSettings } from '../hooks/useSettings';
 import { useProperties } from '../hooks/useProperties';
+import { type ClickedText, findClickedText } from '../utils/sourceTextMatch';
 import { gotoEditor, type EditorTarget } from '../utils/editorNavigator';
 
 const moduleLog = createNamedLogger('SourceMapContext');
@@ -31,6 +33,24 @@ const moduleLog = createNamedLogger('SourceMapContext');
 export const SourceMapContext = createContext<SourceMapContextType | null>(
 	null,
 );
+
+// What the author has now, which may be newer than the last saved copy.
+function currentText(file: FileNode): string {
+	const live = file.documentId
+		? collabService
+				.getDocContainer(
+					fileStoreService.getCurrentProjectId(),
+					`yjs_${file.documentId}`,
+				)
+				?.doc.getText('codemirror')
+				.toString()
+		: undefined;
+	if (live) return live;
+	if (typeof file.content === 'string') return file.content;
+	return file.content
+		? new TextDecoder().decode(file.content as ArrayBuffer)
+		: '';
+}
 
 interface SourceMapProviderProps {
 	children: ReactNode;
@@ -239,7 +259,7 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 	);
 
 	const reverseSync = useCallback(
-		async (page: number, x: number, y: number) => {
+		async (page: number, x: number, y: number, clicked?: ClickedText) => {
 			const service = getActiveService();
 			if (!service) return;
 
@@ -264,22 +284,7 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 						service.getMainFilePath?.() ?? '',
 						false,
 					);
-					const live = main?.documentId
-						? collabService
-								.getDocContainer(
-									fileStoreService.getCurrentProjectId(),
-									`yjs_${main.documentId}`,
-								)
-								?.doc.getText('codemirror')
-								.toString()
-						: undefined;
-					const text =
-						live ??
-						(typeof main?.content === 'string'
-							? main.content
-							: main?.content
-								? new TextDecoder().decode(main.content as ArrayBuffer)
-								: '');
+					const text = main ? currentText(main) : '';
 					const line = text
 						.split('\n')
 						.findIndex((row) =>
@@ -321,7 +326,17 @@ export const SourceMapProvider: React.FC<SourceMapProviderProps> = ({
 					}),
 				);
 
-				gotoEditor(target, { line: result.line }, { waitForReady: false });
+				const source = clicked
+					? currentText(
+							(await fileStoreService.getFileByPath(targetFile.path, false)) ??
+								targetFile,
+						)
+					: '';
+				const place =
+					(clicked && findClickedText(source, result.line, clicked)) || {
+						line: result.line,
+					};
+				gotoEditor(target, place, { waitForReady: false });
 			} catch (error) {
 				moduleLog.error('Reverse sync navigation failed:', error);
 			}

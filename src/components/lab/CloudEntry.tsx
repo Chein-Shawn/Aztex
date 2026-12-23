@@ -15,7 +15,7 @@ import {openCloudProject} from './cloudProjects';
 import {saveWorkspaceIntent} from './workspaceFlow';
 import ReportOpeningProgress from './ReportOpeningProgress';
 import ReportSetupFailure from './ReportSetupFailure';
-import {ReportSetupError,type ReportProgress} from './reportProgress';
+import {OpeningCancelled,ReportSetupError,type ReportProgress} from './reportProgress';
 import '../../styles/vocaldive-lab.css';
 import '../../styles/home.css';
 
@@ -25,12 +25,16 @@ import {consumeGithubReturn} from './workspaceFlow';
 
 const App=lazy(()=>import('../../App'));
 const SharedView=lazy(()=>import('./SharedView'));
+// Someone who was signed in here last time sees "checking", not the page for visitors.
+const SIGNED_IN='aztex-signed-in',PENDING='vocaldive-pending-report';
+const expectsSignIn=()=>localStorage.getItem(SIGNED_IN)==='1'||new URLSearchParams(location.search).get('auth')==='complete';
+const clearAddress=()=>history.replaceState(null,'',location.pathname+location.search);
 export default function CloudEntry() {
   const {t}=useTranslation();
-  const [state,setState]=useState<'loading'|'login'|'ready'|'error'|'invite'|'view'>(()=>tokenIn(location.hash)?'loading':'login');
+  const [state,setState]=useState<'checking'|'loading'|'login'|'ready'|'error'|'invite'|'view'>(()=>tokenIn(location.hash)||expectsSignIn()?'checking':'login');
   const [message,setMessage]=useState('');
   const [configured,setConfigured]=useState(false);
-  const [progress,setProgress]=useState<ReportProgress>();
+  const [progress,setProgress]=useState<ReportProgress>(),[opening,setOpening]=useState('');
   const [setupError,setSetupError]=useState<ReportSetupError>();
   const [invitation,setInvitation]=useState<{token:string;info?:ShareInfo;login?:string;failure?:string}>();
   const started=useRef(false);
@@ -52,7 +56,7 @@ export default function CloudEntry() {
         setState('invite');return;
       }
       const join=location.hash.match(/^#report:([\w.-]+\/[\w.-]+)$/)?.[1];
-      if(join)sessionStorage.setItem('vocaldive-pending-report',join);
+      if(join)sessionStorage.setItem(PENDING,join);
       const cachedLocal=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];
       if(cachedLocal&&isLocalWorkspace(cachedLocal)&&!join){await authService.cacheLocalIdentity();setState('ready');return;}
       try {
@@ -62,33 +66,44 @@ export default function CloudEntry() {
         if(health.mode!=='peer')throw new Error('This deployment does not support browser-owned report storage.');
         enablePeerRepositories();
         let user;
-        try{user=await cloudJSON('/me');}catch(error){if(error instanceof CloudError&&error.status===401){await authService.cacheLocalIdentity();const local=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];setState(local&&isLocalWorkspace(local)?'ready':'login');return;}throw error;}
+        try{user=await cloudJSON('/me');}catch(error){if(error instanceof CloudError&&error.status===401){localStorage.removeItem(SIGNED_IN);await authService.cacheLocalIdentity();const local=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];setState(local&&isLocalWorkspace(local)?'ready':'login');return;}throw error;}
         if(localFlow.current)return;
+        localStorage.setItem(SIGNED_IN,'1');
         cloudRuntime.user=user;
         await authService.cacheGithubIdentity(user);
-        const wanted=sessionStorage.getItem('vocaldive-pending-report');
+        const wanted=sessionStorage.getItem(PENDING)||undefined;
         const current=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];
-        if(wanted) {
-          try {
-            const report=await openCloudProject(wanted,setProgress);
-            sessionStorage.removeItem('vocaldive-pending-report');
-            history.replaceState(null,'',`#yjs:${report.id}`);
-          } catch(error) {
-            if(!(error instanceof CloudError)||![403,404].includes(error.status))throw error;
-            saveWorkspaceIntent({kind:'connect',repository:wanted});
-            sessionStorage.removeItem('vocaldive-pending-report');
-            history.replaceState(null,'',location.pathname+location.search);
-          }
-        } else if(current) {
-          // Verify cloud permission before exposing any cached report content.
-          const fullName=repositoryName(current);
-          if(fullName)await openCloudProject(fullName,setProgress);else if(!isLocalWorkspace(current))history.replaceState(null,'','#');
-        }
+        // Verify cloud permission before exposing any cached report content.
+        const fullName=wanted||(current?repositoryName(current):'');
+        if(fullName){await openReport(fullName,Boolean(wanted));return;}
+        if(current&&!isLocalWorkspace(current))clearAddress();
         setState('ready');
       }catch(error){if(localFlow.current)return;if(error instanceof ReportSetupError)setSetupError(error);setMessage(error instanceof Error?error.message:t('Could not open the cloud workspace'));setState('error');}
     })();
   },[t]);
-  if(import.meta.env.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<p>Loading…</p>}><App/></Suspense>;
+  const opener=useRef<AbortController>(undefined);
+  // Leaving a report that will not open must always lead somewhere: the report list.
+  const toReports=()=>{sessionStorage.removeItem(PENDING);clearAddress();setSetupError(undefined);setMessage('');setState('ready');};
+  async function openReport(fullName:string,invited:boolean,takeover=false){
+    const controller=new AbortController();opener.current=controller;
+    setOpening(fullName);setProgress({stage:'verify'});setSetupError(undefined);setMessage('');setState('loading');
+    try{
+      const report=await openCloudProject(fullName,setProgress,undefined,undefined,{signal:controller.signal,takeover});
+      // A retry may still carry the address of the invitation; the editor opens what the address names.
+      if(!location.hash.startsWith(`#yjs:${report.id}`))history.replaceState(null,'',`#yjs:${report.id}`);
+      sessionStorage.removeItem(PENDING);setState('ready');
+    }catch(error){
+      // Never try the same report again by itself on the next visit.
+      sessionStorage.removeItem(PENDING);
+      if(error instanceof OpeningCancelled){toReports();return;}
+      const problem=error as ReportSetupError;
+      if(problem.reason==='empty'){saveWorkspaceIntent({kind:'create',title:fullName.split('/')[1],createdRepository:fullName});toReports();return;}
+      if(invited&&[403,404].includes(problem.status)){saveWorkspaceIntent({kind:'connect',repository:fullName});toReports();return;}
+      if(error instanceof ReportSetupError)setSetupError(error);
+      setMessage(error instanceof Error?error.message:t('Could not open the cloud workspace'));setState('error');
+    }
+  }
+  if(import.meta.env?.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<p>Loading…</p>}><App/></Suspense>;
   if(state==='view'&&invitation)return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><SharedView token={invitation.token}/></Suspense>;
   if(state==='invite'&&invitation)return <InvitePage {...invitation} onJoined={repo=>{forgetShare();consumeGithubReturn();location.hash=`#report:${repo}`;location.reload();}}/>;
   if(state==='ready')return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><App/></Suspense>;
@@ -100,20 +115,18 @@ export default function CloudEntry() {
     </main>
   </WorkspaceChrome>;
   return <WorkspaceChrome login>
-    <header className='az-page-header'><div><span className='az-breadcrumb'>Aztex / {t('Workspace')}</span><h1>{t('Sign in')}</h1></div><span className='az-private'><WorkspaceIcon name='lock'/>{t('Private reports')}</span></header>
     <main className='az-login-content'>
-      <section className='az-login-panel'>
+      <section className='az-login-panel' data-state={state}>
         <span className='az-login-symbol'><WorkspaceIcon name='report'/></span>
-        <h2>{t('Sign in to Aztex')}</h2>
-        <p>{t('Use GitHub to store private reports and manage collaborator access.')}</p>
-        <ol className='az-steps'><li className='is-current'><span>1</span>{t('GitHub sign-in')}</li><li><span>2</span>{t('Choose or create report')}</li><li><span>3</span>{t('Open editor')}</li></ol>
-        {state==='loading'?progress?<ReportOpeningProgress repository={sessionStorage.getItem('vocaldive-pending-report')||t('Opening report')} progress={progress}/>:<p className='az-loading' role='status'><span className='az-spinner'/>{t('Opening your workspace…')}</p>:<>
-          {setupError?<ReportSetupFailure error={setupError} onRetry={()=>location.reload()}/>:message&&<div className='az-error' role='alert'>{t(message)}</div>}
-          {state==='error'&&!setupError&&<button className='az-button' onClick={()=>location.reload()}>{t('Try again')}</button>}
-          <p className='az-fine-print'>{t('After GitHub authorization, you will return here to choose or create a report.')}</p>
-        </>}
+        {state==='error'?<>
+          <h2>{t('This report did not open')}</h2>
+          {setupError?<ReportSetupFailure error={setupError} onRetry={()=>void openReport(opening,false)} onTakeover={()=>void openReport(opening,false,true)} onLeave={toReports}/>
+            :<><div className='az-error' role='alert'>{t(message)}</div><div className='az-setup-actions'><button className='az-button az-primary' onClick={()=>location.reload()}>{t('Try again')}</button></div></>}
+        </>:opening||progress?<>
+          <h2>{t('Opening report')}</h2>
+          <ReportOpeningProgress repository={opening||t('Opening report')} progress={progress} onCancel={opening?()=>opener.current?.abort(new OpeningCancelled()):undefined}/>
+        </>:<><h2>{t('Checking your sign-in')}</h2><p className='az-loading' role='status'><span className='az-spinner'/>{t('One moment…')}</p></>}
       </section>
-      <div className='az-login-facts'><span><WorkspaceIcon name='lock'/>{t('Private on your GitHub')}</span><span>{t('Live browser collaboration')}</span><span>{t('Compilation on this device')}</span></div>
     </main>
   </WorkspaceChrome>;
 }

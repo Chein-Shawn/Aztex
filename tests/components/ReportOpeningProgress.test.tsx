@@ -1,4 +1,4 @@
-import {render,screen} from '@testing-library/react';
+import {render,screen,fireEvent} from '@testing-library/react';
 import ReportOpeningProgress from '../../src/components/lab/ReportOpeningProgress';
 import ReportSetupFailure from '../../src/components/lab/ReportSetupFailure';
 import {ReportSetupError} from '../../src/components/lab/reportProgress';
@@ -11,10 +11,12 @@ test('shows real transfer progress and the current stage, not an invented overal
   expect(screen.getByText('0.5 / 1.0 MiB')).toBeInTheDocument();
 });
 test('failure names the failed file and stage while keeping an active claim protected',()=>{
+  const retry=jest.fn(),takeover=jest.fn();
   const {rerender}=render(<ReportSetupFailure error={new ReportSetupError('Disk quota exceeded',{stage:'local',file:'main.tex'})} onRetry={()=>{}}/>);
   expect(screen.getByRole('alert')).toHaveTextContent('main.tex');expect(screen.getByText('Disk quota exceeded')).toBeInTheDocument();
-  rerender(<ReportSetupFailure error={new ReportSetupError('Reserved',{stage:'lock'},Date.now()+60000,409)} onRetry={()=>{}}/>);
-  expect(screen.getByRole('button')).toBeDisabled();
+  rerender(<ReportSetupFailure error={new ReportSetupError('Reserved',{stage:'lock'},Date.now()+60000,409)} onRetry={retry} onTakeover={takeover}/>);
+  // Continuing on this device is offered in so many words; a plain retry would only fail again.
+  fireEvent.click(screen.getByRole('button',{name:'Continue here'}));expect(takeover).toHaveBeenCalledTimes(1);expect(retry).not.toHaveBeenCalled();
 });
 test('first opening explains the GitHub backup as step four of five without an elapsed timer',()=>{
   render(<ReportOpeningProgress repository='student/report' progress={{stage:'backup',firstOpening:true}}/>);
@@ -29,4 +31,10 @@ test('an established report describes version checking rather than another initi
   expect(screen.getByText('Checking the latest GitHub version')).toBeInTheDocument();
   expect(screen.getByText('Step 4 of 5: Confirm GitHub backup')).toBeInTheDocument();
   expect(screen.queryByText('First opening: backing up report to GitHub')).not.toBeInTheDocument();
+});
+test('an opening can be cancelled until the report is being written to GitHub',()=>{
+  const cancel=jest.fn(),{rerender}=render(<ReportOpeningProgress repository='student/report' progress={{stage:'backup',final:true}} onCancel={cancel}/>);
+  expect(screen.getByRole('button')).toBeDisabled();
+  rerender(<ReportOpeningProgress repository='student/report' progress={{stage:'download'}} onCancel={cancel}/>);
+  fireEvent.click(screen.getByRole('button',{name:'Cancel'}));expect(cancel).toHaveBeenCalledTimes(1);expect(screen.getByRole('button',{name:'Cancelling…'})).toBeDisabled();
 });

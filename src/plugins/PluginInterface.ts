@@ -6,6 +6,7 @@ import type { BackupStatus } from '../types/backup';
 import type { BibEntry } from '../types/bibliography';
 import type { GitRemoteProvider } from '../types/gitRemote';
 import type { SourceMapHighlight } from '../types/sourceMap';
+import type { ClickedText } from '../utils/sourceTextMatch';
 
 export interface Plugin {
 	id: string;
@@ -113,7 +114,12 @@ export interface RendererProps {
 	onSave?: (fileName: string) => void;
 	onDownload?: (fileName: string) => void;
 	controllerRef?: (controller: RendererController | null) => void;
-	onLocationClick?: (page: number, x: number, y: number) => void;
+	onLocationClick?: (
+		page: number,
+		x: number,
+		y: number,
+		clicked?: ClickedText,
+	) => void;
 	memoryOptimized?: boolean;
 }
 

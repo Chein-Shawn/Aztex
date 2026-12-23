@@ -202,6 +202,7 @@ export const registerEditorEventHandlers = (
 			documentId?: string;
 			tabId?: string;
 			attempt?: number;
+			column?: number;
 		}>;
 
 		if (!viewRef.current) return;
@@ -213,6 +214,7 @@ export const registerEditorEventHandlers = (
 				documentId: eventDocId,
 				tabId,
 				attempt = 0,
+				column = 0,
 			} = customEvent.detail;
 			const view = viewRef.current;
 			const doc = view.state.doc;
@@ -241,7 +243,8 @@ export const registerEditorEventHandlers = (
 				}
 
 				const lineNumber = Math.max(1, Math.min(line, doc.lines)) - 1;
-				const linePos = doc.line(lineNumber + 1).from;
+				const target = doc.line(lineNumber + 1);
+				const linePos = target.from + Math.min(column, target.length);
 
 				jumpTo(view as CMEditorView, linePos);
 			}

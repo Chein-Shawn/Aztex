@@ -14,6 +14,7 @@ import { t } from '@/i18n';
 import { createNamedLogger } from '@/logging';
 import { useCollab } from '../hooks/useCollab';
 import {cloudProject} from '../components/lab/cloudRuntime';
+import { chooseMainTexFile } from '../services/AutomaticLaTeXCompiler';
 import {linkCloudFile} from '../components/lab/cloudProjects';
 import { useSettings } from '../hooks/useSettings';
 import { autoSaveService } from '../services/AutoSaveService';
@@ -32,6 +33,11 @@ import {
 	stringToArrayBuffer,
 } from '../utils/fileUtils';
 import { batchExtractArchive } from '../utils/archiveUtils';
+import {
+	type FilesDeletedDetail,
+	deletionTargets,
+	filesDeletedEvent,
+} from '../utils/fileDeletion';
 
 const moduleLog = createNamedLogger('FileTreeContext');
 
@@ -446,7 +452,14 @@ export const FileTreeProvider: React.FC<FileTreeProviderProps> = ({
 					});
 				}
 				await refreshFileTree();
-				window.location.reload();
+				document.dispatchEvent(new CustomEvent('refresh-file-tree'));
+				if (file?.path) {
+					document.dispatchEvent(
+						new CustomEvent('navigate-to-compiled-file', {
+							detail: { filePath: file.path },
+						}),
+					);
+				}
 			} catch (error) {
 				if (
 					error instanceof Error &&
@@ -488,70 +501,135 @@ export const FileTreeProvider: React.FC<FileTreeProviderProps> = ({
 
 	const batchDeleteFiles = useCallback(
 		async (fileIds: string[]) => {
+			const operationId = `batch-delete-${Date.now()}`;
 			try {
-				const allFiles = await fileStoreService.getAllFiles(
-					false,
-					false,
-					false,
-				);
-				const filesToDelete = fileIds
-					.map((id) => allFiles.find((f) => f.id === id))
-					.filter(Boolean) as FileNode[];
+				await autoSaveService.flushPendingSaves();
+				const present = await fileStoreService.getAllFiles(false, false, true);
+				const targets = deletionTargets(present, fileIds);
+				if (targets.length === 0) return;
 
-				const hasTemporaryFiles = filesToDelete.some((file) =>
-					isTemporaryFile(file.path),
-				);
-
-				const allFilesToDelete: string[] = [];
-
-				for (const file of filesToDelete) {
-					if (file.type === 'directory') {
-						const linkedFilesInDirectory = allFiles.filter(
-							(f) =>
-								f.path.startsWith(file.path) &&
-								f.path !== file.path &&
-								f.documentId,
-						);
-
-						if (linkedFilesInDirectory.length > 0) {
-							throw new Error(
-								t(
-									'Cannot delete directory containing linked files. Please unlink files first.',
-								),
-							);
-						}
-
-						const childrenToDelete = allFiles.filter(
-							(f) => f.path.startsWith(file.path) && f.path !== file.path,
-						);
-						allFilesToDelete.push(...childrenToDelete.map((c) => c.id));
-					}
-					allFilesToDelete.push(file.id);
+				// Undo covers every other file; losing the main one stops the report.
+				const mainFile =
+					doc?.projectMetadata?.mainFile ??
+					chooseMainTexFile(
+						present.flatMap(({ path, content, type }) =>
+							type === 'file' && content !== undefined && /\.(tex|ltx|latex)$/i.test(path)
+								? [
+										{
+											path,
+											content:
+												typeof content === 'string'
+													? content
+													: new TextDecoder().decode(content),
+										},
+									]
+								: [],
+						),
+					);
+				if (targets.some((file) => file.path === mainFile)) {
+					const answer =
+						await fileConflictPromptService.confirmBatchDelete(targets);
+					if (answer === 'cancel') return;
 				}
 
-				await fileStoreService.batchDeleteFiles(allFilesToDelete, {
-					hardDelete: hasTemporaryFiles,
-				});
-
-				if (selectedFileId && allFilesToDelete.includes(selectedFileId)) {
-					setSelectedFileId(null);
-				}
-
-				await refreshFileTree();
-			} catch (error) {
-				moduleLog.error('Error in batch delete:', error);
-				if (error instanceof Error) {
-					const operationId = `batch-delete-${Date.now()}`;
-					fileOperationNotificationService.showError(
-						operationId,
-						t('Failed to delete files: {error}', {
-							error: error instanceof Error ? error.message : String(error),
-						}),
+				const targetIds = targets.map((file) => file.id);
+				const documentIds = targets.flatMap((file) => file.documentId ?? []);
+				const documents = (doc?.documents ?? []).filter((entry) =>
+					documentIds.includes(entry.id),
+				);
+				const temporary = targets.filter((file) => isTemporaryFile(file.path));
+				const lasting = targets.filter((file) => !isTemporaryFile(file.path));
+				for (const [files, hardDelete] of [
+					[lasting, false],
+					[temporary, true],
+				] as const) {
+					if (files.length === 0) continue;
+					await fileStoreService.batchDeleteFiles(
+						files.map((file) => file.id),
+						{ showDeleteDialog: false, allowLinkedFileDelete: true, hardDelete },
 					);
 				}
+				document.dispatchEvent(
+					new CustomEvent<FilesDeletedDetail>(filesDeletedEvent, {
+						detail: { fileIds: targetIds, documentIds, mainFile },
+					}),
+				);
+				if (documents.length > 0 && changeDoc) {
+					changeDoc((d) => {
+						for (const { id } of documents) {
+							const index = d.documents?.findIndex((entry) => entry.id === id);
+							if (index >= 0) d.documents.splice(index, 1);
+						}
+					});
+				}
+
+				if (selectedFileId && targetIds.includes(selectedFileId)) {
+					setSelectedFileId(null);
+				}
+				await refreshFileTree();
+
+				const undo = async () => {
+					try {
+						await fileStoreService.batchStoreFiles(
+							lasting.map((file) => ({ ...file, isDeleted: false })),
+							{ showConflictDialog: false, preserveTimestamp: true },
+						);
+						if (documents.length > 0 && changeDoc) {
+							changeDoc((d) => {
+								for (const entry of documents) {
+									if (!d.documents.some(({ id }) => id === entry.id)) {
+										d.documents.push({ ...entry });
+									}
+								}
+							});
+						}
+						await refreshFileTree();
+						document.dispatchEvent(new CustomEvent('refresh-file-tree'));
+					} catch (error) {
+						moduleLog.error('Error restoring deleted files:', error);
+						fileOperationNotificationService.showError(
+							operationId,
+							t('Could not restore the files. Use version history instead.'),
+						);
+					}
+				};
+				const shown = lasting.filter((file) => file.type === 'file');
+				if (lasting.length === 0) return;
+				document.dispatchEvent(
+					new CustomEvent('toast-notification', {
+						detail: {
+							type: 'success',
+							message:
+								lasting.length === 1 || shown.length === 1
+									? t('Deleted {{fileName}}', {
+											fileName: (shown[0] ?? lasting[0]).name,
+										})
+									: t('Deleted {{count}} files', {
+											count: shown.length,
+										}),
+							operationId,
+							duration: 10000,
+							actions: [
+								{
+									label: t('Undo'),
+									variant: 'primary',
+									onClick: () => void undo(),
+								},
+							],
+						},
+					}),
+				);
+			} catch (error) {
+				moduleLog.error('Error in batch delete:', error);
+				fileOperationNotificationService.showError(
+					operationId,
+					t('Failed to delete files: {error}', {
+						error: error instanceof Error ? error.message : String(error),
+					}),
+				);
 			}
 		},
-		[refreshFileTree, selectedFileId],
+		[refreshFileTree, selectedFileId, doc, changeDoc],
 	);
 
 	const batchMoveFiles = useCallback(
@@ -649,7 +727,7 @@ export const FileTreeProvider: React.FC<FileTreeProviderProps> = ({
 				);
 
 				await refreshFileTree();
-				window.location.reload();
+				document.dispatchEvent(new CustomEvent('refresh-file-tree'));
 			} catch (error) {
 				const operationId = `batch-unlink-${Date.now()}`;
 				fileOperationNotificationService.showError(

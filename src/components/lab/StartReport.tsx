@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
-import {templates,filesFromUpload,saveReportDraft,type DraftFile} from './reportDraft';
+import {templates,readUpload,saveReportDraft,SeveralReports,type DraftFile} from './reportDraft';
 import {WorkspaceIcon} from './WorkspaceChrome';
 import type {PaperScene} from './paperScene';
 const asset=(path:string)=>`${__BASE_PATH__}/templates/${path}`;
@@ -23,10 +23,11 @@ export default function StartReport({onPrepared,compact=false}:{onPrepared:()=>v
     try{await saveReportDraft({name,...(files?{files}:{template:id})});await onPrepared();}
     catch(e){setError((e as Error).message);}finally{setStarting('');}
   }
-  async function upload(list:FileList|null){
-    if(!list?.length||busy)return;setStarting('upload');setError('');
-    try{const files=await filesFromUpload([...list]);await begin('upload',list[0].name.replace(/\.(zip|tex)$/i,'').slice(0,100)||t('Untitled report'),files);}
-    catch(e){setError((e as Error).message);setStarting('');}
+  const [several,setSeveral]=useState<{files:File[];names:string[]}>();
+  async function upload(files:File[],choice?:number){
+    if(!files.length||busy)return;setStarting('upload');setError('');setSeveral(undefined);
+    try{const found=await readUpload(files,choice);await begin('upload',found.name||files[0].name.replace(/\.(zip|tex)$/i,'').slice(0,100)||t('Untitled report'),found.files);}
+    catch(e){if(e instanceof SeveralReports)setSeveral({files,names:e.names});else setError((e as Error).message);setStarting('');}
   }
   const open=(index:number)=>{if(busy)return;scene.current?.pick(index);void begin(templates[index].id,t(templates[index].name));};
   return <section className={`az-start-report ${compact?'is-compact':'az-desk'}`}>
@@ -41,9 +42,10 @@ export default function StartReport({onPrepared,compact=false}:{onPrepared:()=>v
         <div className='az-paper-actions'><button type='button' className='az-button az-primary' disabled={busy} onClick={()=>open(index)}>{starting===item.id&&<span className='az-spinner'/>}{t('Start editing')}</button><a className='az-button az-quiet' href={asset(`previews/${item.id}.pdf`)} target='_blank' rel='noreferrer'>{t('Preview PDF')}</a></div>
       </div>)}
     </div>
-    <label className='az-drop' onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void upload(e.dataTransfer.files);}}>
-      {starting==='upload'?<span className='az-spinner'/>:<WorkspaceIcon name='plus'/>}<strong>{t('Upload LaTeX files or ZIP')}</strong><span>{t('Choose files, or drag them here. Up to 100 MiB.')}</span><input type='file' multiple aria-label={t('Upload LaTeX files or ZIP')} onChange={e=>void upload(e.target.files)} disabled={busy}/>
+    <label className='az-drop' onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void upload([...e.dataTransfer.files]);}}>
+      {starting==='upload'?<span className='az-spinner'/>:<WorkspaceIcon name='plus'/>}<strong>{t('Upload LaTeX files or ZIP')}</strong><span>{t('Choose files, or drag them here. Up to 100 MiB.')}</span><input type='file' multiple aria-label={t('Upload LaTeX files or ZIP')} onChange={e=>{const files=[...e.target.files||[]];e.target.value='';void upload(files);}} disabled={busy}/>
     </label>
+    {several&&<div className='az-several' ref={element=>element?.scrollIntoView({block:'nearest'})}><strong>{t('This archive holds several reports. Choose one to open.')}</strong>{several.names.map((name,index)=><button type='button' className='az-button' key={index} onClick={()=>void upload(several.files,index)}><WorkspaceIcon name='report'/>{name}</button>)}</div>}
     {error&&<p className='az-error' role='alert'>{t(error)}</p>}
     <p className='az-desk-note'>{t('Files stay on this device. Connect GitHub when you want backup or collaboration.')}</p>
   </section>;

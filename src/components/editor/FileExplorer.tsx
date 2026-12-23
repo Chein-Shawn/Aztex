@@ -112,7 +112,6 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 		createDirectory,
 		deleteFileOrDirectory,
 		linkFileToDocument,
-		unlinkFileFromDocument,
 		getFileContent,
 		getFile,
 		renameFile,
@@ -1452,8 +1451,6 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 									onSetRenameValue={setRenameValue}
 									onSetNameError={setNameError}
 									onSetActiveMenu={setActiveMenu}
-									onLinkToDocument={linkFileToDocument}
-									onUnlinkFromDocument={unlinkFileFromDocument}
 									onDisconnectFromDisk={handleDisconnectFromDisk}
 									onMoveFile={handleMoveFile}
 									onDuplicateFile={handleDuplicateFile}
