@@ -7,8 +7,11 @@ import type {CloudStatus} from './cloudProjects';
 import CloudReview from './CloudReview';
 import {WorkspaceIcon} from './WorkspaceChrome';
 import ReportHistory from './ReportHistoryPanel';
+import ShareReport from './ShareReport';
+import '../../styles/share.css';
 export default function CloudBar({id}:{id:string}) {
   const [merged,setMerged]=useState('');
+  const [sharing,setSharing]=useState(false);
   const [history,setHistory]=useState(false),[menu,setMenu]=useState(false);const menuRef=useRef<HTMLButtonElement>(null);
   const [invitee,setInvitee]=useState(''),[inviteState,setInviteState]=useState(''),[inviteFallback,setInviteFallback]=useState(false);
   const {t}=useTranslation();const [status,setStatus]=useState<CloudStatus>(()=>peerReport(id).status());const [notices,setNotices]=useState(false);const [peers,setPeers]=useState(0);const [error,setError]=useState('');const [review,setReview]=useState(false);const [busy,setBusy]=useState(false);
@@ -40,7 +43,8 @@ export default function CloudBar({id}:{id:string}) {
     <strong className={`az-backup-state ${status.pending?'is-pending':''}`} role='status'><WorkspaceIcon name={status.pending?'refresh':'check'}/>{status.saving?t('Saving to GitHub…'):status.pending||!status.savedAt?t('Saved locally · GitHub backup pending'):t('Backed up to GitHub at {{time}}',{time:new Date(status.savedAt).toLocaleTimeString()})}</strong>
     {status.head&&!status.pending&&<a href={`https://github.com/${status.repo.full_name}/commit/${status.head}`} target='_blank' rel='noreferrer'>{status.head.slice(0,7)}</a>}
     <div className='az-backup-actions'><button className='az-button' disabled={busy||status.saving||Boolean(status.conflict)} onClick={()=>void backup()}>{t('Back up now')}</button>
-    <button ref={menuRef} className='az-button' aria-expanded={menu} onClick={()=>setMenu(!menu)}><WorkspaceIcon name='github'/>{t('Share and history')}</button><Popover anchor={menuRef} open={menu} onClose={()=>setMenu(false)} clampHeight className='az-project-popover'><div>
+    <button className='az-button az-primary' onClick={()=>setSharing(true)}>{t('Share')}</button>
+    <button ref={menuRef} className='az-button' aria-expanded={menu} onClick={()=>setMenu(!menu)}><WorkspaceIcon name='github'/>{t('More')}</button><Popover anchor={menuRef} open={menu} onClose={()=>setMenu(false)} clampHeight className='az-project-popover'><div>
       <button onClick={()=>{setMenu(false);setHistory(true);}}>{t('Version history')}</button>
       <a href={`https://github.com/${status.repo.full_name}`} target='_blank' rel='noreferrer'>{t('Open private repository')}</a>
       <form className='az-invite' onSubmit={event=>{
@@ -63,5 +67,5 @@ export default function CloudBar({id}:{id:string}) {
     {!notices&&<p className='az-notification-warning'>{t('GitHub notifications disconnected. Backup still checks the latest GitHub version.')}</p>}
     {merged&&<p role='status'>{merged}</p>}
     {(error||status.error)&&<p role='alert'>{t(error||status.error||'')}</p>}
-  </section>{review&&<CloudReview id={id} onClose={()=>setReview(false)}/>} {history&&<ReportHistory id={id} onClose={()=>setHistory(false)}/>}</>;
+  </section>{sharing&&<ShareReport repo={status.repo.full_name} title={peerReport(id).title} owner={peerReport(id).repo.permissions?.admin!==false} prepare={async()=>{if(status.pending)await backup();await peerReport(id).backupPreview();}} onClose={()=>setSharing(false)}/>}{review&&<CloudReview id={id} onClose={()=>setReview(false)}/>} {history&&<ReportHistory id={id} onClose={()=>setHistory(false)}/>}</>;
 }

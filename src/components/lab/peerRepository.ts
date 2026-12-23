@@ -1,5 +1,6 @@
 // Reports and Yjs recovery snapshots go directly from this browser to the user's GitHub.
-// The operator's Worker never receives source text, assets or document updates.
+// The operator's Worker takes no part in editing. Only a view link, made by the
+// owner, lets it pass report files through to a reader; it keeps none of them.
 import * as Y from 'yjs';
 import {IndexeddbPersistence} from 'y-indexeddb';
 import {fileStoreService,fileStorageEventEmitter} from '../../services/FileStoreService';
@@ -14,9 +15,10 @@ import {reportTitle} from './repositoryService';
 import {ReportSetupError,waitForLocalStorage,type ReportProgress,type ReportProgressListener} from './reportProgress';
 import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
 import {threeWayMerge,computeReplacementChange} from '../../utils/textDiffUtils';
+import {restorePreview,savePreview} from './previewBackup';
 import {isReportPath,projectId,remoteChanges,assertReviewFresh,type Tree} from './gitProtocol';
 
-interface Repo{id:number;full_name:string;name?:string;description?:string|null;default_branch:string;private:boolean;permissions?:{push?:boolean};}
+interface Repo{id:number;full_name:string;name?:string;description?:string|null;default_branch:string;private:boolean;permissions?:{push?:boolean;admin?:boolean};}
 interface Entry extends CloudFile{sourceHash:string;}
 interface Manifest{schema:2;savedAt:number;fingerprint:string;files:Entry[];states:Record<string,string>;originDraft?:string;}
 interface Snapshot{files:Entry[];fingerprint:string;}
@@ -174,6 +176,8 @@ export class PeerReport{
     this.progress({stage:'backup'});await this.checkRemote();
     await this.refreshPending();
     this.progress({stage:'finish'});this.onProgress=undefined;this.initializer=undefined;
+    // Neither showing nor saving the PDF may hold up or endanger the report itself.
+    void restorePreview(this.base,()=>!this.closed&&fileStoreService.getCurrentProjectId()===this.id).catch(error=>console.warn('The last PDF could not be fetched.',error));
   }
   async store(path:string,content:Uint8Array,entry?:Entry){
     this.assertOpen();
@@ -290,6 +294,13 @@ export class PeerReport{
     if(this.backupTask)return this.backupTask;
     this.backupTask=this.backupWithRetry(initial,message).catch(e=>{this.fail(e);throw e;}).finally(()=>{this.saving=false;this.backupTask=undefined;this.emit();}).then(()=>this.status());
     return this.backupTask;
+  }
+  private previewTask?:Promise<unknown>;
+  get title(){return (this.metadata.getMap<any>('data').get('projectMetadata')?.name as string)||reportTitle(this.repo);}
+  backupPreview():Promise<unknown>{
+    if(this.previewTask)return this.previewTask;
+    if(this.closed||fileStoreService.getCurrentProjectId()!==this.id)return Promise.resolve();
+    return this.previewTask=savePreview(this.base).catch(error=>console.warn('The PDF was not backed up.',error)).finally(()=>{this.previewTask=undefined;});
   }
   private async backupWithRetry(initial:boolean,message:string):Promise<CloudStatus>{
     for(let attempt=0;attempt<3;attempt++){
@@ -434,13 +445,13 @@ async function preparePeerProject(fullName:string,onProgress?:ReportProgressList
   try{await report.initialize();await authService.createProject({name:reportTitle(repo),description:repo.full_name,type:'latex',tags:[],isFavorite:false,docUrl:`yjs:${id}`});return report.status();}catch(e){report.close();cloudRuntime.projects.delete(id);if(e instanceof ReportSetupError)throw e;throw new ReportSetupError((e as Error).message,report.progressState,undefined,e instanceof CloudError?e.status:0);}
 }
 export function startPeerSession(id:string){
-  const report=peerReport(id);let stopped=false,scanning=false,retry=false,timer:ReturnType<typeof setTimeout>|undefined,lastBackup=0;
+  const report=peerReport(id);let stopped=false,scanning=false,retry=false,timer:ReturnType<typeof setTimeout>|undefined,lastBackup=0,lastPreview=0;
   const scan=async()=>{if(scanning){retry=true;return;}scanning=true;try{await report.scanFiles();await report.refreshPending();}catch(e){report.fail(e);}finally{scanning=false;if(retry&&!stopped){retry=false;void scan();}}};
   const changed=()=>{clearTimeout(timer);timer=setTimeout(()=>void scan(),500);};
   const unsubscribe=fileStorageEventEmitter.onChange(()=>{if(!report.syncing){report.pending=true;report.emit();changed();}});
   const receive=()=>{document.dispatchEvent(new CustomEvent('aztex-source-changed',{detail:{projectId:id}}));void report.downloadFiles().then(()=>report.refreshPending()).catch(e=>report.fail(e));};
   report.files.observe(receive);
-  const tick=setInterval(()=>{void (async()=>{await scan();if(report.pending&&report.leader&&!report.conflict&&!report.saving&&Date.now()-lastBackup>60000){lastBackup=Date.now();try{await report.backup();}catch{}}})()},5000);
+  const tick=setInterval(()=>{void (async()=>{await scan();if(report.pending&&report.leader&&!report.conflict&&!report.saving&&Date.now()-lastBackup>60000){lastBackup=Date.now();try{await report.backup();}catch{}}if(!report.pending&&!report.saving&&report.leader&&Date.now()-lastPreview>60000){lastPreview=Date.now();void report.backupPreview();}})()},5000);
   const unload=(event:BeforeUnloadEvent)=>{if(report.pending||report.saving){event.preventDefault();event.returnValue='';}};
   window.addEventListener('beforeunload',unload);
   void scan();report.emit();

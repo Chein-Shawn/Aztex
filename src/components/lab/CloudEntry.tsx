@@ -18,20 +18,38 @@ import ReportSetupFailure from './ReportSetupFailure';
 import {ReportSetupError,type ReportProgress} from './reportProgress';
 import '../../styles/vocaldive-lab.css';
 
+import InvitePage from './InvitePage';
+import {forgetShare,rememberedShare,shareInfo,tokenIn,type ShareInfo} from './shareLinks';
+import {consumeGithubReturn} from './workspaceFlow';
+
 const App=lazy(()=>import('../../App'));
+const SharedView=lazy(()=>import('./SharedView'));
 export default function CloudEntry() {
   const {t}=useTranslation();
-  const [state,setState]=useState<'loading'|'login'|'ready'|'error'>('login');
+  const [state,setState]=useState<'loading'|'login'|'ready'|'error'|'invite'|'view'>(()=>tokenIn(location.hash)?'loading':'login');
   const [message,setMessage]=useState('');
   const [configured,setConfigured]=useState(false);
   const [progress,setProgress]=useState<ReportProgress>();
   const [setupError,setSetupError]=useState<ReportSetupError>();
+  const [invitation,setInvitation]=useState<{token:string;info?:ShareInfo;login?:string;failure?:string}>();
   const started=useRef(false);
+  // Pasting a link into a tab that already shows Aztex changes only the part after #.
+  useEffect(()=>{const changed=()=>{if(tokenIn(location.hash))location.reload();};window.addEventListener('hashchange',changed);return()=>window.removeEventListener('hashchange',changed);},[]);
   const localFlow=useRef(false);
   useEffect(()=>{
     if(started.current)return;started.current=true;
     void (async()=>{
       await i18next.changeLanguage(localStorage.getItem('vocaldive-language')||'zh-Hant');
+      const shared=tokenIn(location.hash)||(new URLSearchParams(location.search).get('auth')==='complete'?rememberedShare():undefined);
+      if(shared){
+        try{
+          const info=await shareInfo(shared);
+          if(info.kind==='view'){forgetShare();setInvitation({token:shared,info});setState('view');return;}
+          const user=await cloudJSON('/me').catch(error=>{if(error instanceof CloudError&&error.status===401)return undefined;throw error;});
+          setInvitation({token:shared,info,login:user?.login});
+        }catch(error){forgetShare();setInvitation({token:shared,failure:(error as Error).message});}
+        setState('invite');return;
+      }
       const join=location.hash.match(/^#report:([\w.-]+\/[\w.-]+)$/)?.[1];
       if(join)sessionStorage.setItem('vocaldive-pending-report',join);
       const cachedLocal=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];
@@ -70,6 +88,8 @@ export default function CloudEntry() {
     })();
   },[t]);
   if(import.meta.env.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<p>Loading…</p>}><App/></Suspense>;
+  if(state==='view'&&invitation)return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><SharedView token={invitation.token}/></Suspense>;
+  if(state==='invite'&&invitation)return <InvitePage {...invitation} onJoined={repo=>{forgetShare();consumeGithubReturn();location.hash=`#report:${repo}`;location.reload();}}/>;
   if(state==='ready')return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><App/></Suspense>;
   if(state==='login')return <WorkspaceChrome login>
     <header className='az-page-header az-landing-header'><span className='az-breadcrumb'>{t('LaTeX workspace')}</span><div className='az-header-actions'><GitHubPermissionHelp/><a className='az-button' href={configured?`${LAB_API}/auth/start`:undefined}>{t('Sign in')}</a></div></header>

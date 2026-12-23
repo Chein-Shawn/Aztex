@@ -61,6 +61,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 	const shownPdfRef = useRef<Uint8Array | null>(null);
 	shownPdfRef.current = compiledPdf;
 	const restoredProjectRef = useRef<string | null>(null);
+	const showLastPdfRef = useRef<(() => void) | null>(null);
 	const compileInProgressRef = useRef(false);
 	const requestRef = useRef(0);
   useEffect(()=>()=>{requestRef.current++;compileInProgressRef.current=false;latexService.stopCompilation();},[]);
@@ -72,7 +73,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		setCompiledPdf(null);
 		setRestored(false);
 		latexSourceMapService.clear();
-		void readLastPdf().then((last) => {
+		const show = () => void readLastPdf().then((last) => {
 			if (!last || shownPdfRef.current || fileStoreService.getCurrentProjectId() !== project) return;
 			setCompiledPdf(last.content);
 			setRestored(true);
@@ -81,7 +82,15 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			filePathCacheService.setMainFilePath(last.main);
 			if (last.positions?.length) latexSourceMapService.loadFromBytes(last.positions);
 		});
+		showLastPdfRef.current = show;
+		show();
 	}, [fileTree]);
+	useEffect(() => {
+		// On a new computer the last PDF arrives from the GitHub backup a moment later.
+		const arrived = () => showLastPdfRef.current?.();
+		document.addEventListener('aztex-last-pdf-ready', arrived);
+		return () => document.removeEventListener('aztex-last-pdf-ready', arrived);
+	}, []);
 
 	const latexEngine =
 		(getSetting('latex-engine')?.value as LaTeXEngine) ?? 'pdftex';

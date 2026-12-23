@@ -21,7 +21,8 @@ const PrivacyModal: React.FC<PrivacyModalProps> = ({ isOpen, onClose }) => {
 	if (cloudRuntime.user) return <Modal isOpen={isOpen} onClose={onClose} title={t('Privacy Information')} size='medium'>
 		<p>{t('Report text travels between collaborators’ browsers. Files and version history go directly to your private GitHub repository.')}</p>
 		<p>{t('Your browser keeps a local report copy. The connection service handles GitHub sign-in, peer connection information and update notifications, without a report or user database. Removing repository access stops future access; it cannot erase copies already downloaded by a collaborator.')}</p>
-		<p>{t('Only report source text and the latest compiler log are sent to your local helper and Codex. Images, PDFs and fonts are excluded. Review the proposal before sharing any edits.')}</p>
+		<p>{t('Anyone with a view link can read the whole report until the link ends or you turn it off. Our service passes those files along from your GitHub repository and does not keep them.')}</p>
+		<p>{t('When you ask for an AI fix, the part of the source around the error and the compiler log go to the AI service you connected. Images, PDFs and fonts are not sent. Google may use content from its free tier to improve its products.')}</p>
 		<a href='./source.zip'>{t('Source Code')}</a>
 	</Modal>;
 	return (

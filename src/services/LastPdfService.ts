@@ -111,11 +111,27 @@ export async function saveLastPdf(
 		day: today(),
 	};
 	const positions = result.artifacts?.find((item) => item.id === 'synctex');
+	await storeLastPdf(record, result.pdf, positions?.data);
+}
+
+export async function storeLastPdf(
+	record: LastPdfRecord,
+	content: Uint8Array,
+	positions?: Uint8Array,
+): Promise<void> {
+	// The record may come from a backup, so it does not choose where to write.
+	const name = record.pdf.split('/').pop() || 'main.pdf';
+	const pdf = `${DIRECTORY}/${name.endsWith('.pdf') ? name : 'main.pdf'}`;
 	await fileStoreService.batchStoreFiles(
 		[
-			node(pdf, result.pdf),
-			node(POSITIONS, positions?.data ?? new Uint8Array()),
-			node(RECORD, new TextEncoder().encode(JSON.stringify(record))),
+			node(pdf, content),
+			node(POSITIONS, positions ?? new Uint8Array()),
+			node(
+				RECORD,
+				new TextEncoder().encode(
+					JSON.stringify({ ...record, pdf, bytes: content.length }),
+				),
+			),
 		],
 		{ showConflictDialog: false },
 	);

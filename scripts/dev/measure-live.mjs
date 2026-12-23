@@ -24,6 +24,8 @@ async function connect(port){
 }
 async function measure(run){
   const profile=await fs.mkdtemp(path.join(os.tmpdir(),'aztex-measure-')),port=9400+run;
+  // A browser left over from a stopped run would answer here with warm caches.
+  if(await fetch(`http://127.0.0.1:${port}/json`).then(()=>true).catch(()=>false))throw new Error(`Port ${port} is in use. Close the earlier test browser first.`);
   const chrome=spawn(CHROME,['--headless=new',`--remote-debugging-port=${port}`,`--user-data-dir=${profile}`,'--no-first-run','--window-size=1600,1000',...(process.env.CHROME_FLAGS?[process.env.CHROME_FLAGS]:[]),'about:blank'],{stdio:'ignore'});
   try{
     const socket=new WebSocket(await connect(port));await new Promise(resolve=>{socket.onopen=resolve;});
