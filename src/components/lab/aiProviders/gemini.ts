@@ -3,9 +3,9 @@
 // The key belongs to the reader and stays on this device: it is sent only to
 // Google, in a header, never in a URL, and never reaches a report, Git or the
 // Aztex server. Aztex has no key of its own and pays for nothing.
-import {parseContractReply,type ContractResult,type SourceFile} from '../aiEditContract';
+import {parseContractReply,type ContractResult} from '../aiEditContract';
 import {packSources} from '../contextPack';
-import {repairPrompt,type RepairFocus} from '../repairPrompt';
+import {repairPrompt,type RepairJob} from '../repairPrompt';
 
 const API='https://generativelanguage.googleapis.com/v1beta';
 const STORE='aztex-gemini-key',EVENT='aztex-gemini-change';
@@ -198,12 +198,12 @@ export async function connectGemini(value:string,{remember=true,signal,onWaiting
 // Gemini can read far more, but a shorter request is answered sooner and stays
 // clear of the free per-minute limit.
 const PROMPT_LIMIT=90000;
-export interface GeminiRepair {files:SourceFile[];log:string;request?:string;context?:string;focus?:RepairFocus;attachment?:GeminiAttachment;signal?:AbortSignal;onSwitch?(model:string):void;}
-export async function geminiRepair({files,log,request,context,focus,attachment,signal,onSwitch}:GeminiRepair):Promise<ContractResult&{model:string;inputTokens:number;outputTokens:number;partial:boolean}> {
-  const pack=packSources(files,log,PROMPT_LIMIT,focus),prompt=repairPrompt({pack,log,request,context,withPdf:Boolean(attachment)});
+export interface GeminiRepair extends RepairJob {attachment?:GeminiAttachment;onSwitch?(model:string):void;}
+export async function geminiRepair({files,log,request,context,report,places,focus,attachment,signal,giveUp=REPAIR_WAIT,onSwitch}:GeminiRepair):Promise<ContractResult&{model:string;inputTokens:number;outputTokens:number;partial:boolean}> {
+  const pack=packSources(files,log,PROMPT_LIMIT,focus,places),prompt=repairPrompt({pack,log,request,context,report,withPdf:Boolean(attachment)});
   const started=Date.now();
-  let reply=await askGemini(prompt,{signal,attachment,onSwitch}),result=parseContractReply(reply.text,files);
-  const left=REPAIR_WAIT-(Date.now()-started);
+  let reply=await askGemini(prompt,{signal,attachment,onSwitch,giveUp}),result=parseContractReply(reply.text,files);
+  const left=giveUp-(Date.now()-started);
   if(!result.edits.length&&result.rejected.length&&left>5000) {
     // Usually the source was retyped instead of copied; saying so once fixes it.
     reply=await askGemini(`${prompt}\n\nYour previous answer was refused: ${result.rejected.join('; ')}. Copy the FIND lines character for character from the source above, with enough lines to be unique.`,{signal,attachment,onSwitch,giveUp:left});

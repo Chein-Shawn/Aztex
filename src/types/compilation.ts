@@ -54,6 +54,8 @@ export interface CompileResult {
 	artifacts?: CompileArtifact[];
 	engine?: string;
 	attempts?: {engine:string;status:number;durationMs:number}[];
+	// Mistakes the list shows as errors, although a PDF may exist.
+	errors?: number;
 	// The source was the same as last time, so the last PDF was returned.
 	unchanged?: boolean;
 }

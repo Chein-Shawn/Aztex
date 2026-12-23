@@ -563,7 +563,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 				</>
 			)}
 
-			{sourceMapAvailable && (
+			{sourceMapAvailable && currentView !== 'log' && (
 				<SourceMapFloatingButton
 					onForwardSync={() => {
 						document.dispatchEvent(

@@ -9,10 +9,11 @@ import {
 	type SwiftEngineType,
 } from '../extensions/swiftlatex/SwiftLaTeXService';
 import { busyTexService } from '../extensions/texlyre-busytex/BusyTeXService';
-import type { BusyTeXEngineType } from '../extensions/texlyre-busytex/BusyTeXEngine';
+import { busyTeXEngine, type BusyTeXEngineType } from '../extensions/texlyre-busytex/BusyTeXEngine';
 import type { CompileResult } from '../types/compilation';
 import type { FileNode } from '../types/files';
 import type {LaTeXEngine} from '../types/latex';
+import { stripAnnotations } from '../utils/fileCommentUtils';
 import { downloadFiles } from '../utils/archiveUtils';
 import { fileStoreService } from './FileStoreService';
 import { filePathCacheService } from './FilePathCacheService';
@@ -52,6 +53,7 @@ class LaTeXService {
 	private compileGeneration = 0;
 	private texliveEndpoint = '';
 	private successfulEngines=new Map<string,EngineType>();
+	private trial:Promise<unknown>=Promise.resolve();
 
 	setTexliveEndpoint(endpoint: string): void {
 		this.texliveEndpoint = endpoint;
@@ -150,6 +152,9 @@ class LaTeXService {
 		this.currentOperationId = operationId;
 
 		try {
+      // The engine does one thing at a time.
+      await this.trial;
+      if(generation!==this.compileGeneration)return this.stoppedCompileResult();
       const activeProject=fileStoreService.getCurrentProjectId();
       await (await import('../components/lab/templateAssets')).ensureTemplateAssets(activeProject);
       if(generation!==this.compileGeneration)return this.stoppedCompileResult();
@@ -163,7 +168,8 @@ class LaTeXService {
 			if(stillCurrent(last,fingerprint,this.currentEngineType,automatic)){
 				filePathCacheService.setMainFilePath(mainFileName);
 				if(last.positions?.length)latexSourceMapService.loadFromBytes(last.positions);
-				return {status:0,pdf:last.content,log:await this.readLastLog(last.pdf),engine:last.engine,unchanged:true};
+				const log=await this.readLastLog(last.pdf);
+				return {status:0,pdf:last.content,log,errors:countTexErrors(log,sources),engine:last.engine,unchanged:true};
 			}
 			const key=`${fileStoreService.getCurrentProjectId()}/${mainFileName}`;
 			const plan=planEngines(sources,mainFileName,this.currentEngineType,automatic,this.successfulEngines.get(key));
@@ -193,6 +199,7 @@ class LaTeXService {
 				return this.stoppedCompileResult();
 			}
 
+			result.errors=countTexErrors(result.log,sources);
 			this.reportCompileOutcome(result, operationId, format);
 			if(result.status===0&&result.pdf?.length&&isBusyTeXEngine(this.currentEngineType)&&fileStoreService.getCurrentProjectId()===activeProject)
 				await saveLastPdf(mainFileName,fingerprint,result,this.currentEngineType,automatic).catch(error=>moduleLog.warn('Could not keep the last PDF:',error));
@@ -392,6 +399,28 @@ class LaTeXService {
 		await swiftLaTeXService.initialize(engine as SwiftEngineType);
 	}
 
+  /**
+   * Compiles the report with some texts replaced, to see whether a repair works.
+   * Nothing is stored and the PDF on screen stays as it is. Gives null when the
+   * engine is busy or cannot be used for this.
+   */
+  async trialCompile(mainFileName:string,texts:ReadonlyMap<string,string>):Promise<CompileResult|null> {
+    const engine=this.currentEngineType;
+    if(!isBusyTeXEngine(engine)||busyTexService.isCompiling())return null;
+    const generation=this.compileGeneration,run=(async()=>{
+      const clean=(path:string)=>path.replace(/^\/+/,'');
+      const nodes=(await this.loadFileContents(await fileStoreService.getAllFiles(false,false,true),true)).map(node=>{
+        const text=texts.get(clean(node.path))??node.content;
+        return {...node,path:clean(node.path),content:text===undefined?undefined:stripAnnotations(text)};
+      });
+      if(!busyTexService.isReady())await busyTexService.initialize(engine);
+      if(generation!==this.compileGeneration)return null;
+      return busyTeXEngine.compile(mainFileName,nodes,{bibtex:true,makeindex:true,rerun:true,cachedMisses:[]});
+    })();
+    this.trial=run.catch(()=>null);
+    return run;
+  }
+
 	private async runCompile(
 		engine: EngineType,
 		mainFileName: string,
@@ -532,7 +561,7 @@ class LaTeXService {
 	): void {
 		const succeeded =
 			result.status === 0 && result.pdf && result.pdf.length > 0;
-		if (succeeded && countTexErrors(result.log)) {
+		if (succeeded && (result.errors ?? countTexErrors(result.log))) {
 			// The output panel names the errors; a success message would hide them.
 			this.showErrorNotification(t('The PDF is ready, but the report has errors'), {
 				operationId,

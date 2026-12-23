@@ -8,7 +8,29 @@ export interface ParsedError {
 	file?: string;
 	lineContent?: string;
 	fullMessage?: string;
+	/** Last line of the range, when the log gives one. */
+	endLine?: number;
+	/** What the diagnostic is about, when the log says so unambiguously. */
+	kind?: DiagnosticKind;
+	/** The key, label, file or characters it names. */
+	names?: string[];
 }
+
+export type DiagnosticKind =
+	| 'citation'
+	| 'reference'
+	| 'label'
+	| 'file'
+	| 'command'
+	| 'character'
+	| 'box'
+	| 'font'
+	| 'bibliography'
+	| 'bib-entry'
+	| 'runaway'
+	| 'stopped'
+	| 'summary'
+	| 'rerun';
 
 const DEFAULT_FILE = 'main.tex';
 const LOG_WRAP_LIMIT = 79;
@@ -16,12 +38,13 @@ const LOG_WRAP_LIMIT = 79;
 export function parseLatexLog(log: string): ParsedError[] {
 	const transcript = extractCompilerOutput(log);
 	const lines = preprocessLogLines(transcript).split('\n');
+	const context = filesByLine(lines);
 
-	const result: ParsedError[] = [];
+	const result: ParsedError[] = [...parseBibliographyLog(log)];
 
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
-		const contextFile = getFileFromContext(lines, i);
+		const contextFile = context[i];
 
 		const parsed =
 			extractLatexError(lines, i, contextFile) ??
@@ -32,23 +55,81 @@ export function parseLatexLog(log: string): ParsedError[] {
 			extractBoxWarning(line, contextFile) ??
 			extractSimpleDiagnostic(line, contextFile);
 
-		if (parsed) result.push(parsed);
+		if (parsed) result.push(classify(parsed, lines, i));
 	}
 
-	return dedupeErrors(result);
+	return dedupeErrors(dropEchoes(result));
+}
+
+// The kind and the names decide where Aztex looks for the place in the source.
+function classify(entry: ParsedError, lines: string[], i: number): ParsedError {
+	if (entry.kind) return entry;
+	const text = `${entry.message} ${entry.fullMessage ?? ''}`;
+	const named = (kind: DiagnosticKind, name?: string): ParsedError => ({
+		...entry,
+		kind,
+		...(name ? { names: [name] } : {}),
+	});
+
+	const file = text.match(/File [`'"]([^'"]+?)['"]? not found/);
+	if (file) return named('file', file[1]);
+	const citation = text.match(/Citation [`']([^']+)'/);
+	if (citation) return named('citation', citation[1]);
+	const reference = text.match(/(?:Hyper r|R)eference [`']([^']+)'/);
+	if (reference) return named('reference', reference[1]);
+	const label = text.match(/Label [`']([^']+)' multiply defined/);
+	if (label) return named('label', label[1]);
+	if (/There were (?:undefined|multiply)/.test(text)) return named('summary');
+	if (/Rerun|may have changed/.test(text)) return named('rerun');
+	if (/^Undefined control sequence/.test(entry.message)) {
+		const command =
+			entry.lineContent?.match(/\\([A-Za-z@]+|.)\s*$/)?.[1] ??
+			lines
+				.slice(i + 1, i + 4)
+				.join('\n')
+				.match(/^<[^>]+>[^\n]*?\\([A-Za-z@]+)\s*$/m)?.[1];
+		return named('command', command);
+	}
+	if (/Emergency stop|Fatal error|job aborted/.test(text)) return named('stopped');
+	if (/Font shape|Font Warning|font .* not (?:found|available|loadable)/i.test(text))
+		return named('font');
+	return entry;
+}
+
+// One mistake often makes TeX complain several times. Keep the message that names
+// the mistake and drop the ones that only repeat its consequence.
+function dropEchoes(entries: ParsedError[]): ParsedError[] {
+	const has = (test: (entry: ParsedError) => boolean) => entries.some(test);
+	const named = has(
+		(e) => e.kind === 'citation' || e.kind === 'reference' || e.kind === 'label',
+	);
+	const failed = has((e) => e.type === 'error' && e.kind !== 'stopped');
+	return entries.filter((entry) => {
+		// The browser has no shell to escape to, so this can never be acted on.
+		if (/Shell escape feature is not enabled/.test(entry.message)) return false;
+		if (entry.kind === 'summary') return !named;
+		if (entry.kind === 'stopped')
+			return !failed && entry === entries.find((e) => e.kind === 'stopped');
+		if (entry.kind === 'file' && entry.type === 'warning')
+			return !has(
+				(e) =>
+					e.type === 'error' &&
+					e.kind === 'file' &&
+					e.names?.[0] === entry.names?.[0],
+			);
+		return true;
+	});
+}
+
+function commandBlocks(log: string, command: RegExp): string[] {
+	if (!log.includes('======') && !/^\$ /m.test(log)) return [];
+	return log.split(/^======\s*$/m).filter((block) => command.test(block));
 }
 
 function extractCompilerOutput(log: string): string {
-	if (!log.includes('======') && !/^\$ /m.test(log)) {
-		return log;
-	}
-
-	const blocks = log.split(/^======\s*$/m);
 	const transcripts: string[] = [];
 
-	for (const block of blocks) {
-		if (!/^\$ (?:pdflatex|xelatex|lualatex)/m.test(block)) continue;
-
+	for (const block of commandBlocks(log, /^\$ (?:pdflatex|xelatex|lualatex)/m)) {
 		const logSection = sliceSection(block, 'LOG:');
 		const stdoutSection = sliceSection(block, 'STDOUT:');
 		const chosen = logSection && logSection.trim() ? logSection : stdoutSection;
@@ -56,6 +137,70 @@ function extractCompilerOutput(log: string): string {
 	}
 
 	return transcripts.length > 0 ? transcripts.join('\n') : log;
+}
+
+// BibTeX and Biber report on their own, and TeX never repeats the reason: a
+// citation printed as [?] is explained only here.
+function parseBibliographyLog(log: string): ParsedError[] {
+	const block = commandBlocks(log, /^\$ (?:bibtex|biber)/m).pop();
+	if (!block) return [];
+	const own = sliceSection(block, 'LOG:');
+	const lines = (
+		own?.trim() ? own : (sliceSection(block, 'STDOUT:') ?? '')
+	).split('\n');
+	const result: ParsedError[] = [];
+	const add = (
+		type: ParsedError['type'],
+		kind: DiagnosticKind,
+		message: string,
+		names?: string[],
+		place?: { file: string; line: number },
+	) => result.push({ type, kind, message, names, ...place });
+
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i].replace(/^(?:WARN|ERROR) - /, (prefix) =>
+			prefix.startsWith('W') ? 'Warning--' : 'Error--',
+		);
+		const missing = line.match(
+			/I (?:didn't|did not) find a database entry for ["']([^"']+)["']/,
+		);
+		if (missing) {
+			add('warning', 'citation', line.replace(/^Warning--/, ''), [missing[1]]);
+			continue;
+		}
+		const unopened =
+			line.match(/I couldn't open (?:database|style) file (\S+)/) ??
+			line.match(/Cannot find '([^']+)'/);
+		if (unopened) {
+			add('error', 'file', line.replace(/^Error--/, ''), [unopened[1]]);
+			continue;
+		}
+		const placed = line.match(/^(.*?)-{2,3}line (\d+) of file (\S+)$/);
+		if (placed && !/\.aux$/.test(placed[3])) {
+			const place = { file: placed[3], line: Number(placed[2]) };
+			const previous = result[result.length - 1];
+			// "Warning--string name ... is undefined" puts its place on the next line.
+			if (!placed[1] && previous && !previous.line) {
+				Object.assign(previous, place);
+				continue;
+			}
+			add('error', 'bibliography', placed[1].trim(), undefined, place);
+			continue;
+		}
+		const warning = line.match(/^Warning--(.+)$/);
+		if (warning) {
+			const entry = warning[1].match(/ in ([^\s,]+)$/);
+			add(
+				'warning',
+				entry ? 'bib-entry' : 'bibliography',
+				warning[1],
+				entry ? [entry[1]] : undefined,
+			);
+			continue;
+		}
+		if (/^Error--/.test(line)) add('error', 'bibliography', line.slice(7));
+	}
+	return result;
 }
 
 function sliceSection(block: string, header: string): string | null {
@@ -74,7 +219,7 @@ function dedupeErrors(errors: ParsedError[]): ParsedError[] {
 	const result: ParsedError[] = [];
 
 	for (const error of errors) {
-		const key = `${error.type}|${error.message}|${error.line ?? ''}|${error.file ?? ''}`;
+		const key = `${error.type}|${error.message}|${error.line ?? ''}|${error.file ?? ''}|${error.names?.join() ?? ''}`;
 		if (seen.has(key)) continue;
 		seen.add(key);
 		result.push(error);
@@ -85,6 +230,8 @@ function dedupeErrors(errors: ParsedError[]): ParsedError[] {
 
 function shouldJoinLines(currentLine: string, nextLine: string): boolean {
 	if (!currentLine || !nextLine) return false;
+	// TeX breaks these on purpose, at the exact spot where it stopped reading.
+	if (/^(?:l\.\d+|<[^>]+>|!)/.test(currentLine)) return false;
 
 	const trimmedNext = nextLine.trim();
 
@@ -159,29 +306,34 @@ function preprocessLogLines(log: string): string {
 	return processedLines.join('\n');
 }
 
-function getFileFromContext(lines: string[], lineIndex: number): string {
-	const fileStack: string[] = [];
-	const scanned = lines.slice(0, lineIndex + 1).join(' ');
-
-	for (let j = 0; j < scanned.length; j++) {
-		const char = scanned[j];
-
-		if (char === '(') {
-			const remaining = scanned.substring(j + 1);
-			const fileMatch = remaining.match(
-				/^(_?[^()\s]*\.(?:tex|sty|cls|def|fd|cfg|clo|ltx|bbl))/,
-			);
-			if (fileMatch) {
-				const filePath = fileMatch[1];
-				const fileName = filePath.split('/').pop() || filePath;
-				fileStack.push(fileName);
-			}
-		} else if (char === ')') {
-			if (fileStack.length > 0) fileStack.pop();
+// TeX prints "(" with a file name when it opens a file and ")" when it is done.
+function filesByLine(lines: string[]): string[] {
+	const stack: string[] = [];
+	return lines.map((line, index) => {
+		// These lines quote the report, whose own parentheses mean nothing here.
+		const quoted =
+			/^(?:l\.\d|Missing character)/.test(line) ||
+			/^l\.\d/.test(lines[index - 1] ?? '') ||
+			/^(?:Over|Under)full /.test(lines[index - 1] ?? '');
+		for (let j = 0; j < line.length && !quoted; j++) {
+			if (line[j] === '(') {
+				const match = line
+					.slice(j + 1)
+					.match(/^(_?[^()\s]*\.(?:tex|sty|cls|def|fd|cfg|clo|ltx|bbl|aux))/);
+				// Other parentheses are tracked too, or their ")" would close a file.
+				stack.push(match ? reportPath(match[1]) : '');
+			} else if (line[j] === ')') stack.pop();
 		}
-	}
+		for (let k = stack.length - 1; k >= 0; k--) if (stack[k]) return stack[k];
+		return DEFAULT_FILE;
+	});
+}
 
-	return fileStack.length > 0 ? fileStack[fileStack.length - 1] : DEFAULT_FILE;
+// Files of the report are opened relative to it; those of TeX by absolute path.
+function reportPath(path: string): string {
+	return path.startsWith('/')
+		? path.split('/').pop() || path
+		: path.replace(/^\.\//, '');
 }
 
 function extractLatexError(
@@ -204,17 +356,22 @@ function extractLatexError(
 	let lineNumber: number | undefined;
 	let lineContent: string | undefined;
 	let fullMessage = errorMessage;
+	let explained = false;
 
 	for (let j = i + 1; j < Math.min(i + 30, lines.length); j++) {
 		const nextLine = lines[j];
+		if (nextLine.startsWith('! ')) break;
 
 		const lineMatch = nextLine.match(/^l\.(\d+)\s*(.*)/);
 		if (lineMatch) {
 			lineNumber = Number.parseInt(lineMatch[1], 10);
 			const content = lineMatch[2].trim();
 			lineContent = content && content.length > 1 ? content : undefined;
+			if (explained) break;
 			continue;
 		}
+		// The standard help text adds nothing, but the line number comes after it.
+		if (explained) continue;
 
 		if (nextLine.startsWith('!  ==>')) {
 			fullMessage += ` ${nextLine.substring(6).trim()}`;
@@ -224,11 +381,12 @@ function extractLatexError(
 		if (nextLine.startsWith('Type <return>')) continue;
 
 		if (nextLine.startsWith('See ') || nextLine.startsWith('Transcript ')) {
-			break;
+			explained = true;
+			continue;
 		}
 
 		if (nextLine.match(/^\s*\.{3,}\s*$/) || nextLine.trim() === '') {
-			if (j > i + 5) break;
+			if (j > i + 5) explained = true;
 			continue;
 		}
 
@@ -268,8 +426,14 @@ function extractRunawayArgument(
 	let lineNumber: number | undefined;
 	let lineContent: string | undefined;
 	let fullMessage = line.trim();
+	let message = 'Runaway argument';
 
 	for (let j = i + 1; j < Math.min(i + 10, lines.length); j++) {
+		// The "!" line after it names the command whose argument never ended.
+		if (lines[j].startsWith('! ') && message === 'Runaway argument') {
+			message = lines[j].slice(2).trim();
+			continue;
+		}
 		const lineMatch = lines[j].match(/^l\.(\d+)\s*(.*)/);
 		if (lineMatch) {
 			lineNumber = Number.parseInt(lineMatch[1], 10);
@@ -285,7 +449,10 @@ function extractRunawayArgument(
 
 	return {
 		type: 'error',
-		message: 'Runaway argument',
+		message,
+		kind: 'runaway',
+		// The text TeX swallowed starts right after the unclosed brace.
+		names: lines[i + 1]?.startsWith('{') ? [lines[i + 1]] : undefined,
 		line: lineNumber,
 		file: contextFile,
 		lineContent,
@@ -300,6 +467,13 @@ function extractGenericError(
 ): ParsedError | null {
 	const line = lines[i];
 	if (!line.startsWith('! ') || line.startsWith('! LaTeX Error:')) return null;
+	// Already reported together with the runaway text above it.
+	if (
+		lines
+			.slice(Math.max(0, i - 4), i)
+			.some((previous) => previous.startsWith('Runaway argument'))
+	)
+		return null;
 
 	const errorMessage = line.substring(2).trim();
 	let lineNumber: number | undefined;
@@ -435,12 +609,16 @@ function extractBoxWarning(
 	const boxMatch = line.match(/(Over|Under)full\s+\\(h|v)box/);
 	if (!boxMatch) return null;
 
-	const lineRangeMatch = line.match(/at lines?\s+(\d+)(?:--\d+)?/);
+	const lineRangeMatch = line.match(/at lines?\s+(\d+)(?:--(\d+))?/);
+	const amount = line.match(/\(([\d.]+)pt too (?:wide|high)\)/)?.[1];
 
 	return {
 		type: 'warning',
 		message: `${boxMatch[1]}full ${boxMatch[2]}box`,
+		kind: 'box',
+		names: amount ? [amount] : undefined,
 		line: lineRangeMatch ? Number.parseInt(lineRangeMatch[1], 10) : undefined,
+		...(lineRangeMatch?.[2] ? { endLine: Number(lineRangeMatch[2]) } : {}),
 		file: contextFile,
 	};
 }
@@ -455,6 +633,7 @@ function extractSimpleDiagnostic(
 	) {
 		return {
 			type: 'warning',
+			kind: 'summary',
 			message: t('Undefined references detected'),
 			line: undefined,
 			file: contextFile,
@@ -463,15 +642,17 @@ function extractSimpleDiagnostic(
 
 	if (line.includes('Missing character:')) {
 		const charMatch = line.match(
-			/Missing character:\s*(.+?)(?:\s+in font|\s+on input line (\d+))?/,
+			/Missing character: There is no (\S+)(?: \([^)]*\))? in font ([^\s:!]+)/,
 		);
 		if (charMatch) {
 			return {
 				type: 'warning',
+				kind: 'character',
+				names: [charMatch[1], charMatch[2]],
 				message: t('Missing character: {missingChar}', {
 					missingChar: charMatch[1],
 				}),
-				line: charMatch[2] ? Number.parseInt(charMatch[2], 10) : undefined,
+				line: undefined,
 				file: contextFile,
 			};
 		}
@@ -483,6 +664,7 @@ function extractSimpleDiagnostic(
 	) {
 		return {
 			type: 'error',
+			kind: 'stopped',
 			message: t('Fatal compilation error - no output produced'),
 			line: undefined,
 			file: contextFile,

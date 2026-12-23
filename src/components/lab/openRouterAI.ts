@@ -1,6 +1,6 @@
 import {packSources} from './contextPack';
-import {repairPrompt,type RepairFocus} from './repairPrompt';
-import {parseContractReply,type SourceFile,type ContractResult} from './aiEditContract';
+import {repairPrompt,type RepairJob} from './repairPrompt';
+import {parseContractReply,type ContractResult} from './aiEditContract';
 
 const SESSION='aztex-openrouter-session',EVENT='aztex-openrouter-change';
 const API='https://openrouter.ai/api/v1';
@@ -61,14 +61,14 @@ export function connectOpenRouter(signal?:AbortSignal):Promise<FreeAIAccount>{
   });
 }
 
-export async function openRouterRepair({files,log,request,context,focus,signal}:{files:SourceFile[];log:string;request?:string;context?:string;focus?:RepairFocus;signal?:AbortSignal}):Promise<ContractResult>{
+export async function openRouterRepair({files,log,request,context,report,places,focus,signal}:RepairJob):Promise<ContractResult>{
   const account=openRouterAccount();if(!account)throw new Error('Connect free cloud AI first.');
-  const prompt=repairPrompt({pack:packSources(files,log,60000,focus),log,request,context});
+  const prompt=repairPrompt({pack:packSources(files,log,60000,focus,places),log,request,context,report});
   const boundedSignal=signal?AbortSignal.any([signal,AbortSignal.timeout(120000)]):AbortSignal.timeout(120000);
   if(prompt.length>160000)throw new Error('Select a smaller section before asking AI to edit this report.');
   // This fixed router only selects free models. Never add paid fallbacks,
   // plugins, web search or automatic credit purchases to this request.
-  const response=await jsonResponse(await fetch(`${API}/chat/completions`,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:boundedSignal,headers:{Authorization:`Bearer ${account.key}`,'Content-Type':'application/json','X-OpenRouter-Title':'Aztex'},body:JSON.stringify({model:'openrouter/free',messages:[{role:'user',content:prompt}],max_tokens:4096,stream:false})}));
+  const response=await jsonResponse(await fetch(`${API}/chat/completions`,{method:'POST',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:boundedSignal,headers:{Authorization:`Bearer ${account.key}`,'Content-Type':'application/json','X-OpenRouter-Title':'Aztex'},body:JSON.stringify({model:'openrouter/free',messages:[{role:'user',content:prompt}],max_tokens:8192,stream:false})}));
   const text=response.choices?.[0]?.message?.content;
   if(typeof text!=='string'||!text.trim())throw new Error('The AI service returned no suggested changes. Try again.');
   return parseContractReply(text,files);

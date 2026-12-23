@@ -4,6 +4,7 @@
 // what to do about it, and says when Aztex can repair it without asking anyone.
 import {t} from '@/i18n';
 import {PACKAGE_FOR_NAME} from './latexQuickFix';
+import {documentEnds,isImage,mainSource,type DoctorFile,type Problem} from './reportDoctor';
 import type {ParsedError} from '../../plugins/loggers/latex_visualizer/parser';
 
 export interface ErrorHelp {
@@ -128,6 +129,17 @@ export function explainLatexError(error:Pick<ParsedError,'message'|'fullMessage'
     };
   }
 
+  if(/Extra alignment tab/.test(text))return {explain:t('This row has more & than the table has columns.'),hint:t('Add a column to the table definition, or remove one &.')};
+  if(/Misplaced alignment tab/.test(text))return {explain:t('There is an & outside a table or aligned formula.'),hint:t('To print the sign itself, write \\&.')};
+  if(/Double (?:sub|super)script/.test(text))return {explain:t('Two subscripts or two superscripts follow each other.'),hint:t('Group them with braces, such as x_{a_b}.')};
+  if(/There's no line here to end/.test(text))return {explain:t('There is a \\\\ where no line has started.'),hint:t('Delete it. An empty line starts a new paragraph.')};
+  if(/Empty `?thebibliography/.test(text))return {explain:t('The list of references is empty.'),hint:t('It fills itself once the citations and the .bib file match.')};
+  const clash=text.match(/Option clash for package ([\w-]+)/);
+  if(clash)return {explain:t('The {{pkg}} package is loaded twice with different options.',{pkg:clash[1]}),hint:t('Keep one of the \\usepackage lines and put all options there.')};
+  const defined=text.match(/Command (\\[A-Za-z@]+) already defined/);
+  if(defined)return {explain:t('{{command}} already exists, so it cannot be defined again.',{command:defined[1]}),hint:t('Use \\renewcommand, or choose another name.')};
+  if(/Extra \}, or forgotten/.test(text))return {explain:t('The braces do not pair up.'),hint:t('Count the { and } near this line; there must be as many of each.')};
+
   const packageError=text.match(/Package ([a-zA-Z@-]+) Error: (.+)/);
   if(packageError) {
     return {
@@ -157,4 +169,31 @@ export function explainLatexError(error:Pick<ParsedError,'message'|'fullMessage'
   }
 
   return undefined;
+}
+
+const some=(names:string[],most=12)=>names.slice(0,most).join('、')+(names.length>most?'…':'');
+/** What a problem means for the reader of the report, and what to do about it. */
+export function explainProblem(problem:Problem,files:DoctorFile[]=[]):ErrorHelp {
+  const [name='']=problem.names;
+  switch(problem.kind) {
+    case 'ends-early':return {explain:t('The report ends on line {{line}}. The {{count}} lines after it are not in the PDF.',{line:problem.entry.line,count:Number(name)}),
+      hint:problem.places.length>1?t('\\end{document} appears more than once. Only the last one should stay.'):t('Move this text before \\end{document}, or delete it.')};
+    case 'citation':return {explain:t('{{name}} is cited, but the bibliography has no such entry, so the PDF shows [?].',{name}),hint:t('Check the spelling, or add this entry to the .bib file.')};
+    case 'reference':return {explain:t('No \\label is called {{name}}, so the PDF shows ??.',{name}),hint:t('Check the spelling, or add the \\label to the figure, table or section it means.')};
+    case 'label':return {explain:t('{{name}} is used as a \\label more than once, so references to it may show the wrong number.',{name}),hint:t('Give each place its own name.')};
+    case 'character':return {explain:t('The font has no {{names}}, so these characters are missing from the PDF.',{names:some(problem.names)}),
+      hint:/[\u2e80-\u9fff\uf900-\ufaff\uac00-\ud7af]/.test(problem.names.join(''))?t('For Chinese, add \\usepackage{xeCJK} and choose a Chinese font, then compile with XeLaTeX.'):t('Use another font, or write the character as a LaTeX command.')};
+    case 'bib-entry':return {explain:t('The bibliography entry {{name}} is incomplete: {{detail}}',{name,detail:problem.messages.map(text=>text.replace(new RegExp(` in ${name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}$`),'')).join('、')}),hint:t('Fill in the missing field if you know it. The PDF is still complete.')};
+    case 'bibliography':return {explain:t('The bibliography file cannot be read here, so this entry was skipped.'),hint:t('Look for a missing comma or brace on this line or the one before it.')};
+    case 'box':if(/^Overfull hbox/.test(problem.entry.message))return {explain:t(problem.count>1?'Some lines run past the edge of the text, by up to {{mm}} mm.':'This line runs {{mm}} mm past the edge of the text.',{mm:(Number(name)*0.3515||0).toFixed(1)}),hint:t('Only the look is affected. A long word, address or formula could not be broken.')};
+      return {explain:/^Underfull/.test(problem.entry.message)?t('The spacing here is looser than usual.'):t('The content here is taller than its space.'),hint:t('Only the look is affected.')};
+    case 'font':return {explain:t('A font style is not available, so TeX used a similar one.'),hint:t('Only the look is affected.')};
+    case 'stopped':if(!documentEnds(mainSource(files)).length)return {explain:t('\\end{document} is missing, so TeX could not finish.'),hint:t('Add \\end{document} as the last line of the report.')};
+  }
+  if(problem.missingFile) {
+    const file=problem.missingFile;
+    if(/\.bib$/i.test(file))return {explain:t('The bibliography file {{name}} is not in this report, so every citation shows [?].',{name:file}),hint:t('Check the file name, or upload it.')};
+    if(isImage(file))return {explain:t('The image {{name}} is not in this report.',{name:file}),hint:t('Upload it, or correct the file name.')};
+  }
+  return explainLatexError(problem.entry)||{explain:problem.entry.message};
 }

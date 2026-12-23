@@ -22,7 +22,7 @@ function merge(ranges:[number,number][]):[number,number][] {
   return result;
 }
 
-export function packSources(files:SourceFile[],log:string,limit:number,focus?:{path:string;line:number;endLine:number}):Pack {
+export function packSources(files:SourceFile[],log:string,limit:number,focus?:{path:string;line:number;endLine:number},places?:{path:string;line:number;endLine?:number}[]):Pack {
   const lines=files.map(file=>file.content.split('\n')),all=(index:number):[number,number]=>[1,lines[index].length];
   if(files.reduce((sum,file)=>sum+file.content.length,0)<=limit)
     return {partial:false,files:rankSources(files,log).map(file=>({...file,ranges:[all(files.indexOf(file))]}))};
@@ -51,6 +51,8 @@ export function packSources(files:SourceFile[],log:string,limit:number,focus?:{p
 
   const spots:[number,number,number][]=[];
   if(focus){const index=find(focus.path);if(index>=0)spots.push([index,focus.line,focus.endLine]);}
+  // Places Aztex already worked out, warnings included, most important first.
+  else if(places?.length)for(const place of places.slice(0,24)){const index=find(place.path);if(index>=0)spots.push([index,place.line,place.endLine||place.line]);}
   else for(const error of parseLatexLog(log||'').filter(entry=>entry.type==='error').slice(0,8))
     if(error.line)spots.push([error.file&&find(error.file)>=0?find(error.file):main,error.line,error.line]);
 

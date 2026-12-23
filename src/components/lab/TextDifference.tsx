@@ -43,9 +43,9 @@ function build(before:string,after:string,context:number):{rows:Row[];hunks:numb
   return {rows,hunks};
 }
 
-export default function TextDifference({before,after,autoFocus=true}:{before:string;after:string;autoFocus?:boolean}) {
+export default function TextDifference({before,after,autoFocus=true,firstLine=1,compact=false}:{before:string;after:string;autoFocus?:boolean;/** Number of the first line, for a part of a file. */firstLine?:number;/** Only the lines, for a short change. */compact?:boolean}) {
   const {t}=useTranslation();
-  const [context,setContext]=useState(3);
+  const [context,setContext]=useState(compact?1:3);
   const {rows,hunks}=useMemo(()=>build(before,after,context),[before,after,context]);
   const [hunk,setHunk]=useState(1);
   const scroller=useRef<HTMLDivElement>(null);
@@ -61,13 +61,15 @@ export default function TextDifference({before,after,autoFocus=true}:{before:str
     reveal(clamped,'smooth');
   };
   // Open on the first change, not at the top of the file.
-  useEffect(()=>{if(autoFocus&&hunks)reveal(1,'auto');},[autoFocus,hunks,before,after]);
+  useEffect(()=>{if(autoFocus&&!compact&&hunks)reveal(1,'auto');},[autoFocus,compact,hunks,before,after]);
 
   const added=rows.filter(row=>row.line.kind==='added').length;
   const removed=rows.filter(row=>row.line.kind==='removed').length;
 
-  return <div className='az-diff'>
-    <div className='az-diff-bar'>
+  // An empty side is no line at all, not one empty line.
+  const visible=rows.filter(({line})=>!(line.kind==='removed'&&!before)&&!(line.kind==='added'&&!after));
+  return <div className={`az-diff${compact?' is-compact':''}`}>
+    {!compact&&<div className='az-diff-bar'>
       <span className='az-diff-count'>
         <b className='az-diff-plus'>+{added}</b> <b className='az-diff-minus'>−{removed}</b>
         {hunks>0&&<span>{t('{{count}} changed sections',{count:hunks})}</span>}
@@ -80,15 +82,15 @@ export default function TextDifference({before,after,autoFocus=true}:{before:str
       <button type='button' className='az-diff-context' onClick={()=>setContext(value=>value>=9999?3:9999)}>
         {t(context>=9999?'Collapse unchanged lines':'Show the whole file')}
       </button>
-    </div>
+    </div>}
     <div className='az-diff-body' ref={scroller} role='region' aria-label={t('Suggested changes: red is removed, green is added')}>
-      {rows.map((row,index)=>{
+      {visible.map((row,index)=>{
         const line=row.line;
         if(line.kind==='skipped')return <button type='button' className='az-diff-fold' key={index} onClick={()=>setContext(9999)}>{t('{{count}} unchanged lines',{count:line.count})}</button>;
         const sign=line.kind==='added'?'+':line.kind==='removed'?'−':' ';
         return <div className={`az-diff-row az-diff-${line.kind}`} key={index} data-hunk={row.hunk}>
-          <span className='az-diff-num'>{line.kind==='added'?'':line.oldLine}</span>
-          <span className='az-diff-num'>{line.kind==='removed'?'':line.newLine}</span>
+          <span className='az-diff-num'>{line.kind==='added'?'':line.oldLine+firstLine-1}</span>
+          <span className='az-diff-num'>{line.kind==='removed'?'':line.newLine+firstLine-1}</span>
           <span className='az-diff-sign' aria-hidden='true'>{sign}</span>
           <code>{row.parts
             ? row.parts.map((part,i)=>part.changed?<mark key={i}>{part.text}</mark>:<span key={i}>{part.text}</span>)

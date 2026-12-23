@@ -1,90 +1,76 @@
 // extras/loggers/latex_visualizer/LaTeXVisualizer.tsx
-import { t } from '@/i18n';
-import {explainLatexError} from '@/components/lab/latexErrorHelp';
 import type React from 'react';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { PluginHeader } from '@/components/common/PluginHeader';
+import { goToSource } from '@/components/lab/goToSource';
+import { explainProblem } from '@/components/lab/latexErrorHelp';
+import { ProblemPlaces } from '@/components/lab/RepairReview';
+import {
+	diagnose,
+	type DoctorFile,
+	type Problem,
+	tally,
+} from '@/components/lab/reportDoctor';
+import { readReportSources } from '@/components/lab/reportSources';
+import UploadMissing from '@/components/lab/UploadMissing';
+import { t } from '@/i18n';
 import type { LoggerProps } from '@/plugins/PluginInterface';
+import { fileStoreService } from '@/services/FileStoreService';
 import { formatFileSize } from '@/utils/fileUtils';
 import { PLUGIN_NAME, PLUGIN_VERSION } from './LaTeXVisualizerPlugin';
-import { type ParsedError, parseLatexLog } from './parser';
 import '../shared/styles.css';
 
 const LaTeXVisualizer: React.FC<LoggerProps> = ({ log, onLineClick }) => {
-	const [parsedErrors, setParsedErrors] = useState<ParsedError[]>([]);
+	const [files, setFiles] = useState<DoctorFile[]>([]);
 	const [filter, setFilter] = useState<'all' | 'error' | 'warning'>('all');
 
+	// The log names few places. The rest are found by reading the report itself.
 	useEffect(() => {
-		if (!log) {
-			setParsedErrors([]);
+		let active = true;
+		const id = fileStoreService.getCurrentProjectId();
+		if (!log || !id) {
+			setFiles([]);
 			return;
 		}
-
-		const errors = parseLatexLog(log);
-		setParsedErrors(errors);
+		readReportSources(id).then(
+			({ sources }) => active && setFiles(sources),
+			() => active && setFiles([]),
+		);
+		return () => {
+			active = false;
+		};
 	}, [log]);
 
-	const filteredErrors = parsedErrors.filter((error) => {
-		if (filter === 'all') return true;
-		return error.type === filter;
-	});
+	const problems = useMemo(() => (log ? diagnose(log, files) : []), [log, files]);
+	const count = tally(problems);
+	const shown = problems.filter(
+		(problem) => filter === 'all' || problem.severity === filter,
+	);
+	const several = files.filter((file) => /\.(tex|bib)$/i.test(file.path)).length > 1;
 
-	const handleFilterClick = (type: 'error' | 'warning') => {
-		setFilter((current) => (current === type ? 'all' : type));
+	const open = async (problem: Problem) => {
+		const [place] = problem.places;
+		if (place && !(await goToSource(place))) onLineClick?.(place.line, place.path);
 	};
+	const repair = (keys?: string[]) =>
+		document.dispatchEvent(
+			new CustomEvent('aztex-ai-fix-error', { detail: { keys, log } }),
+		);
 
-	const handleErrorClick = (error: ParsedError) => {
-		if (error.line && onLineClick) {
-			onLineClick(error.line, error.file);
-		}
-	};
-
-	const getErrorTypeIcon = (type: string) => {
-		switch (type) {
-			case 'error':
-				return '❌';
-			case 'warning':
-				return '⚠️';
-			case 'info':
-				return 'ℹ️';
-			default:
-				return '•';
-		}
-	};
-
-	const tooltipInfo = [
-		t('Total errors: {count}', {
-			count: parsedErrors.filter((e) => e.type === 'error').length,
-		}),
-		t('Total warnings: {count}', {
-			count: parsedErrors.filter((e) => e.type === 'warning').length,
-		}),
-		t('Log size: {size}', { size: log ? formatFileSize(log.length) : 'Empty' }),
-		t('Click error items to navigate to line'),
-	];
-
-	const headerControls = (
-		<div className='log-filter-stats'>
-			<span
-				className={`log-filter-count ${filter === 'error' ? 'active' : ''}`}
-				data-kind='error'
-				onClick={() => handleFilterClick('error')}
-				title={t('Click to filter errors')}
-			>
-				{getErrorTypeIcon('error')}{' '}
-				{parsedErrors.filter((e) => e.type === 'error').length}
-			</span>
-			<span
-				className={`log-filter-count ${filter === 'warning' ? 'active' : ''}`}
-				data-kind='warning'
-				onClick={() => handleFilterClick('warning')}
-				title={t('Click to filter warnings')}
-			>
-				{getErrorTypeIcon('warning')}{' '}
-				{parsedErrors.filter((e) => e.type === 'warning').length}
-			</span>
-		</div>
+	const chip = (kind: 'error' | 'warning', number: number) => (
+		<button
+			type='button'
+			className={`log-filter-count ${filter === kind ? 'active' : ''}`}
+			data-kind={kind}
+			aria-pressed={filter === kind}
+			disabled={!number}
+			onClick={() => setFilter((now) => (now === kind ? 'all' : kind))}
+		>
+			{kind === 'error'
+				? t('{{count}} errors', { count: number })
+				: t('{{count}} warnings', { count: number })}
+		</button>
 	);
 
 	return (
@@ -96,88 +82,90 @@ const LaTeXVisualizer: React.FC<LoggerProps> = ({ log, onLineClick }) => {
 				})}
 				pluginName={PLUGIN_NAME}
 				pluginVersion={PLUGIN_VERSION}
-				tooltipInfo={tooltipInfo}
-				controls={headerControls}
+				tooltipInfo={[
+					t('Total errors: {count}', { count: count.errors }),
+					t('Total warnings: {count}', { count: count.warnings }),
+					t('Log size: {size}', { size: log ? formatFileSize(log.length) : '0' }),
+				]}
 			/>
 
 			<div className='log-visualizer-content'>
-				{filteredErrors.length === 0 ? (
+				{problems.length > 0 && (
+					<div className='log-actions'>
+						<button
+							type='button'
+							className='button primary'
+							onClick={() => repair()}
+						>
+							{t('Fix all problems')}
+						</button>
+						<div className='log-filter-stats'>
+							{chip('error', count.errors)}
+							{chip('warning', count.warnings)}
+						</div>
+					</div>
+				)}
+				{shown.length === 0 ? (
 					<div className='log-empty-state'>
 						<div className='log-empty-icon'>✓</div>
 						<div className='log-empty-title'>
-							{parsedErrors.length === 0
-								? t('No errors or warnings found.')
-								: t('No {filter} found.', { filter })}
-						</div>
-						<div className='log-empty-subtitle'>
-							{parsedErrors.length === 0
-								? t('Compilation appears successful!')
-								: t('Showing {filter} items only.', { filter })}
+							{t('No errors or warnings found.')}
 						</div>
 					</div>
 				) : (
 					<ul className='log-diagnostic-list ui-list' data-gap='md'>
-						{filteredErrors.map((error, index) => { const help=explainLatexError(error);return (
-							<li
-								key={index}
-								className={`log-diagnostic-item ${error.type} ${error.line ? 'clickable' : ''}`}
-								onClick={() => handleErrorClick(error)}
-								title={
-									error.line
-										? t('Click to go to line {errorLine}', {
-												errorLine: error.line,
-											})
-										: undefined
-								}
-							>
-								<div className='log-diagnostic-header'>
-									<span className='log-diagnostic-type-badge'>
-										<span className='log-diagnostic-icon'>
-											{getErrorTypeIcon(error.type)}
+						{shown.map((problem) => {
+							const help = explainProblem(problem, files);
+							const jump = problem.places.length > 0;
+							return (
+								<li
+									key={problem.key}
+									className={`log-diagnostic-item ${problem.severity} ${jump ? 'clickable' : ''}`}
+									onClick={jump ? () => void open(problem) : undefined}
+								>
+									<div className='log-diagnostic-header'>
+										<span className='log-diagnostic-type-badge'>
+											{t(problem.severity)}
+											{problem.count > 1 && (
+												<span> × {problem.count}</span>
+											)}
 										</span>
-										<span>{t(error.type)}</span>
-									</span>
-									<div className='log-diagnostic-location'>
-										{error.file && (
-											<span
-												className='log-diagnostic-file'
-												title={t('File: {errorFile}', {
-													errorFile: error.file,
-												})}
-											>
-												{t('\uD83D\uDCC4')}
-
-												{error.file}
-											</span>
-										)}
-										{error.line && (
-											<button
-												type='button'
-												className='button secondary'
-												onClick={(event) => {
-													event.stopPropagation();
-													handleErrorClick(error);
-												}}
-												title={t('Go to line {line}', { line: error.line })}
-											>
-												{t('Line {line}', { line: error.line })}
-											</button>
-										)}
+										<ProblemPlaces problem={problem} several={several} />
 									</div>
-								</div>
-								<div className='log-diagnostic-message'>
-									{error.fullMessage || error.message}
-								</div>
-								{error.lineContent && (
-									<pre className='ui-code-block' data-wrap='true'>
-										{error.lineContent}
-									</pre>
-								)}
-                                {help&&<div className='az-error-help'><p>{help.explain}</p>{help.hint&&<p>{help.hint}</p>}</div>}
-                                {error.type==='error'&&<button className={`button${help?.mechanical?' primary':''}`} type='button' onClick={event=>{event.stopPropagation();document.dispatchEvent(new CustomEvent('aztex-ai-fix-error',{detail:{message:[error.file,error.line&&`Line ${error.line}`,error.fullMessage||error.message,error.lineContent].filter(Boolean).join('\n')}}));}}>{t(help?.mechanical?'Fix this automatically':'Ask AI to fix this')}</button>}
-
-							</li>
-						);})}
+									<p className='log-diagnostic-message'>{help.explain}</p>
+									{help.hint && (
+										<p className='log-diagnostic-hint'>{help.hint}</p>
+									)}
+									{problem.entry.lineContent && (
+										<pre className='ui-code-block' data-wrap='true'>
+											{problem.entry.lineContent}
+										</pre>
+									)}
+									<div
+										className='log-diagnostic-actions'
+										onClick={(event) => event.stopPropagation()}
+									>
+										{problem.missingFile &&
+											!/\.(sty|cls|bst)$/i.test(problem.missingFile) && (
+												<UploadMissing name={problem.missingFile} />
+											)}
+										<button
+											type='button'
+											className='button'
+											onClick={() => repair([problem.key])}
+										>
+											{t('Fix with AI')}
+										</button>
+										<details>
+											<summary>{t('Compiler message')}</summary>
+											<pre className='ui-code-block' data-wrap='true'>
+												{problem.messages.join('\n')}
+											</pre>
+										</details>
+									</div>
+								</li>
+							);
+						})}
 					</ul>
 				)}
 			</div>

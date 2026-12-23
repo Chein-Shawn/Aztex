@@ -109,6 +109,8 @@
 }
 
 .log-diagnostic-item {
+	list-style: none;
+	margin: 0;
 	padding: var(--ui-log-item-padding, var(--space-md));
 	border-radius: var(--ui-log-item-radius, var(--radius-lg));
 	border-left: var(--ui-log-item-accent-width, 4px) solid var(--log-tone);
@@ -187,6 +189,71 @@
 	color: var(--text-color);
 	word-wrap: break-word;
 	overflow-wrap: break-word;
+}
+
+.log-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-md);
+	margin-bottom: var(--space-md);
+}
+
+.log-actions .button,
+.log-diagnostic-actions .button {
+	margin: 0;
+	min-height: 34px;
+	font-size: var(--ui-log-control-font-size);
+}
+
+button.log-filter-count {
+	width: auto;
+	margin: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	color: var(--log-tone);
+}
+
+button.log-filter-count:disabled {
+	color: var(--text-muted, var(--pico-muted-color));
+	cursor: default;
+}
+
+.log-diagnostic-message,
+.log-diagnostic-hint {
+	margin: 0 0 var(--space-xs);
+}
+
+.log-diagnostic-hint {
+	font-size: var(--ui-log-meta-font-size);
+	line-height: 1.6;
+	color: var(--text-muted, var(--pico-muted-color));
+}
+
+.log-diagnostic-actions {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+	margin-top: var(--space-sm);
+	cursor: default;
+}
+
+.log-diagnostic-actions details {
+	margin: 0;
+	border: 0;
+	padding: 0;
+	font-size: var(--ui-log-meta-font-size);
+}
+
+.log-diagnostic-actions details[open] {
+	flex-basis: 100%;
+}
+
+.log-diagnostic-actions summary {
+	cursor: pointer;
+	color: var(--text-muted, var(--pico-muted-color));
 }
 
 .log-diagnostic-location {

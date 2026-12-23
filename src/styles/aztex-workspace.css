@@ -196,3 +196,26 @@
 #root .az-editor-shell :has(>.compile-button),#root .az-editor-shell .header-compile-button{align-items:center}
 #root .az-editor-shell .az-output-stale[data-kind=errors]{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fdf0dc;color:#5c3a10;font-size:13px}
 #root .az-editor-shell .az-output-stale[data-kind=errors] .button{flex:none;min-height:30px;border-color:#b9814f;background:#fff;color:#5c3a10;font-size:13px}
+
+/* Places in the source, and the review of repairs. */
+.az-places{display:inline-flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.az-place{display:inline;width:auto;margin:0;padding:1px 7px;border:0;border-radius:5px;background:color-mix(in srgb,var(--lab-teal,#087f79) 13%,transparent);color:inherit;font:inherit;font-size:.93em;line-height:1.6;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:2px;overflow-wrap:anywhere;text-align:start}
+.az-place:hover{background:color-mix(in srgb,var(--lab-teal,#087f79) 26%,transparent)}
+.az-place-none{font-size:12px;color:var(--text-muted,var(--pico-muted-color,#5b6872))}
+.az-repair-result{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0;padding:10px 12px;border-radius:9px;font-size:14px;background:color-mix(in srgb,var(--color-warning,#b26a00) 12%,transparent)}
+.az-repair-result.is-good{background:color-mix(in srgb,var(--lab-teal,#087f79) 14%,transparent)}
+.az-repair-result small{flex-basis:100%;font-size:11px;opacity:.8}
+.az-repair{flex:none;margin:0;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:10px;overflow:hidden}
+.az-repair>header{display:flex;align-items:center;gap:8px;padding:8px 12px 0;margin:0}
+.az-repair>header .az-check{margin:0!important;font-weight:600}
+.az-repair.is-off{opacity:.6}
+.az-repair-why{margin:0;padding:6px 12px 10px;font-size:13px;line-height:1.7}
+.az-repair-caution{margin:0 12px 10px;font-size:12px;line-height:1.6;color:var(--color-error,#b42318)}
+.az-repair .az-diff{border:0;border-top:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:0}
+.az-ai-panel .az-diff.is-compact .az-diff-body{max-height:260px}
+.az-repair-yours{border-inline-start:3px solid var(--color-warning,#b26a00);padding:2px 0 2px 12px}
+.az-repair-yours>div+div,.az-repair-left li+li{margin-top:12px}
+.az-repair-yours p,.az-repair-left p{margin:0 0 6px;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.az-repair-left ul{margin:0;padding:0;list-style:none}.az-repair-left li{list-style:none;margin:0}
+.az-repair-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.az-upload-missing .button{margin:0;min-height:32px;font-size:12px}

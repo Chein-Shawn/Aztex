@@ -6,7 +6,8 @@
 // error, addressed by original line numbers, and verifies bounds before review.
 import {type ContractResult,type SourceFile} from './aiEditContract';
 import {describePack,packSources,PARTIAL_NOTE,type Pack} from './contextPack';
-import type {RepairFocus} from './repairPrompt';
+import type {RepairJob} from './repairPrompt';
+import {addChange,toEdits,type Change} from './sourceChanges';
 
 // A small local model need not reproduce an exact FIND block. Line numbers are
 // against the immutable source snapshot; the existing apply step still compares
@@ -27,7 +28,7 @@ The result is $\\frac{1}{2}$.
 const cleanPath=(path:string)=>path.trim().replace(/^\.?\//,'');
 export function parseLineReply(reply:string,files:SourceFile[]):ContractResult {
   const source=new Map(files.map(file=>[cleanPath(file.path),file.content]));
-  const edits:ContractResult['edits']=[],rejected:string[]=[],pending=new Map<string,{start:number;end:number;body:string}[]>();
+  const rejected:string[]=[],pending=new Map<string,{start:number;end:number;body:string}[]>();
   const text=reply.replace(/^\s*```[^\n]*\n/,'').replace(/\n```\s*$/,'').replace(/\r\n/g,'\n');
   const explanation=text.split(/^<<</m)[0].trim();
   const notes=[...text.matchAll(/^<<<NOTES\s*\n([\s\S]*?)^<<<END\s*$/gm)].map(m=>m[1].trim()).join('\n\n');
@@ -41,20 +42,20 @@ export function parseLineReply(reply:string,files:SourceFile[]):ContractResult {
     if(list.some(edit=>start<=edit.end&&end>=edit.start)){rejected.push(`${path}: overlapping line ranges`);pending.delete(path);source.delete(path);continue;}
     list.push({start,end,body});pending.set(path,list);
   }
-  for(const [path,changes] of pending){
-    const base=source.get(path);if(base===undefined)continue;
-    const starts=[0];for(const match of base.matchAll(/\n/g))starts.push(match.index!+1);
-    let content=base;
-    for(const change of changes.sort((a,b)=>b.start-a.start)){
-      const from=starts[change.start-1],to=starts[change.end]??base.length;
-      const original=base.slice(from,to),eol=base.includes('\r\n')?'\r\n':'\n';
-      const replacement=change.body.replace(/\n/g,eol)+(original.endsWith('\n')?eol:'');
-      content=content.slice(0,from)+replacement+content.slice(to);
+  const base=new Map([...pending.keys()].flatMap(path=>source.has(path)?[[path,source.get(path)!] as [string,string]]:[]));
+  let changes:Change[]=[];
+  for(const [path,content] of base){
+    const starts=[0];for(const match of content.matchAll(/\n/g))starts.push(match.index!+1);
+    // From the end, so earlier offsets stay right.
+    for(const change of pending.get(path)!.sort((a,b)=>b.start-a.start)){
+      const start=starts[change.start-1],end=starts[change.end]??content.length;
+      const original=content.slice(start,end),eol=content.includes('\r\n')?'\r\n':'\n';
+      changes=addChange(base,changes,{path,start,end,text:change.body.replace(/\n/g,eol)+(original.endsWith('\n')?eol:''),why:explanation});
     }
-    if(content!==base)edits.push({path,base,content});
   }
+  const edits=toEdits(base,changes);
   if(text.includes('<<<EDIT')&&!edits.length&&!rejected.length)rejected.push('The model returned an incomplete edit.');
-  return {explanation,notes,edits,rejected};
+  return {explanation,notes,edits,rejected,changes};
 }
 
 export type ChromeAIState='missing'|'unavailable'|'downloadable'|'downloading'|'available';
@@ -111,14 +112,7 @@ async function fit(session:LanguageModelSession,build:(pack:Pack)=>string,pack:(
   }
 }
 
-export interface ChromeAIRequest {
-  files:SourceFile[];
-  log:string;
-  request?:string;
-  // Engine and file inventory: the causes that are not in the source.
-  context?:string;
-  focus?:RepairFocus;
-  signal?:AbortSignal;
+export interface ChromeAIRequest extends RepairJob {
   onDownload?(fraction:number):void;
   prepared?:Promise<LanguageModelSession>;
   onReady?():void;
@@ -130,7 +124,7 @@ export function prepareChromeAI(signal?:AbortSignal,onDownload?:(fraction:number
   return model.create({...MODALITIES,initialPrompts:[{role:'system',content:LINE_CONTRACT}],signal,
     monitor:onDownload?(monitor:any)=>monitor.addEventListener('downloadprogress',(event:any)=>onDownload(event.loaded??0)):undefined});
 }
-export async function chromeAIRepair({files,log,request,context,focus,signal,onDownload,prepared,onReady}:ChromeAIRequest):Promise<ContractResult> {
+export async function chromeAIRepair({files,log,request,context,report,places,focus,signal,onDownload,prepared,onReady}:ChromeAIRequest):Promise<ContractResult> {
   const session=await (prepared||prepareChromeAI(signal,onDownload));
   try {
     signal?.throwIfAborted();onReady?.();
@@ -138,6 +132,7 @@ export async function chromeAIRepair({files,log,request,context,focus,signal,onD
     const tail=log.slice(-4000);
     const build=(pack:Pack)=>[
       request?.trim()?`Request: ${request.trim()}`:'Fix the LaTeX compilation errors below.',
+      ...(report?[report.slice(0,5000)]:[]),
       ...(context?[context.slice(0,2000)]:[]),
       ...(pack.partial?[PARTIAL_NOTE]:[]),
       '',
@@ -147,7 +142,7 @@ export async function chromeAIRepair({files,log,request,context,focus,signal,onD
       'Report source:',
       describePack(pack,true),
     ].join('\n');
-    const text=await fit(session,build,limit=>packSources(files,log,limit,focus));
+    const text=await fit(session,build,limit=>packSources(files,log,limit,focus,places));
     const reply=await session.prompt(text,{signal});
     const result=parseLineReply(reply,files);
     if(!result.edits.length&&result.rejected.length) {

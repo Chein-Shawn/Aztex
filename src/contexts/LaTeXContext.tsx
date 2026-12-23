@@ -171,12 +171,13 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			if (requestId !== requestRef.current) return;
 
 			setCompileLog(result.log);
-			const errors = countTexErrors(result.log);
+			const errors = result.errors ?? countTexErrors(result.log);
 			setTexErrors(errors);
 			compileResultService.publish({
 				status: result.status,
 				errors,
 				engine: result.engine,
+				mainFile: mainFileName,
 				attempts: result.attempts,
 				log: result.log,
 				logType: 'latex',
@@ -368,12 +369,13 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 			if (requestId !== requestRef.current) return;
 
 			setCompileLog(result.log);
-			const errors = countTexErrors(result.log);
+			const errors = result.errors ?? countTexErrors(result.log);
 			setTexErrors(errors);
 			compileResultService.publish({
 				status: result.status,
 				errors,
 				engine: result.engine,
+				mainFile: mainFileName,
 				attempts: result.attempts,
 				log: result.log,
 				logType: 'latex',

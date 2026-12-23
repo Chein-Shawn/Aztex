@@ -121,3 +121,18 @@ describe('the second half of the answer: what no edit can fix',()=>{
     expect(EDIT_CONTRACT).toMatch(/cannot fix with an edit/);
   });
 });
+
+describe('each change has its own reason',()=>{
+  const files=[{path:'main.tex',content:'\\begin{document}\nfirst\n\\end{document}\nsecond\n\\end{document}\n'}];
+  test('two blocks are two changes, whose places come from the file',()=>{
+    const {changes}=parseContractReply('Two mistakes.\n<<<FILE main.tex\n<<<WHY\nIt ends again at @@\\end{document}@@.\n<<<FIND\nfirst\n\\end{document}\n<<<REPLACE\nfirst\n<<<END\n<<<FILE main.tex\n<<<WHY\nTypo.\n<<<FIND\nsecond\n<<<REPLACE\nsecond part\n<<<END',files);
+    expect(changes!.map(change=>[change.why,files[0].content.slice(change.start,change.end).trim()])).toEqual([['It ends again at @@\\end{document}@@.','\\end{document}'],['Typo.','second']]);
+  });
+  test('a reason after the edit, or closed by its own marker, still belongs to it',()=>{
+    for(const reply of ['<<<FILE main.tex\n<<<FIND\nfirst\n<<<REPLACE\n1\n<<<END\n<<<WHY\nBecause.\n<<<END','<<<FILE main.tex\n<<<WHY\nBecause.\n<<<END\n<<<FIND\nfirst\n<<<REPLACE\n1\n<<<END'])
+      expect(parseContractReply(reply,files).changes!.map(change=>change.why)).toEqual(['Because.']);
+  });
+  test('a note says which problems it is about',()=>{
+    expect(parseContractReply('x\n<<<NOTES P2 P5\nUpload it.\n<<<END\n<<<NOTES\nIn general.\n<<<END',files).noteList).toEqual([{text:'Upload it.',problems:[2,5]},{text:'In general.',problems:[]}]);
+  });
+});

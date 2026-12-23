@@ -12,6 +12,7 @@ export interface CompileOutcome {
 	startedAt: number;
 	finishedAt: number;
 	engine?:string;
+	mainFile?:string;
 	// Errors TeX could step over. The PDF exists, but parts may be wrong.
 	errors?:number;
 	attempts?:{engine:string;status:number;durationMs:number}[];
