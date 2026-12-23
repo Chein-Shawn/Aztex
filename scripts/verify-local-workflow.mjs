@@ -7,7 +7,6 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {planEngines,executeEnginePlan} from '../src/services/AutomaticLaTeXCompiler.ts';
-import {proposeRepair} from '../local-ai/bridge.mjs';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const output=path.resolve(root,'../validation/local-workflow');await fs.mkdir(output,{recursive:true});
 const assets=path.join(root,'public/core/busytex'),nativeFetch=globalThis.fetch;
@@ -64,13 +63,6 @@ assert.equal(fallback.status,0);assert.equal(fallback.attempts.length,2);assert.
 assert.notEqual((await run('fixed-pdftex',unicodeFiles,planEngines(unicodeFiles,'main.tex','busytex-pdftex',false))).status,0);
 const broken='\\documentclass{article}\n\\begin{document}\n\\textbf{A report with a missing brace.\n\\end{document}';
 const failed=await run('broken',[{path:'main.tex',content:broken}],planEngines([{path:'main.tex',content:broken}],'main.tex','busytex-pdftex',true));assert.notEqual(failed.status,0);
-if(process.argv.includes('--with-ai')){
-  const proposal=await proposeRepair({files:[{path:'main.tex',content:broken}],prompt:'Repair only the LaTeX syntax error. Keep the report text. Return the complete corrected main.tex.',log:failed.log.slice(-200000)});
-  assert.equal(proposal.edits.length,1);assert.equal(proposal.edits[0].base,broken);
-  await fs.writeFile(path.join(output,'ai-proposal.json'),JSON.stringify(proposal,null,2));
-  const repaired=[{path:'main.tex',content:proposal.edits[0].content}];
-  assert.equal((await run('ai-repaired',repaired,planEngines(repaired,'main.tex','busytex-pdftex',true))).status,0);
-}
 if(process.argv.includes('--with-template')){
   const base=path.join(root,'templates/superconductor'),manifest=JSON.parse(await fs.readFile(path.join(base,'manifest.json'),'utf8'));
   const files=await Promise.all(manifest.files.map(async name=>({path:name,content:/\.(tex|bib|txt)$/i.test(name)?await fs.readFile(path.join(base,name),'utf8'):new Uint8Array(await fs.readFile(path.join(base,name)))})));

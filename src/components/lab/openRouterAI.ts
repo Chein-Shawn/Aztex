@@ -1,4 +1,5 @@
-import {buildChatPrompt} from './extensionAI';
+import {packSources} from './contextPack';
+import {repairPrompt,type RepairFocus} from './repairPrompt';
 import {parseContractReply,type SourceFile,type ContractResult} from './aiEditContract';
 
 const SESSION='aztex-openrouter-session',EVENT='aztex-openrouter-change';
@@ -60,9 +61,9 @@ export function connectOpenRouter(signal?:AbortSignal):Promise<FreeAIAccount>{
   });
 }
 
-export async function openRouterRepair({files,log,request,context,signal}:{files:SourceFile[];log:string;request?:string;context?:string;signal?:AbortSignal}):Promise<ContractResult>{
+export async function openRouterRepair({files,log,request,context,focus,signal}:{files:SourceFile[];log:string;request?:string;context?:string;focus?:RepairFocus;signal?:AbortSignal}):Promise<ContractResult>{
   const account=openRouterAccount();if(!account)throw new Error('Connect free cloud AI first.');
-  const prompt=buildChatPrompt(files,log,request,false,context);
+  const prompt=repairPrompt({pack:packSources(files,log,60000,focus),log,request,context});
   const boundedSignal=signal?AbortSignal.any([signal,AbortSignal.timeout(120000)]):AbortSignal.timeout(120000);
   if(prompt.length>160000)throw new Error('Select a smaller section before asking AI to edit this report.');
   // This fixed router only selects free models. Never add paid fallbacks,

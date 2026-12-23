@@ -5,6 +5,8 @@
 // for a rewritten document. It asks for the smallest find/replace that fixes the
 // error, addressed by original line numbers, and verifies bounds before review.
 import {type ContractResult,type SourceFile} from './aiEditContract';
+import {describePack,packSources,PARTIAL_NOTE,type Pack} from './contextPack';
+import type {RepairFocus} from './repairPrompt';
 
 // A small local model need not reproduce an exact FIND block. Line numbers are
 // against the immutable source snapshot; the existing apply step still compares
@@ -23,9 +25,6 @@ Example: to fix line 3 containing The result is $\\fra{1}{2}$., reply:
 The result is $\\frac{1}{2}$.
 <<<END`;
 const cleanPath=(path:string)=>path.trim().replace(/^\.?\//,'');
-export function describeNumberedSources(files:SourceFile[]):string {
-  return files.map(file=>`FILE ${cleanPath(file.path)}\n${file.content.split(/\r?\n/).map((line,index)=>`${index+1}: ${line}`).join('\n')}`).join('\n\n');
-}
 export function parseLineReply(reply:string,files:SourceFile[]):ContractResult {
   const source=new Map(files.map(file=>[cleanPath(file.path),file.content]));
   const edits:ContractResult['edits']=[],rejected:string[]=[],pending=new Map<string,{start:number;end:number;body:string}[]>();
@@ -98,18 +97,17 @@ export function rankSources(files:SourceFile[],log:string):SourceFile[] {
   return [...files].sort((a,b)=>score(a)-score(b)||a.path.localeCompare(b.path));
 }
 
-async function fit(session:LanguageModelSession,build:(files:SourceFile[])=>string,files:SourceFile[]):Promise<{text:string;used:SourceFile[]}> {
+// Long reports are cut down to the parts around the error until they fit.
+async function fit(session:LanguageModelSession,build:(pack:Pack)=>string,pack:(limit:number)=>Pack):Promise<string> {
   const quota=session.inputQuota;
-  let chosen=files;
-  for(;;) {
-    const text=build(chosen);
-    if(!quota||!session.measureInputUsage)return {text,used:chosen};
+  for(let limit=48000;;limit=Math.floor(limit/2)) {
+    const text=build(pack(limit));
+    if(!quota||!session.measureInputUsage)return text;
     let usage=0;
-    try{usage=await session.measureInputUsage(text);}catch{return {text,used:chosen};}
+    try{usage=await session.measureInputUsage(text);}catch{return text;}
     // Leave room for the reply.
-    if(usage<=quota*0.7)return {text,used:chosen};
-    if(chosen.length<=1)throw new Error('This report is too long for browser AI. Use free cloud AI or a local tool.');
-    chosen=chosen.slice(0,chosen.length-1);
+    if(usage<=quota*0.7)return text;
+    if(limit<1500)throw new Error('This request is too long for browser AI. Use Gemini instead.');
   }
 }
 
@@ -119,6 +117,7 @@ export interface ChromeAIRequest {
   request?:string;
   // Engine and file inventory: the causes that are not in the source.
   context?:string;
+  focus?:RepairFocus;
   signal?:AbortSignal;
   onDownload?(fraction:number):void;
   prepared?:Promise<LanguageModelSession>;
@@ -131,30 +130,30 @@ export function prepareChromeAI(signal?:AbortSignal,onDownload?:(fraction:number
   return model.create({...MODALITIES,initialPrompts:[{role:'system',content:LINE_CONTRACT}],signal,
     monitor:onDownload?(monitor:any)=>monitor.addEventListener('downloadprogress',(event:any)=>onDownload(event.loaded??0)):undefined});
 }
-export async function chromeAIRepair({files,log,request,context,signal,onDownload,prepared,onReady}:ChromeAIRequest):Promise<ContractResult> {
+export async function chromeAIRepair({files,log,request,context,focus,signal,onDownload,prepared,onReady}:ChromeAIRequest):Promise<ContractResult> {
   const session=await (prepared||prepareChromeAI(signal,onDownload));
   try {
     signal?.throwIfAborted();onReady?.();
-    const ranked=rankSources(files,log);
     // The tail of the log holds the errors; the banner at the top is noise.
     const tail=log.slice(-4000);
-    const build=(chosen:SourceFile[])=>[
+    const build=(pack:Pack)=>[
       request?.trim()?`Request: ${request.trim()}`:'Fix the LaTeX compilation errors below.',
-      ...(context?[context]:[]),
+      ...(context?[context.slice(0,2000)]:[]),
+      ...(pack.partial?[PARTIAL_NOTE]:[]),
       '',
       'Compiler log (end):',
       tail,
       '',
       'Report source:',
-      describeNumberedSources(chosen),
+      describePack(pack,true),
     ].join('\n');
-    const {text,used}=await fit(session,build,ranked);
+    const text=await fit(session,build,limit=>packSources(files,log,limit,focus));
     const reply=await session.prompt(text,{signal});
-    const result=parseLineReply(reply,used);
+    const result=parseLineReply(reply,files);
     if(!result.edits.length&&result.rejected.length) {
       // One retry: a rejected block is usually retyped context, and saying so fixes it.
       const retry=await session.prompt(`Those edits were refused: ${result.rejected.join('; ')}. Use the original line numbers and the <<<EDIT path start end format. Reply again with only the minimal corrected block.`,{signal});
-      const second=parseLineReply(retry,used);
+      const second=parseLineReply(retry,files);
       if(second.edits.length)return second;
       return {...second,rejected:[...result.rejected,...second.rejected]};
     }

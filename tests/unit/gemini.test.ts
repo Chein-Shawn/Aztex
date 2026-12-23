@@ -1,4 +1,4 @@
-import {askGemini,chooseGeminiModels,classifyGeminiError,cleanGeminiKey,connectGemini,forgetGeminiKey,geminiKey,geminiRepair,saveGeminiKey} from '../../src/components/lab/aiProviders/gemini';
+import {askingOrder,askGemini,chooseGeminiModels,classifyGeminiError,cleanGeminiKey,connectGemini,forgetGeminiKey,geminiKey,geminiRepair,saveGeminiKey} from '../../src/components/lab/aiProviders/gemini';
 
 const key='test-key-never-a-real-credential-12345';
 const model=(id:string,methods=['generateContent'])=>({name:`models/${id}`,supportedGenerationMethods:methods,inputTokenLimit:1048576,outputTokenLimit:65536});
@@ -64,7 +64,8 @@ test('asks a second model when the first is quiet, and uses whichever answers fi
 });
 test('says Gemini is busy when every model is, and stops when the reader cancels',async()=>{
   global.fetch=jest.fn(async()=>reply({error:{}},503));
-  await expect(askGemini('hi',{key,models:flash})).rejects.toMatchObject({problem:'busy'});
+  await expect(askGemini('hi',{key,models:flash,retryDelays:[1,1]})).rejects.toMatchObject({problem:'busy'});
+  expect(global.fetch).toHaveBeenCalledTimes(flash.length*3);
   const control=new AbortController();global.fetch=jest.fn(()=>new Promise<Response>(()=>{})) as any;
   const pending=askGemini('hi',{key,models:flash,signal:control.signal});control.abort(new Error('cancelled'));await expect(pending).rejects.toThrow('cancelled');
 });
@@ -79,3 +80,13 @@ test('turns a reply into an edit the reader can review',async()=>{
   expect(result.edits).toEqual([{path:'main.tex',base:'$\\fra{1}{2}$',content:'$\\frac{1}{2}$'}]);expect(result.model).toBe('gemini-3.8-flash');
 });
 test('cleans what a paste drags along',()=>expect(cleanGeminiKey(" 'abc def'\n")).toBe('abcdef'));
+test('waits and asks again when every model was busy, but never a model whose limit is used up',async()=>{
+  const asked:string[]=[];
+  global.fetch=jest.fn(async(url:any)=>{const id=String(url).match(/models\/([^:]+)/)![1];asked.push(id);if(id===flash[0].id)return reply({error:{}},429);return asked.length<4?reply({error:{}},503):answer('OK');}) as any;
+  const switched=jest.fn();await expect(askGemini('hi',{key,models:flash.slice(0,2),retryDelays:[1,1],onSwitch:switched})).resolves.toMatchObject({model:flash[1].id});
+  expect(asked.filter(id=>id===flash[0].id)).toHaveLength(1);expect(switched).toHaveBeenCalledWith(flash[1].id);
+});
+test('asks a light model second, because the large ones are busy together',()=>{
+  const at=(id:string)=>({id,inputTokens:1,outputTokens:1});
+  expect(askingOrder(['gemini-3.8-flash','gemini-3.7-flash','gemini-3.5-flash-lite'].map(at)).map(m=>m.id)).toEqual(['gemini-3.8-flash','gemini-3.5-flash-lite','gemini-3.7-flash']);
+});

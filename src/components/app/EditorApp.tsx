@@ -83,9 +83,8 @@ import FooterLinks from '../common/FooterLinks';
 import ServiceStatusBanner from '../common/ServiceStatusBanner';
 import QuotaBanner from '../common/QuotaBanner';
 import ReportGuide from '../lab/ReportGuide';
-import LocalAIHelp from '../lab/LocalAIHelp';
 import CloudBar from '../lab/CloudBar';
-import LocalAIConnect from '../lab/LocalAIConnect';
+import AIAssistant from '../lab/AIAssistant';
 import {cloudProject} from '../lab/cloudRuntime';
 
 const moduleLog = createNamedLogger('EditorApp');
@@ -868,7 +867,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 				</div>
 				<div className='header-right scroll-x ui-actions' ref={headerRightRef}>
 					{CompileButtons()}
-					<LocalAIConnect id={docUrl.slice(4)}/>
+					<AIAssistant id={docUrl.slice(4)}/>
 					<ChatPanel key={docUrl} projectId={docUrl.slice(4)} voice={Boolean(cloudProject(docUrl))} local={isLocalWorkspace(docUrl.slice(4))} />
 
 					<SettingsButton className='header-settings-button' />

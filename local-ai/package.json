@@ -1,1 +1,0 @@
-{"name":"aztex-local-ai","version":"0.1.0","private":true,"type":"module","license":"AGPL-3.0-or-later","scripts":{"start":"node bridge.mjs","test":"node --test bridge.test.mjs"}}

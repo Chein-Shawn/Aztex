@@ -23,6 +23,13 @@ interface EditorTabsProviderProps {
 
 const MAX_TABS = 20;
 
+const withoutRepeats = (tabs: EditorTab[]) =>
+	tabs.filter(
+		(tab, index) =>
+			!tab.filePath ||
+			!tabs.slice(index + 1).some((other) => other.filePath === tab.filePath),
+	);
+
 export const EditorTabsProvider: React.FC<EditorTabsProviderProps> = ({
 	children,
 }) => {
@@ -84,7 +91,7 @@ export const EditorTabsProvider: React.FC<EditorTabsProviderProps> = ({
 		}) as string | undefined;
 
 		if (savedTabs && Array.isArray(savedTabs) && savedTabs.length > 0) {
-			setTabs(savedTabs);
+			setTabs(withoutRepeats(savedTabs));
 		}
 		if (savedActiveTab && typeof savedActiveTab === 'string') {
 			setActiveTabId(savedActiveTab);
@@ -139,7 +146,7 @@ export const EditorTabsProvider: React.FC<EditorTabsProviderProps> = ({
 			}) as string | undefined;
 
 			if (savedTabs && Array.isArray(savedTabs) && savedTabs.length > 0) {
-				setTabs(savedTabs);
+				setTabs(withoutRepeats(savedTabs));
 			}
 			if (savedActiveTab && typeof savedActiveTab === 'string') {
 				setActiveTabId(savedActiveTab);
@@ -160,12 +167,15 @@ export const EditorTabsProvider: React.FC<EditorTabsProviderProps> = ({
 			const existingTab = tabs.find(
 				(tab) =>
 					(tabData.fileId && tab.fileId === tabData.fileId) ||
-					(tabData.documentId && tab.documentId === tabData.documentId),
+					(tabData.documentId && tab.documentId === tabData.documentId) ||
+					(tabData.filePath && tab.filePath === tabData.filePath),
 			);
 
 			const tabId = existingTab
 				? existingTab.id
-				: `${tabData.type}-${tabData.fileId || tabData.documentId}-${Date.now()}`;
+				: // The same for every request to open this file, so that opening it
+					// first as a file and then as its linked document gives one tab.
+					`tab-${tabData.filePath || tabData.fileId || tabData.documentId}`;
 
 			setTabs((prevTabs) => {
 				const existing = prevTabs.find((tab) => tab.id === tabId);

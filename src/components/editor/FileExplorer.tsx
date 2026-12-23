@@ -133,7 +133,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 		Map<string, FileContentMetadata>
 	>(new Map());
 	const previousFileTreeRef = useRef(fileTree);
-	const [showTemporaryFiles, setShowTemporaryFiles] = useState(true);
+	const [showTemporaryFiles, setShowTemporaryFiles] = useState(false);
 	const [showOptionsMenu, setShowOptionsMenu] = useState(false);
 	const [optionsTrigger, setOptionsTrigger] = useState<HTMLElement | null>(
 		null,
@@ -214,7 +214,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 			id: 'file-explorer-show-temporary',
 			category: 'UI',
 			subcategory: 'File Explorer',
-			defaultValue: true,
+			defaultValue: false,
 		});
 	}, [registerProperty]);
 

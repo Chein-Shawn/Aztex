@@ -1,21 +1,16 @@
-import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {act,render,screen,fireEvent} from '@testing-library/react';
 import AIGuide from '../../src/components/lab/AIGuide';
-import {connectOpenRouter} from '../../src/components/lab/openRouterAI';
+jest.mock('@/i18n',()=>({t:(key:string)=>key}));
 jest.mock('react-i18next',()=>({useTranslation:()=>({t:(key:string)=>key})}));
-jest.mock('../../src/components/common/Modal',()=>({__esModule:true,default:({isOpen,children,onClose}:any)=>isOpen?<section role='dialog'><button onClick={onClose}>Close</button>{children}</section>:null}));
-jest.mock('../../src/components/lab/MacAISetup',()=>({__esModule:true,default:()=> <button>Download helper</button>}));
-jest.mock('../../src/components/lab/openRouterAI',()=>({connectOpenRouter:jest.fn(),openRouterAccount:()=>undefined,subscribeOpenRouter:()=>()=>{}}));
-test('the home guide connects a personal account before opening a report, without a helper',async()=>{
- (connectOpenRouter as jest.Mock).mockResolvedValue({});render(<AIGuide/>);fireEvent.click(screen.getByText('AI tools'));
- expect(screen.getByText('Free cloud AI')).toBeVisible();expect(screen.queryByRole('button',{name:'Download helper'})).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'Sign in and connect'}));await screen.findByText('Free cloud AI is connected.');
- expect(connectOpenRouter).toHaveBeenCalledTimes(1);
+jest.mock('../../src/components/common/Modal',()=>({__esModule:true,default:({isOpen,children}:any)=>isOpen?<section role='dialog'>{children}</section>:null}));
+beforeEach(()=>{localStorage.clear();sessionStorage.clear();});
+test('the home page shows the numbered steps where no small window is available',()=>{
+  render(<AIGuide/>);fireEvent.click(screen.getByText('AI tools'));
+  expect(screen.getByRole('button',{name:'Go to Google'})).toBeVisible();expect(screen.getByLabelText('Gemini key')).toBeVisible();
+  expect(screen.queryByText('Open the step-by-step window')).toBeNull();
 });
-test('closing or canceling sign-in leaves the guide usable and ignores a late response',async()=>{
- let finish:((value:any)=>void)|undefined,signal:AbortSignal|undefined;
- (connectOpenRouter as jest.Mock).mockImplementation((value:AbortSignal)=>{signal=value;return new Promise(resolve=>{finish=resolve;});});
- render(<AIGuide/>);fireEvent.click(screen.getByText('AI tools'));fireEvent.click(screen.getByRole('button',{name:'Sign in and connect'}));
- fireEvent.click(screen.getByRole('button',{name:'Cancel connection'}));expect(signal?.aborted).toBe(true);finish?.({});
- await waitFor(()=>expect(screen.getByText('AI sign-in canceled.')).toBeVisible());expect(screen.queryByText('Free cloud AI is connected.')).toBeNull();
- fireEvent.click(screen.getByRole('button',{name:'Close'}));expect(screen.queryByRole('dialog')).toBeNull();
+test('a remembered key can be removed from here',()=>{
+  localStorage.setItem('aztex-gemini-key','a-test-value-that-is-no-key');render(<AIGuide/>);fireEvent.click(screen.getByText('AI tools'));
+  expect(screen.getByText('Gemini is connected.')).toBeVisible();act(()=>{fireEvent.click(screen.getByRole('button',{name:'Remove the Gemini key'}));});
+  expect(localStorage.getItem('aztex-gemini-key')).toBeNull();expect(screen.getByLabelText('Gemini key')).toBeVisible();
 });

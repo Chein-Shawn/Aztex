@@ -44,20 +44,19 @@ async function drawPdf(content:ArrayBuffer):Promise<HTMLCanvasElement> {
 }
 const describe=(bytes:number)=>bytes<1048576?`${Math.max(1,Math.round(bytes/1024))} KB`:`${(bytes/1048576).toFixed(1)} MB`;
 
-export const imageHover:Extension=hoverTooltip(async(view,pos)=>{
-  const image=imageAt(view.state,pos);if(!image)return null;
-  const candidates=imageCandidates(image.path,currentEditorPath(view.state),view.state.doc.toString());
-  let file:Awaited<ReturnType<typeof fileStoreService.getFileByPath>>|undefined;
-  for(const path of candidates){const match=await fileStoreService.getFileByPath(path);if(match&&!match.isDeleted){file=match;break;}}
+type StoredFile=NonNullable<Awaited<ReturnType<typeof fileStoreService.getFileByPath>>>;
+export const canPreview=(name:string)=>/\.(png|jpe?g|gif|webp|svg|pdf)$/i.test(name);
+/** Draws a stored picture or PDF figure, or says why it cannot be shown. */
+export async function drawPreview(file:StoredFile|undefined,name:string):Promise<{dom:HTMLElement;destroy():void}> {
   const dom=document.createElement('div'),caption=document.createElement('div');dom.className='az-image-hover';caption.className='az-image-hover-caption';
   let url:string|undefined;
   const content=file?.content,ending=file?.name.split('.').pop()?.toLowerCase()||'';
-  if(!file)caption.textContent=t('{{name}} is not in this report. Upload it or check the file name.',{name:image.path});
+  if(!file)caption.textContent=t('{{name}} is not in this report. Upload it or check the file name.',{name});
   else if(!content||typeof content!=='string'&&!content.byteLength)caption.textContent=t('{{name}} is still downloading.',{name:file.name});
   else {
     const bytes=typeof content==='string'?new TextEncoder().encode(content).buffer as ArrayBuffer:content as ArrayBuffer;
     caption.textContent=`${file.name} · ${describe(bytes.byteLength)}`;
-    const unavailable=()=>{caption.textContent=t('{{name}} cannot be previewed here. It can still appear in the PDF.',{name:file!.name});};
+    const unavailable=()=>{caption.textContent=t('{{name}} cannot be previewed here. It can still appear in the PDF.',{name:file.name});};
     if(ending==='pdf'){try{dom.append(await drawPdf(bytes));}catch{unavailable();}}
     else if(TYPES[ending]){
       // An <img> never runs scripts, which matters for SVG files from others.
@@ -66,5 +65,13 @@ export const imageHover:Extension=hoverTooltip(async(view,pos)=>{
     }else unavailable();
   }
   dom.append(caption);
-  return {pos:image.from,end:image.to,above:true,create:()=>({dom,destroy(){if(url)URL.revokeObjectURL(url);}})};
+  return {dom,destroy(){if(url)URL.revokeObjectURL(url);}};
+}
+
+export const imageHover:Extension=hoverTooltip(async(view,pos)=>{
+  const image=imageAt(view.state,pos);if(!image)return null;
+  let file:StoredFile|undefined;
+  for(const path of imageCandidates(image.path,currentEditorPath(view.state),view.state.doc.toString())){const match=await fileStoreService.getFileByPath(path);if(match&&!match.isDeleted){file=match;break;}}
+  const preview=await drawPreview(file,image.path);
+  return {pos:image.from,end:image.to,above:true,create:()=>preview};
 },{hoverTime:250});

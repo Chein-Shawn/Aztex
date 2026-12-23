@@ -18,4 +18,4 @@ Node 24.13.1+, Corepack/pnpm. `pnpm install --frozen-lockfile`, then `node scrip
 
 The superconductivity report template uses placeholder authors/group/date. The original red-covered cover photo is retained and image metadata removed; two identifying group-label photos are replaced. Fonts include their licenses. The original user report is not changed.
 
-The optional `local-ai/` helper uses the official Codex CLI with the user's ChatGPT login, requires a temporary pairing token, and returns proposals for review. It rejects API-key accounts. Other personal-provider paths and device limits are documented in local-ai/README.md and docs/PROGRESS.md.
+AI help calls Google Gemini straight from the browser with the reader's own free key. The key stays in that browser and never reaches Aztex, Git or a report. Chrome's built-in model and OpenRouter are alternatives. Every change is reviewed before it is applied.

@@ -28,6 +28,7 @@ import {
 	UploadIcon,
 } from '../common/Icons';
 import DropdownMenu from '../common/DropdownMenu';
+import { useFilePreview } from './FilePreview';
 
 interface FileTreeItemProps {
 	node: FileNode;
@@ -140,6 +141,7 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 	const hasDocument = !!node.documentId;
 	const isDragOver = dragOverTarget === node.id;
 	const isRenaming = renamingFileId === node.id;
+	const preview = useFilePreview(node, isRenaming || activeMenu !== null);
 
 	const hasCompatibleViewer = (node: FileNode): boolean => {
 		if (node.type !== 'file') return false;
@@ -181,6 +183,7 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 			style={{ marginLeft: '1rem' }}
 			draggable={!isRenaming && enableInternalDragDrop}
 			onDragStart={(e) => {
+				preview.hide();
 				if (isRenaming) {
 					e.preventDefault();
 					return;
@@ -190,6 +193,14 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 			}}
 		>
 			<div
+				ref={preview.row}
+				{...preview.events}
+				onContextMenu={(e) => {
+					if (isRenaming) return;
+					e.preventDefault();
+					e.stopPropagation();
+					onSetActiveMenu(node.id);
+				}}
 				className={`file-node ${selectedFileId === node.id ? 'selected' : ''}
                     ${isDragOver && node.type === 'directory' ? 'drag-over' : ''}
                     ${hasViewer ? 'has-viewer' : ''}`}
@@ -565,6 +576,8 @@ const FileTreeItem: React.FC<FileTreeItemProps> = ({
 					</div>
 				</div>
 			</div>
+
+			{preview.element}
 
 			{node.type === 'directory' && isExpanded && (
 				<div

@@ -2,7 +2,6 @@ import {startOpenMeasurement} from './performance';
 import {createLocalWorkspace} from './localWorkspace';
 import {isLocalWorkspace} from './localWorkspaceIndex';
 import StartReport from './StartReport';
-import {consumeLocalAIPair} from './localAIConnection';
 import {activeReportDraft} from './reportDraft';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -31,7 +30,6 @@ export default function CloudEntry() {
   const localFlow=useRef(false);
   useEffect(()=>{
     if(started.current)return;started.current=true;
-    consumeLocalAIPair();
     void (async()=>{
       await i18next.changeLanguage(localStorage.getItem('vocaldive-language')||'zh-Hant');
       const join=location.hash.match(/^#report:([\w.-]+\/[\w.-]+)$/)?.[1];

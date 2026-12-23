@@ -21,6 +21,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { useProperties } from '@/hooks/useProperties';
 import { BibliographyProvider } from '@/contexts/BibliographyContext';
 import { useEditorView } from '@/hooks/editor/useEditorView';
+import EditorContextMenu from '@/components/editor/EditorContextMenu';
 import { useCollab } from '@/hooks/useCollab';
 import BibliographyToggleButton from '@/components/bibliography/BibliographyToggleButton';
 import BibliographyPanel from '@/components/bibliography/BibliographyPanel';
@@ -824,6 +825,15 @@ const BibtexCollaborativeViewer: React.FC<CollaborativeViewerProps> = ({
 												? 'none'
 												: 'block',
 									}}
+								/>
+								<EditorContextMenu
+									container={editorRef}
+									viewRef={viewRef}
+									projectId={docUrl.replace(/^yjs:/, '')}
+									path={
+										currentView === 'original' ? fileInfo.filePath : undefined
+									}
+									comments={false}
 								/>
 
 								{currentView === 'processed' && viewMode === 'table' && (

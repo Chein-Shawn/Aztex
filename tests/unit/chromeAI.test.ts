@@ -50,17 +50,18 @@ test('retries once when every block was refused, and keeps the reasons if it sti
   expect(failed.rejected).toHaveLength(2);
 });
 
-test('drops the least relevant files to stay inside the input quota, and always frees the session',async()=>{
+test('shortens the source until it fits the input quota, and always frees the session',async()=>{
   let destroyed=false,sent='';
   install({availability:async()=>'available',create:async()=>({
-    inputQuota:100,
-    measureInputUsage:async(text:string)=>text.includes('Appendix')?90:50,
+    inputQuota:10000,
+    measureInputUsage:async(text:string)=>text.length,
     prompt:async(text:string)=>{sent=text;return 'no change';},
     destroy:()=>{destroyed=true;},
   })});
-  await chromeAIRepair({files:[main,extra],log:'! error in main.tex'});
-  expect(sent).toContain('main.tex');
-  expect(sent).not.toContain('Appendix');
+  await chromeAIRepair({files:[main,{path:'long.tex',content:'Appendix text\n'.repeat(4000)}],log:'! error in main.tex'});
+  expect(sent).toContain('FILE main.tex');
+  expect(sent.length).toBeLessThanOrEqual(7000);
+  expect(sent).toContain('not shown');
   expect(destroyed).toBe(true);
 });
 
