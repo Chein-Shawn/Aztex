@@ -45,8 +45,7 @@ async function measure(run){
     const opened=Date.now();await send('Page.navigate',{url:base});
     const usable=await until("document.querySelectorAll('.az-template').length>0",60000);
     const homeBytes=bytes;
-    await run_(`document.querySelectorAll('.az-template')[${Number(index)}].click()`);await sleep(100);
-    const chose=Date.now();await run_("document.querySelector('.az-start-footer .az-primary').click()");
+        const chose=Date.now();await run_(`document.querySelectorAll('.az-paper .az-primary')[${Number(index)}].click()`);
     const editable=await until("Boolean(document.documentElement.dataset.azEditableMs)",120000);
     const editorBytes=bytes;
     // The first PDF is counted once a page is actually painted, not when TeX exits.

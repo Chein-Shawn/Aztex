@@ -756,5 +756,8 @@
   "When you ask for an AI fix, the part of the source around the error and the compiler log go to the AI service you connected. Images, PDFs and fonts are not sent. Google may use content from its free tier to improve its products.": "請 AI 修正時，錯誤附近的原始碼和編譯紀錄會送到你連接的 AI 服務。圖片、PDF 和字型不會送出。Google 可能使用免費版的內容改進產品。",
   "Go to where they are writing": "跳到對方正在編輯的位置",
   "{{file}} line {{line}}": "{{file}} 第 {{line}} 行",
-  "Collaborator": "協作者"
+  "Collaborator": "協作者",
+  "Start editing": "開始編輯",
+  "Start with {{name}}": "使用「{{name}}」開始",
+  "Double-click to start": "按兩下立即開始"
 }

@@ -184,3 +184,13 @@
 .cm-line.az-jump-flash{outline:2px solid #ffc107;outline-offset:-1px;border-radius:4px;background:#ffeb3b40;animation:az-jump-flash 2s ease-out}
 @keyframes az-jump-flash{0%{background:#ffeb3bb0}60%{outline-color:#ffc107}100%{outline-color:#ffc10700;background:#ffeb3b00}}
 @media (prefers-reduced-motion:reduce){.cm-line.az-jump-flash{animation:none}}
+
+/* Editor buttons share the home page's look: a lower edge that gives way. */
+#root .az-editor-shell :is(.header-right,.lab-cloud-status) :is(button,.button):not(.icon-only):not(:disabled){border-radius:8px;transition:transform .09s,box-shadow .09s,background-color .15s}
+#root .az-editor-shell :is(.header-right,.lab-cloud-status) :is(.button,.az-button):not(.icon-only):not(:disabled):active{transform:translateY(1px)}
+#root .az-editor-shell .compile-button{min-height:34px;padding:6px 14px;font:600 13.5px/1.3 system-ui,sans-serif;background:var(--lab-teal);color:#fff}
+#root .az-editor-shell .compile-button:hover:not(:disabled){background:#12755f}
+#root .az-editor-shell .compile-button svg{width:15px;height:15px}
+#root .az-editor-shell .lab-cloud-status .az-button.az-primary{background:var(--lab-teal);border-color:var(--lab-teal);color:#fff}
+@media(prefers-reduced-motion:reduce){#root .az-editor-shell :is(button,.button){transition:none}}
+#root .az-editor-shell :has(>.compile-button),#root .az-editor-shell .header-compile-button{align-items:center}

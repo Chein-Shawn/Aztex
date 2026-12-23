@@ -1,22 +1,50 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {templates,filesFromUpload,saveReportDraft,type DraftFile} from './reportDraft';
 import {WorkspaceIcon} from './WorkspaceChrome';
+import type {PaperScene} from './paperScene';
+const asset=(path:string)=>`${__BASE_PATH__}/templates/${path}`;
+// A page that moves is an extra: skip it for people who asked for less motion or less data.
+const plain=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||Boolean((navigator as {connection?:{saveData?:boolean}}).connection?.saveData);
 export default function StartReport({onPrepared,compact=false}:{onPrepared:()=>void|Promise<void>;compact?:boolean}){
-  const {t}=useTranslation(),[selected,setSelected]=useState('article'),[files,setFiles]=useState<DraftFile[]>(),[name,setName]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  async function upload(list:FileList|null){if(!list)return;setBusy(true);setError('');try{setFiles(await filesFromUpload([...list]));setSelected('upload');setName(list[0].name.replace(/\.(zip|tex)$/i,''));}catch(e){setError((e as Error).message);}finally{setBusy(false);}}
-  async function begin(){setBusy(true);setError('');try{await saveReportDraft({name:name.trim()||t(templates.find(item=>item.id===selected)?.name||'Untitled report'),...(selected==='upload'?{files}:{template:selected})});await onPrepared();setBusy(false);}catch(e){setError((e as Error).message);setBusy(false);}}
-  return <section className={`az-start-report ${compact?'is-compact':''}`}>
-    {!compact&&<><p className='az-eyebrow'>Aztex</p><h1>{t('Open a LaTeX report')}</h1><p className='az-start-description'>{t('Upload your files or choose a template. Start editing without signing in.')}</p></>}
-    <label className='az-upload-zone' onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void upload(e.dataTransfer.files);}}>
-      <WorkspaceIcon name='plus'/><strong>{t('Upload LaTeX files or ZIP')}</strong><span>{files?t('{{count}} files selected',{count:files.length}):t('Choose files, or drag them here. Up to 100 MiB.')}</span><input type='file' multiple aria-label={t('Upload LaTeX files or ZIP')} onChange={e=>void upload(e.target.files)} disabled={busy}/>
+  const {t}=useTranslation(),[starting,setStarting]=useState(''),[error,setError]=useState(''),[lifted,setLifted]=useState(-1),[live,setLive]=useState(false);
+  const canvas=useRef<HTMLCanvasElement>(null),slots=useRef<(HTMLElement|null)[]>([]),scene=useRef<PaperScene|undefined>(undefined),busy=Boolean(starting);
+  useEffect(()=>{
+    const target=canvas.current;if(compact||!target||typeof matchMedia!=='function'||plain())return;
+    let closed=false;const lost=()=>{setLive(false);scene.current?.dispose();scene.current=undefined;};
+    const start=()=>void import('./paperScene').then(({mountPapers})=>closed?undefined:mountPapers(target,templates.map((item,index)=>({slot:slots.current[index]!,page:asset(`previews/${item.id}.jpg`),source:asset(`entries/${item.id}.tex`)})),()=>{if(!closed)setLive(true);}))
+      .then(ready=>{if(closed)ready?.dispose();else scene.current=ready;}).catch(()=>{if(!closed)setLive(false);});
+    const timer=setTimeout(start,250);target.addEventListener('papers-lost',lost);
+    return()=>{closed=true;clearTimeout(timer);target.removeEventListener('papers-lost',lost);scene.current?.dispose();scene.current=undefined;};
+  },[compact]);
+  const lift=(index:number,on:boolean)=>{setLifted(old=>on?index:old===index?-1:old);scene.current?.lift(index,on);};
+  async function begin(id:string,name:string,files?:DraftFile[]){
+    setStarting(id);setError('');
+    try{await saveReportDraft({name,...(files?{files}:{template:id})});await onPrepared();}
+    catch(e){setError((e as Error).message);}finally{setStarting('');}
+  }
+  async function upload(list:FileList|null){
+    if(!list?.length||busy)return;setStarting('upload');setError('');
+    try{const files=await filesFromUpload([...list]);await begin('upload',list[0].name.replace(/\.(zip|tex)$/i,'').slice(0,100)||t('Untitled report'),files);}
+    catch(e){setError((e as Error).message);setStarting('');}
+  }
+  const open=(index:number)=>{if(busy)return;scene.current?.pick(index);void begin(templates[index].id,t(templates[index].name));};
+  return <section className={`az-start-report ${compact?'is-compact':'az-desk'}`}>
+    {!compact&&<header className='az-desk-head'><h1>{t('Open a LaTeX report')}</h1><p>{t('Upload your files or choose a template. Start editing without signing in.')}</p></header>}
+    <div className={`az-papers ${live?'is-live':''}`}>
+      {!compact&&<canvas ref={canvas} aria-hidden='true'/>}
+      {templates.map((item,index)=><div className={`az-paper ${lifted===index?'is-lifted':''}`} key={item.id} onPointerEnter={()=>lift(index,true)} onPointerLeave={()=>lift(index,false)}>
+        <button type='button' className='az-template' aria-label={t('Start with {{name}}',{name:t(item.name)})} title={t('Double-click to start')} disabled={busy} onDoubleClick={()=>open(index)} onKeyDown={event=>{if(event.key==='Enter'){event.preventDefault();open(index);}}} onFocus={()=>lift(index,true)} onBlur={()=>lift(index,false)}>
+          <span className='az-sheet' ref={node=>{slots.current[index]=node;}}><img src={asset(`previews/${item.id}.jpg`)} alt='' draggable={false}/></span>
+        </button>
+        <h2>{t(item.name)}</h2><p>{t(item.description)}</p>
+        <div className='az-paper-actions'><button type='button' className='az-button az-primary' disabled={busy} onClick={()=>open(index)}>{starting===item.id&&<span className='az-spinner'/>}{t('Start editing')}</button><a className='az-button az-quiet' href={asset(`previews/${item.id}.pdf`)} target='_blank' rel='noreferrer'>{t('Preview PDF')}</a></div>
+      </div>)}
+    </div>
+    <label className='az-drop' onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void upload(e.dataTransfer.files);}}>
+      {starting==='upload'?<span className='az-spinner'/>:<WorkspaceIcon name='plus'/>}<strong>{t('Upload LaTeX files or ZIP')}</strong><span>{t('Choose files, or drag them here. Up to 100 MiB.')}</span><input type='file' multiple aria-label={t('Upload LaTeX files or ZIP')} onChange={e=>void upload(e.target.files)} disabled={busy}/>
     </label>
-    <div className='az-template-heading'><h2>{t('Templates')}</h2><span>{t('Editable examples')}</span></div>
-    <div className='az-template-grid'>{templates.map((item,index)=><div className='az-template-card' key={item.id}><button type='button' key={item.id} className={`az-template ${selected===item.id?'is-selected':''}`} aria-pressed={selected===item.id} onClick={()=>{setSelected(item.id);setFiles(undefined);setName(t(item.name));}} disabled={busy}>
-      <span className={`az-paper-preview az-paper-${index}`}><span/><b>{t(item.name)}</b><i/><i/><i/><em>∫ f(x) dx</em><i/><i/></span><strong>{t(item.name)}</strong><span>{t(item.description)}</span><small>{t(item.tag)}</small>
-    </button><a className='az-template-preview-link' href={`${__BASE_PATH__}/templates/previews/${item.id}.pdf`} target='_blank' rel='noreferrer'>{t('Preview PDF')} ↗</a></div>)}</div>
-    <div className='az-start-footer'><label className='az-field'>{t('Report name')}<input value={name} onChange={e=>setName(e.target.value)} placeholder={t(templates.find(item=>item.id===selected)?.name||'Untitled report')} maxLength={100}/></label><button type='button' className='az-button az-primary' disabled={busy} onClick={()=>void begin()}>{busy?<span className='az-spinner'/>:<WorkspaceIcon name='arrow'/>}{t('Continue with this report')}</button></div>
     {error&&<p className='az-error' role='alert'>{t(error)}</p>}
-    <p className='az-fine-print'>{t('Files stay on this device. Connect GitHub when you want backup or collaboration.')}</p>
+    <p className='az-desk-note'>{t('Files stay on this device. Connect GitHub when you want backup or collaboration.')}</p>
   </section>;
 }

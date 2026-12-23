@@ -47,15 +47,15 @@ test('return parameters cannot open an unauthorized report',async()=>{
 test('failed initial opening retries the already created repository without creating a duplicate',async()=>{
   (createReportRepository as jest.Mock).mockResolvedValue(repo);(openCloudProject as jest.Mock).mockRejectedValueOnce(new Error('Network interrupted')).mockResolvedValue({id:'id'});
   render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByText('report');
-  fireEvent.click(screen.getByText('New report'));fireEvent.change(screen.getByPlaceholderText('Article'),{target:{value:'Physics'}});
-  fireEvent.click(screen.getByText('Continue with this report'));await screen.findByRole('alert');
+  fireEvent.click(screen.getByText('New report'));
+  fireEvent.click(screen.getAllByText('Start editing')[0]);await screen.findByRole('alert');
   fireEvent.click(screen.getByText('Open created report'));await waitFor(()=>expect(openCloudProject).toHaveBeenCalledTimes(2));
   expect(createReportRepository).toHaveBeenCalledTimes(1);
 });
 test('missing app permission leaves existing projects usable and disables creation honestly',async()=>{
   (repositoryCapabilities as jest.Mock).mockResolvedValue({canCreate:false,owner:'owner'});
   render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByText('report');fireEvent.click(screen.getByText('New report'));
-  fireEvent.click(screen.getByText('Continue with this report'));
+  fireEvent.click(screen.getAllByText('Start editing')[0]);
   expect(await screen.findByText('Create private report')).toBeDisabled();expect(screen.getByText('Use an existing project')).toBeEnabled();
 });
 test('a report chosen before sign-in creates and opens that same draft on return',async()=>{
