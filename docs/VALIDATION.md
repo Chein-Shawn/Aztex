@@ -1,5 +1,18 @@
 # Validation status
 
+## 2026-12-24：第二輪（`4a1fec5`）
+
+| 範圍 | 結果 |
+|---|---|
+| 自動測試 | 型別檢查通過；1,801 項前端測試通過、16 項沿用上游略過；29 項 worker 測試通過；正式建置通過 |
+| 雙擊 PDF 跳轉 | 29 頁報告抽測 392 處全部落在正確的行（修正前 0 處） |
+| 即時預覽 | 引擎：6 份報告各連續改 100 次無失敗，排版結果與完整編譯逐位元組相同。瀏覽器：26 頁報告 0.8–1.0 秒，一頁文章 0.3 秒 |
+| 改字後再編譯 | 正式站的文章與物理報告範本通過；本機四份範本、上傳的報告、LuaLaTeX 報告通過 |
+| 錯誤清單 | 21 份故意弄壞的報告，每個問題的檔案與行號都有測試 |
+| 介面 | 六個主題的文字對比至少 4.5:1（自動測試）；Chrome 檢查首頁、編輯器、關於、開啟與等待畫面，1280 與 390 px |
+
+GitHub 流程（中斷、接手、重試、取消、分享）使用模擬的 GitHub 驗證。以下**尚未驗證**：Safari、Firefox、實體手機、真實 Gemini 金鑰的引用修正、第二個 GitHub 帳戶的編輯連結與 `@` 通知、真實 GitHub 上的中斷與接手。
+
 ## 2026-12-20: published HTTP-cache backup correction 39e91e0
 
 The actual GitHub ref response permits 60-second private caching. A new regression combines the production GitHub client with a cache-preserving synthetic transport: it failed with GitHub 422 before the correction and completed initial backup after `cache: no-store` was added. Two additional regressions cover non-fast-forward retry with a temporarily stale ref and preserving unrelated validation failures. The read-only example-repository diagnostic found no report checkpoint and no remaining initialization lock. No default-branch report files were modified by the diagnostic.

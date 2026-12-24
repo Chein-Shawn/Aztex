@@ -21,7 +21,11 @@
 .az-opening-with-clip{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);align-items:center;gap:32px;padding:8px 6px}
 .az-first-pdf{display:flex;flex-direction:column;gap:18px;max-width:600px;margin:auto;padding:28px;color:var(--az-ink);font:14px/1.6 system-ui,sans-serif}
 .az-first-pdf [role=status]{display:flex;flex-direction:column}.az-first-pdf [role=status] strong{font-size:17px}.az-first-pdf [role=status] span{color:var(--az-muted)}.az-first-pdf>progress{height:6px;margin:0}
+/* Visitors do not load the editor's dialog sizes, so these two bring their own. */
+.ui-panel[data-role=modal][data-size]:has(.az-about),.ui-panel[data-role=modal][data-size]:has(.az-opening-with-clip){width:min(1160px,calc(100vw - 24px));max-width:none;height:auto}
+.ui-panel[data-role=modal][data-size]:has(.az-opening-with-clip){width:min(900px,calc(100vw - 24px))}
 .az-about{font:15px/1.65 system-ui,sans-serif;color:var(--az-ink)}
+.az-about a{color:var(--az-accent)}
 .az-about h2{font-size:20px;line-height:1.35;letter-spacing:-.01em;margin:40px 0 14px;color:var(--az-ink)}
 .az-about .az-about-intro h2{font-size:clamp(26px,3.4vw,38px);line-height:1.2;letter-spacing:-.03em;margin:4px 0 10px}
 .az-about-intro>p{max-width:640px;margin:0;color:var(--az-muted)}
