@@ -17,7 +17,7 @@ import {OpeningCancelled,ReportSetupError,waitForLocalStorage,type ReportProgres
 import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
 import {threeWayMerge,computeReplacementChange} from '../../utils/textDiffUtils';
 import {restorePreview,savePreview} from './previewBackup';
-import {isReportPath,projectId,remoteChanges,assertReviewFresh,type Tree} from './gitProtocol';
+import {isReportPath,isStateName,projectId,remoteChanges,assertReviewFresh,type Tree} from './gitProtocol';
 
 interface Repo{id:number;full_name:string;name?:string;description?:string|null;default_branch:string;private:boolean;permissions?:{push?:boolean;admin?:boolean};}
 interface Entry extends CloudFile{sourceHash:string;}
@@ -154,7 +154,7 @@ export class PeerReport{
     if(!tree[MANIFEST])return;
     const manifest=JSON.parse(new TextDecoder().decode(await this.blob(tree[MANIFEST]))) as Manifest;
     if(manifest.schema!==2||!Array.isArray(manifest.files)||manifest.files.length>500||!manifest.states||manifest.files.some(f=>!isReportPath(f.path)||!/^([a-f0-9]{40}|[a-f0-9]{64})$/.test(f.sha)))throw new Error('Unsupported or invalid Aztex project manifest.');
-    if(Object.keys(manifest.states).some(name=>!/^yjs_(metadata|[0-9a-f-]{36})$/.test(name)))throw new Error('Invalid report recovery document.');
+    if(Object.keys(manifest.states).some(name=>!isStateName(name)))throw new Error('Invalid report recovery document.');
     return manifest;
   }
   async hydrate(manifest:Manifest){

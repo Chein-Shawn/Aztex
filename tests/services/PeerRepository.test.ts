@@ -72,6 +72,21 @@ test('browser restores linked text and writes source plus Yjs recovery in one no
   const manifest=JSON.parse(new TextDecoder().decode(blobs.get(tree['.vocaldive/project.json'])));expect(manifest.states[`yjs_${docId}`]).toBeTruthy();
   expect((github as jest.Mock).mock.calls.find(c=>c[2]==='PATCH')?.[1].force).toBe(false);
 });
+test('a report with a file made in the editor under a short id opens again',async()=>{
+  const shortId='g0ltwugkfwu',tree=trees.get(commits.get(branch)!.tree)!,manifest=JSON.parse(new TextDecoder().decode(blobs.get(tree['.vocaldive/project.json'])));
+  const added=new Y.Doc();added.getText('codemirror').insert(0,'@article{new}');const source=encode('@article{new}'),sha=blob(source);
+  manifest.states[`yjs_${shortId}`]=blob(Y.encodeStateAsUpdate(added));added.destroy();
+  const entry={path:'new.bib',sha,sourceHash:await digest(source),documentId:shortId,size:source.length,lastModified:1};manifest.files.push(entry);
+  const metadata=new Y.Doc();Y.applyUpdate(metadata,blobs.get(manifest.states.yjs_metadata)!);metadata.getMap('cloudFiles').set('new.bib',entry);
+  manifest.states.yjs_metadata=blob(Y.encodeStateAsUpdate(metadata));metadata.destroy();
+  branch=commit({...tree,'new.bib':sha,'.vocaldive/project.json':blob(encode(JSON.stringify(manifest)))});
+  await openPeerProject(repo.full_name);expect(await peerReport(id).text('new.bib')).toBe('@article{new}');
+});
+test('recovery names that could leave the state folder are still refused',async()=>{
+  const tree=trees.get(commits.get(branch)!.tree)!,manifest=JSON.parse(new TextDecoder().decode(blobs.get(tree['.vocaldive/project.json'])));
+  manifest.states['yjs_../../main']=manifest.states.yjs_metadata;branch=commit({...tree,'.vocaldive/project.json':blob(encode(JSON.stringify(manifest)))});
+  await expect(openPeerProject(repo.full_name)).rejects.toThrow('Invalid report recovery document.');
+});
 test('external Git changes pause backup and review protects concurrent shared edits',async()=>{
   await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();
   mockDocs.get(`yjs_${docId}`)!.getText('codemirror').insert(0,'local ');

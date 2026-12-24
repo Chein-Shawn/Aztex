@@ -314,7 +314,7 @@ export const FileTreeProvider: React.FC<FileTreeProviderProps> = ({
 							createdDocId = d.documents[docIndex].id;
 						} else {
 							if (!d.documents) d.documents = [];
-							const newDocId = Math.random().toString(36).substring(2, 15);
+							const newDocId = crypto.randomUUID();
 							d.documents.push({
 								id: newDocId,
 								name: file.path,

@@ -7,6 +7,7 @@ import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
 import type {FileNode} from '../../types/files';
 import {seedDraft,saveReportDraft,type ReportDraft} from './reportDraft';
 import {rememberWorkspace} from './localWorkspaceIndex';
+import {isStateName} from './gitProtocol';
 import {waitForLocalStorage,type ReportProgressListener} from './reportProgress';
 import {ensureTemplateAssets,templateKey} from './templateAssets';
 export interface WorkspaceSnapshot {files:FileNode[];states:Record<string,Uint8Array>;}
@@ -57,7 +58,7 @@ export async function snapshotWorkspace(id:string):Promise<WorkspaceSnapshot>{
 export async function restoreWorkspaceSnapshot(id:string,snapshot:WorkspaceSnapshot,onProgress?:ReportProgressListener){
   await fileStoreService.initialize(`yjs:${id}`);
   for(const [name,bytes]of Object.entries(snapshot.states)){
-    if(!/^yjs_(metadata|[0-9a-f-]{36})$/.test(name))throw new Error('Invalid local recovery document.');
+    if(!isStateName(name))throw new Error('Invalid local recovery document.');
     await persistedDoc(id,name,doc=>{Y.applyUpdate(doc,bytes);});
   }
   let completed=0;
