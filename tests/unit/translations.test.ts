@@ -14,3 +14,8 @@ test('the language list counts the text Aztex added and calls nothing experiment
   const {languages}=JSON.parse(readFileSync('translations/locales.config.json','utf8'));
   expect(languages.find((item:any)=>item.code==='zh-Hant').coverage).toBe(100);expect(JSON.stringify(languages)).not.toMatch(/實驗|实验/);
 });
+test('no translation shows a bare {name}',()=>{
+  // LaTeX such as \end{document} and the {date} that commit messages explain are meant literally.
+  const bare=(text:string)=>[...text.matchAll(/(?<![\w{]){(\w+)}(?!})/g)].map(match=>match[1]).filter(name=>!['date','time'].includes(name));
+  for(const file of ['en','zh-Hant','zh-CN','lab-zh-Hant','lab-zh-Hans'])expect(Object.entries(read(file)).filter(([,value])=>bare(value).length).map(([key])=>key)).toEqual([]);
+});

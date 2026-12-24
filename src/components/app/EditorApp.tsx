@@ -36,7 +36,6 @@ import {
 } from '../../services/FileStoreService';
 import { storageSyncService } from '../../services/StorageSyncService';
 import { typesetterRegistryService } from '../../services/TypesetterRegistryService';
-import { popoutViewerService } from '../../services/PopoutViewerService';
 import type { DocumentList } from '../../types/documents';
 import type { QueuedCompileRequest } from '../../types/compilation';
 import type { YjsDocUrl } from '../../types/yjs';
@@ -396,21 +395,15 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 	};
 
 	const handleExpandLatexOutput = () => {
-		if (!popoutViewerService.isWindowOpen()) {
-			document.dispatchEvent(new CustomEvent('expand-latex-output'));
-		}
+		document.dispatchEvent(new CustomEvent('expand-latex-output'));
 	};
 
 	const handleExpandTypstOutput = () => {
-		if (!popoutViewerService.isWindowOpen()) {
-			document.dispatchEvent(new CustomEvent('expand-typst-output'));
-		}
+		document.dispatchEvent(new CustomEvent('expand-typst-output'));
 	};
 
 	const handleExpandExternalOutput = () => {
-		if (!popoutViewerService.isWindowOpen()) {
-			document.dispatchEvent(new CustomEvent('expand-external-output'));
-		}
+		document.dispatchEvent(new CustomEvent('expand-external-output'));
 	};
 
 	// Holds a queued `trigger-compile` request that arrived mid-compile, so it

@@ -600,7 +600,7 @@
   "draw.io diagram editor": "draw.io 圖表編輯器",
   "macOS may require approval in System Settings → Privacy & Security. Review the download before allowing it. Aztex does not disable system security settings.": "macOS 可能要求你到「系統設定 → 隱私權與安全性」允許開啟。請先檢視下載內容；Aztex 不會關閉系統安全設定。",
   "not downloaded": "尚未下載",
-  "{typesetter} Engine:": "{typesetter} 編譯器：",
+  "{typesetter} Engine:": "{{typesetter}} 編譯器：",
   "{{command}} comes from the {{pkg}} package. Add {{directive}}.": "{{command}} 由 {{pkg}} 套件提供，加上 {{directive}} 即可。",
   "{{count}} changed sections": "{{count}} 處修改",
   "{{count}} collaborators connected": "已連接 {{count}} 個協作瀏覽器",
@@ -975,5 +975,17 @@
   "The provider changed the pushed file tree. Aztex will not replace the local commit with a different snapshot.": "遠端收到的檔案和你的版本不同，所以 Aztex 保留了本機版本。",
   "Remote did not return the pushed HEAD commit": "遠端沒有確認收到這個版本",
   "Remote branch changed before the push completed. Pull before pushing again.": "上傳完成前遠端有新修改。請先取得，再重新上傳。",
-  "Typst worker failed to load": "Typst 編譯器載入失敗"
+  "Typst worker failed to load": "Typst 編譯器載入失敗",
+  "Preparing live preview": "正在準備即時預覽",
+  "Edits will appear here while you type.": "輸入時，修改會直接顯示在這裡。",
+  "Full compile": "完整編譯",
+  "This is the finished PDF. Edits will appear here while you type.": "這是完整的 PDF。輸入時，修改會直接顯示在這裡。",
+  "Live preview": "即時預覽",
+  "Updating…": "更新中…",
+  "Page and citation numbers are updated by the next full compile. Downloads are always fully compiled.": "頁碼和引用編號會在下次完整編譯時更新。下載的 PDF 一定經過完整編譯。",
+  "Waiting for the text": "內容尚未完整",
+  "The text cannot be typeset as it is now, so the last good page stays on screen.": "目前的內容還無法排版，所以先保留上一個正常的畫面。",
+  "Shows edits in the PDF while you type. Uses more memory.": "輸入時直接在 PDF 顯示修改，會多用一些記憶體。",
+  "Common files, more when needed (30 MB)": "常用檔案，其餘需要時才下載（30 MB）",
+  "Everything at once, for work offline (163 MB)": "一次下載全部，適合離線使用（163 MB）"
 }

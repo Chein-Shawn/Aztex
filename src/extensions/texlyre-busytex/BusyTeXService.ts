@@ -23,14 +23,17 @@ import { findCompileArtifact } from '../../utils/compilerUtils';
 const moduleLog = createNamedLogger('BusyTeXService');
 
 export const BUSYTEX_BUNDLE_URLS: Record<string, string> = {
-	basic: `${__BASE_PATH__}/core/busytex/texlive-basic.js`,
-	recommended: `${__BASE_PATH__}/core/busytex/texlive-recommended.js`,
+	core: `${__BASE_PATH__}/core/busytex/texlive-core.js`,
+	full: `${__BASE_PATH__}/core/busytex/texlive-recommended.js`,
 };
 
 export const BUSYTEX_BUNDLE_LABELS: Record<string, string> = {
-	basic: 'TeX Live Basic (~90 MB)',
-	recommended: 'TeX Live Recommended (~200 MB)',
+	core: 'Common files, more when needed (30 MB)',
+	full: 'Everything at once, for work offline (163 MB)',
 };
+// Choices saved by earlier versions. The large set used to be the only good default.
+export const currentBundle = (id: string) =>
+	BUSYTEX_BUNDLE_URLS[id] ? id : 'core';
 
 const REMOTE_FILES_DIR = `${BUSYTEX_CACHE_DIR}/remote`;
 
@@ -39,7 +42,7 @@ class BusyTeXService {
 	private storeWorkingDirectory = false;
 	private flattenMainDirectory = true;
 	private texliveEndpoint = '';
-	private selectedBundles: string[] = ['recommended'];
+	private selectedBundles: string[] = ['core'];
 
 	setFlattenMainDirectory(flatten: boolean): void {
 		this.flattenMainDirectory = flatten;
@@ -59,8 +62,8 @@ class BusyTeXService {
 	}
 
 	setSelectedBundles(bundles: string[]): void {
-		this.selectedBundles = bundles;
-		const urls = bundles.map((b) => BUSYTEX_BUNDLE_URLS[b]).filter(Boolean);
+		this.selectedBundles = [...new Set(bundles.map(currentBundle))];
+		const urls = this.selectedBundles.map((b) => BUSYTEX_BUNDLE_URLS[b]);
 		busyTeXEngine.setSelectedBundles(urls);
 	}
 
@@ -131,16 +134,7 @@ class BusyTeXService {
 		const cachedMisses = await this.loadCachedMisses();
 		await this.loadCachedRemoteFiles();
 
-		const cleanedNodes = fileNodes
-			.filter((node) => !isTemporaryFile(node.path))
-			.map((node) => {
-				if (node.type !== 'file' || node.content === undefined) return node;
-				const cleaned = stripAnnotations(node.content);
-				const path = this.flattenMainDirectory
-					? this.flattenNodePath(node.path, mainFileName)
-					: node.path.replace(/^\/+/, '');
-				return { ...node, path, content: cleaned };
-			});
+		const cleanedNodes = this.cleanNodes(mainFileName, fileNodes);
 
 		const result = await busyTeXEngine.compile(mainFileName, cleanedNodes, {
 			bibtex: true,
@@ -179,6 +173,45 @@ class BusyTeXService {
 		return result;
 	}
 
+	/** Earlier versions kept up to 260 MB on the device that the small set replaces. */
+	async dropOldData(): Promise<void> {
+		const DONE = 'aztex-tex-data';
+		if (this.selectedBundles[0] !== 'core' || localStorage.getItem(DONE) === 'core') return;
+		try {
+			for (const name of ['texlive-recommended', 'texlive-basic'])
+				await deletePackageCache(`${__BASE_PATH__}/core/busytex/${name}.js`);
+			localStorage.setItem(DONE, 'core');
+		} catch {
+			// Only saves space; try again on another visit.
+		}
+	}
+	private cleanNodes(mainFileName: string, fileNodes: FileNode[]): FileNode[] {
+		return fileNodes
+			.filter((node) => !isTemporaryFile(node.path))
+			.map((node) => {
+				if (node.type !== 'file' || node.content === undefined) return node;
+				const cleaned = stripAnnotations(node.content);
+				const path = this.flattenMainDirectory
+					? this.flattenNodePath(node.path, mainFileName)
+					: node.path.replace(/^\/+/, '');
+				return { ...node, path, content: cleaned };
+			});
+	}
+	/** The files as the engine gets them for a compile, for the live preview. */
+	engineFiles(mainFileName: string, fileNodes: FileNode[]) {
+		return busyTeXEngine.prepareFiles(
+			mainFileName,
+			this.cleanNodes(mainFileName, fileNodes),
+		);
+	}
+	getTexliveEndpoint(): string {
+		return this.texliveEndpoint;
+	}
+	/** Packages downloaded on earlier visits, for an engine that just started. */
+	restoreDownloads(): Promise<void> {
+		return this.loadCachedRemoteFiles();
+	}
+
 	stopCompilation(): void {
 		busyTeXEngine.stopCompilation();
 	}
@@ -214,7 +247,10 @@ class BusyTeXService {
 					: new TextDecoder().decode(
 							new Uint8Array(file.content as ArrayBuffer),
 						);
-			return JSON.parse(text);
+			// Languages once noted as missing can be had now, so ask again.
+			return (JSON.parse(text) as string[]).filter(
+				(key) => !key.endsWith('.ldf'),
+			);
 		} catch {
 			return [];
 		}

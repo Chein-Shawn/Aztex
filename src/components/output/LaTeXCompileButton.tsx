@@ -1,4 +1,5 @@
 import {watchAutoCompile} from '../../services/AutoCompileScheduler';
+import {livePreviewService} from '../../services/LivePreviewService';
 // src/components/output/LaTeXCompileButton.tsx
 import type React from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,7 +29,7 @@ import { fileStoreService } from '../../services/FileStoreService';
 import { latexService } from '../../services/LaTeXService';
 import {compileResultService,type CompileOutcome} from '../../services/CompileResultService';
 import {engineName} from '../../services/AutomaticLaTeXCompiler';
-import { BUSYTEX_BUNDLE_LABELS } from '../../extensions/texlyre-busytex/BusyTeXService';
+import { BUSYTEX_BUNDLE_LABELS, currentBundle } from '../../extensions/texlyre-busytex/BusyTeXService';
 import {
 	ChevronDownIcon,
 	ClearCompileIcon,
@@ -98,6 +99,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	const { getProperty, setProperty, registerProperty, unregisterProperty } =
 		useProperties();
 	const [autoMainFile, setAutoMainFile] = useState<string | undefined>();
+	const [livePreview, setLivePreview] = useState(() => livePreviewService.isEnabled());
 	const [availableTexFiles, setAvailableTexFiles] = useState<string[]>([]);
 	const [isChangingEngine, setIsChangingEngine] = useState(false);
 	const [bundleCacheStatus, setBundleCacheStatus] = useState<
@@ -126,7 +128,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	const settingFormat =
 		(getSetting('latex-default-format')?.value as LaTeXOutputFormat) ?? 'pdf';
 	const settingBundle =
-		(getSetting('latex-busytex-bundles')?.value as string) ?? 'recommended';
+		(getSetting('latex-busytex-bundles')?.value as string) ?? 'core';
 	const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
 	useEffect(()=>{const listener=(event:Event)=>{const detail=(event as CustomEvent).detail;setAttemptLabel(t('Trying {{engine}} ({{index}}/{{total}})…',detail));};document.addEventListener('aztex-compiler-attempt',listener);return()=>document.removeEventListener('aztex-compiler-attempt',listener);},[]);
 
@@ -165,7 +167,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 	const automatic=(projectEngineMode||propEngineMode||(projectEngine?'manual':'auto'))==='auto';
 	const [attemptLabel,setAttemptLabel]=useState('');
 	const effectiveFormat = projectFormat || propFormat || settingFormat;
-	const effectiveBundle = propBundle || settingBundle;
+	const effectiveBundle = currentBundle(propBundle || settingBundle);
 	const effectiveAutoCompileOnSave = sharedReportSettings
 		? (doc?.projectMetadata?.latexAutoCompileOnSave ?? false)
 		: false;
@@ -217,7 +219,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 			id: 'latex-busytex-bundle',
 			category: 'Compilation',
 			subcategory: 'LaTeX',
-			defaultValue: 'recommended',
+			defaultValue: 'core',
 		});
 	}, [registerProperty]);
 
@@ -340,7 +342,7 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
         if(!effectiveAutoCompileOnSave)initialAutoCompile.current={key:'',queued:false};
         if(!acceptsCompileRequests||!sharedReportSettings||!effectiveAutoCompileOnSave||!effectiveMainFile)return;
         const key=projectId+'/'+effectiveMainFile.replace(/^\//,'');if(initialAutoCompile.current.key!==key)initialAutoCompile.current={key,queued:false};
-        return watchAutoCompile(projectId,()=>{initialAutoCompile.current.queued=true;document.dispatchEvent(new CustomEvent('trigger-compile',{detail:{queue:true}}));},1200,!initialAutoCompile.current.queued);
+        return watchAutoCompile(projectId,()=>{initialAutoCompile.current.queued=true;document.dispatchEvent(new CustomEvent('trigger-compile',{detail:{queue:true}}));},()=>livePreviewService.isActive()?4000:1200,!initialAutoCompile.current.queued);
     },[acceptsCompileRequests,sharedReportSettings,effectiveAutoCompileOnSave,effectiveMainFile,projectId]);
 
 	useEffect(() => {
@@ -1043,6 +1045,21 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 							{t('Auto-compile on save')}
 						</label>
 					)}
+					<label
+						className='ui-menu-item checkbox-control'
+						title={t('Shows edits in the PDF while you type. Uses more memory.')}
+					>
+						<input
+							type='checkbox'
+							checked={livePreview}
+							onChange={(e) => {
+								livePreviewService.setEnabled(e.target.checked);
+								setLivePreview(e.target.checked);
+							}}
+						/>
+
+						{t('Live preview')}
+					</label>
 
 					<div
 						className='ui-menu-item'

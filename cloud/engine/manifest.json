@@ -82,6 +82,31 @@
     "ef395acd8a99df23c64c25d0598107f798b6dea7053362e26eb9031f36961ac8",
     "67255217584d88cd23990c1f75291af1e527ba7edbeb0379318d55936d0245f4"
    ]
+  },
+  "busytex-live.wasm": {
+   "size": 31958578,
+   "sha256": "ddca28fa97485d26c926b80997a67635579ba5317129f0cc145d01a142009d74",
+   "parts": [
+    "baa0b410fb5eedb7c00ebb5aaa271a8ec9efef5522f0ecfb1c32228ad944545c",
+    "98f0b880c35c76dff449611567aeafbc9b98d6c4b7b4db909420f499b161d95f"
+   ]
+  },
+  "texlive-core.js": {
+   "size": 100644,
+   "sha256": "c079df54bcea0d4eaa0567e85a4e7ebfdbd1152adf24f0c7378a3d529bf96088",
+   "parts": [
+    "5c1e535fd892925f860bfb66168b30e8e7a201c3f51c92a3a00d5bf729de028e"
+   ]
+  },
+  "texlive-core.data": {
+   "size": 63427466,
+   "sha256": "948906be1f29e2bbf1af53308234e8b0449f54838e77df6d2f0bee32a901e8f9",
+   "parts": [
+    "bcbcb6ea33828d8c889a34f8719237fc5fdad4a0cc4d8d21e59140d7a9b6bacd",
+    "ca71eae16768b87cca63783f448da5b75acbbc5383f6d9d10f771107bb370f35",
+    "d5d763f8be56175d9454e33ee8912132226f84a9ac04cab19904470b08fdb5fb",
+    "d00b5a775e01b146014bb45e1086eb96dda2ff5718e890c34de32f0dcbf5491a"
+   ]
   }
  }
 }

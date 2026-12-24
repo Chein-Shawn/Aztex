@@ -23,15 +23,14 @@ import { LATEX_ENGINES } from '../types/latex';
 import {
 	parseUrlFragments,
 	replaceHash,
-	getProjectName,
 } from '../utils/urlUtils';
 import { countTexErrors } from '../utils/texErrors';
-import { popoutViewerService } from '../services/PopoutViewerService';
 import { compileResultService } from '../services/CompileResultService';
 import { fileStoreService } from '../services/FileStoreService';
 import { filePathCacheService } from '../services/FilePathCacheService';
 import { readLastPdf } from '../services/LastPdfService';
 import { latexSourceMapService } from '../services/LaTeXSourceMapService';
+import { livePreviewService } from '../services/LivePreviewService';
 
 const moduleLog = createNamedLogger('LaTeXContext');
 
@@ -66,7 +65,8 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 	const showLastPdfRef = useRef<(() => void) | null>(null);
 	const compileInProgressRef = useRef(false);
 	const requestRef = useRef(0);
-  useEffect(()=>()=>{requestRef.current++;compileInProgressRef.current=false;latexService.stopCompilation();},[]);
+  useEffect(()=>()=>{requestRef.current++;compileInProgressRef.current=false;latexService.stopCompilation();livePreviewService.leave();},[]);
+	useEffect(() => livePreviewService.filesChanged(), [fileTree]);
 
 	useEffect(() => {
 		const project = fileStoreService.getCurrentProjectId() || null;
@@ -109,7 +109,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		(getSetting('latex-busytex-endpoint')?.value as string) ??
 		'http://texlive2026.localhost:8082';
 	const busyTeXBundles =
-		(getSetting('latex-busytex-bundles')?.value as string) ?? 'recommended';
+		(getSetting('latex-busytex-bundles')?.value as string) ?? 'core';
 
 	useEffect(() => {
 		const handleCompilerActive = (event: CustomEvent) => {
@@ -145,6 +145,7 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		mainFileName: string,
 		format: LaTeXOutputFormat = currentFormat,
 		automatic=false,
+		clean = false,
 	): Promise<void> => {
 		if (compileInProgressRef.current) return;
 
@@ -157,10 +158,14 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		setCompileError(null);
 		setActiveCompiler('latex');
 
-		// setCompiledPdf(null);
+		if (clean) setCompiledPdf(null);
 		setCompiledCanvas(null);
 
 		try {
+			if (clean) {
+				await latexService.clearCacheDirectories();
+				if (requestId !== requestRef.current) return;
+			}
 			const result = await latexService.compileLaTeX(
 				mainFileName,
 				fileTree,
@@ -191,36 +196,12 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 						if(!result.unchanged||shownPdfRef.current?.length!==result.pdf.length)setCompiledPdf(result.pdf);
 						setCurrentView('output');
 						setLogIndicator(errors ? 'warn' : 'success');
-						const fileName =
-							mainFileName
-								.split('/')
-								.pop()
-								?.replace(/\.(tex|ltx|latex)$/i, '.pdf') || 'output.pdf';
-						popoutViewerService.sendContent({
-							kind: 'pdf',
-							content: result.pdf,
-							mimeType: 'application/pdf',
-							fileName,
-							projectName: getProjectName(t('LaTeX Project')),
-						});
 						break;
 					}
 					case 'canvas-pdf': {
 						setCompiledCanvas(result.pdf);
 						setCurrentView('output');
 						setLogIndicator(errors ? 'warn' : 'success');
-						const canvasFileName =
-							mainFileName
-								.split('/')
-								.pop()
-								?.replace(/\.(tex|ltx|latex)$/i, '.pdf') || 'output.pdf';
-						popoutViewerService.sendContent({
-							kind: 'canvas-pdf',
-							content: result.pdf,
-							mimeType: 'application/pdf',
-							fileName: canvasFileName,
-							projectName: getProjectName(t('LaTeX Project')),
-						});
 						break;
 					}
 				}
@@ -230,7 +211,6 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 				);
 				if (format === 'pdf') setCurrentView('log');
 				setLogIndicator('error');
-				popoutViewerService.sendCompileResult(result.status, result.log);
 			}
 		} catch (error) {
 			if (requestId !== requestRef.current) return;
@@ -247,10 +227,6 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 				logType: 'latex',
 				startedAt,
 			});
-			popoutViewerService.sendCompileResult(
-				-1,
-				error instanceof Error ? error.message : t('Unknown error'),
-			);
 		} finally {
 			if (requestId === requestRef.current) {
 				setIsCompiling(false);
@@ -336,127 +312,11 @@ export const LaTeXProvider: React.FC<LaTeXProviderProps> = ({ children }) => {
 		}
 	};
 
-	const compileWithClearCache = async (
+	const compileWithClearCache = (
 		mainFileName: string,
 		format: LaTeXOutputFormat = currentFormat,
-		automatic=false,
-	): Promise<void> => {
-		if (compileInProgressRef.current) return;
-
-		const requestId = ++requestRef.current;
-		const startedAt = Date.now();
-		compileInProgressRef.current = true;
-
-		setIsCompiling(true);
-		document.dispatchEvent(new CustomEvent('aztex-compile-start'));
-		setCompileError(null);
-		setActiveCompiler('latex');
-
-		setCompiledPdf(null);
-		setCompiledCanvas(null);
-
-		try {
-			await latexService.clearCacheDirectories();
-			if (requestId !== requestRef.current) return;
-
-			const result = await latexService.compileLaTeX(
-				mainFileName,
-				fileTree,
-				format,
-				automatic,
-			);
-
-			if (requestId !== requestRef.current) return;
-
-			setCompileLog(result.log);
-			const errors = result.errors ?? countTexErrors(result.log);
-			setTexErrors(errors);
-			compileResultService.publish({
-				status: result.status,
-				errors,
-				engine: result.engine,
-				mainFile: mainFileName,
-				attempts: result.attempts,
-				log: result.log,
-				logType: 'latex',
-				startedAt,
-				pdf: result.pdf,
-			});
-			if (result.status === 0 && result.pdf) {
-				switch (format) {
-					case 'pdf': {
-						setRestored(false);
-						if(!result.unchanged||shownPdfRef.current?.length!==result.pdf.length)setCompiledPdf(result.pdf);
-						setCurrentView('output');
-						setLogIndicator(errors ? 'warn' : 'success');
-						const fileName =
-							mainFileName
-								.split('/')
-								.pop()
-								?.replace(/\.(tex|ltx|latex)$/i, '.pdf') || 'output.pdf';
-						popoutViewerService.sendContent({
-							kind: 'pdf',
-							content: result.pdf,
-							mimeType: 'application/pdf',
-							fileName,
-							projectName: getProjectName(t('LaTeX Project')),
-						});
-						break;
-					}
-					case 'canvas-pdf': {
-						setCompiledCanvas(result.pdf);
-						setCurrentView('output');
-						setLogIndicator(errors ? 'warn' : 'success');
-						const canvasFileName =
-							mainFileName
-								.split('/')
-								.pop()
-								?.replace(/\.(tex|ltx|latex)$/i, '.pdf') || 'output.pdf';
-						popoutViewerService.sendContent({
-							kind: 'canvas-pdf',
-							content: result.pdf,
-							mimeType: 'application/pdf',
-							fileName: canvasFileName,
-							projectName: getProjectName(t('LaTeX Project')),
-						});
-						break;
-					}
-				}
-			} else {
-				setCompileError(
-					t('Compilation failed. Check the log in the main window.'),
-				);
-				if (format === 'pdf') setCurrentView('log');
-				setLogIndicator('error');
-				popoutViewerService.sendCompileResult(result.status, result.log);
-			}
-		} catch (error) {
-			if (requestId !== requestRef.current) return;
-
-			setCompileError(
-				error instanceof Error ? error.message : t('Unknown error'),
-			);
-			setCurrentView('log');
-			setLogIndicator('error');
-
-			compileResultService.publish({
-				status: -1,
-				log: error instanceof Error ? error.message : t('Unknown error'),
-				logType: 'latex',
-				startedAt,
-			});
-			popoutViewerService.sendCompileResult(
-				-1,
-				error instanceof Error ? error.message : t('Unknown error'),
-			);
-		} finally {
-			if (requestId === requestRef.current) {
-				setIsCompiling(false);
-				setIsInitializing(false);
-				compileInProgressRef.current = false;
-			}
-		}
-	};
+		automatic = false,
+	): Promise<void> => compileDocument(mainFileName, format, automatic, true);
 
 	return (
 		<LaTeXContext.Provider

@@ -36,7 +36,7 @@ export function useRegisterLatexSettings() {
 			(getSetting('latex-busytex-endpoint')?.value as string) ??
 			'http://texlive2026.localhost:8082';
 		const initialBusyTeXBundles =
-			(getSetting('latex-busytex-bundles')?.value as string) ?? 'recommended';
+			(getSetting('latex-busytex-bundles')?.value as string) ?? 'core';
 
 		registerSetting({
 			id: 'latex-engine',

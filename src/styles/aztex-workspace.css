@@ -118,6 +118,15 @@
 #root .az-ai-panel .button.primary{background:var(--lab-teal);border-color:var(--lab-teal);color:var(--az-on-accent)}
 @media(max-width:360px){#root .az-editor-shell>header[data-role=editor]{grid-template-columns:minmax(0,1fr)}#root .az-editor-shell .header-right{justify-content:flex-start}}
 
+/* Whether the PDF on the right is a quick preview or the finished one. */
+.az-live-badge{display:inline-flex;align-items:center;gap:7px;margin-inline:auto 4px;padding:0 6px;color:var(--az-muted);font:500 12.5px/1.4 system-ui,-apple-system,'Noto Sans TC',sans-serif;white-space:nowrap}
+.az-live-badge i{width:8px;height:8px;border-radius:50%;background:var(--az-good)}
+.az-live-badge[data-state=shown] i,.az-live-badge[data-state=updating] i{background:var(--az-accent)}
+.az-live-badge[data-state=updating] i,.az-live-badge[data-state=starting] i{animation:az-live-pulse 1s ease-in-out infinite alternate}
+.az-live-badge[data-state=starting] i{background:var(--az-line-strong)}.az-live-badge[data-state=held] i{background:var(--az-warn)}
+@keyframes az-live-pulse{to{opacity:.3}}
+@media(prefers-reduced-motion:reduce){.az-live-badge i{animation:none!important}}
+
 /* Chat: one header button opens a window holding messages and voice. */
 #root .az-editor-shell .az-chat-trigger{position:relative}
 .az-chat-window.ui-panel[data-role=chat]{right:20px;bottom:20px;width:min(380px,calc(100vw - 24px));border-radius:12px;overflow:hidden;z-index:var(--z-dropdown,1000)}

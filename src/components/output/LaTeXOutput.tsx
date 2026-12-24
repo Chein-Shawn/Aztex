@@ -24,6 +24,7 @@ import type { SourceMapClickMode } from '../../types/sourceMap';
 import type { FileNode } from '../../types/files';
 import ResizablePanel from '../common/ResizablePanel';
 import WorkspaceMenu from '../common/WorkspaceMenu';
+import LivePreviewBadge from './LivePreviewBadge';
 import SourceMapFloatingButton from './SourceMapFloatingButton';
 import {
 	isLatexFile,
@@ -31,6 +32,8 @@ import {
 	isTemporaryFile,
 	toArrayBuffer,
 } from '../../utils/fileUtils';
+import { livePreviewService } from '../../services/LivePreviewService';
+import { compileResultService } from '../../services/CompileResultService';
 import { gotoEditor } from '../../utils/editorNavigator';
 import type { ClickedText } from '../../utils/sourceTextMatch';
 
@@ -236,6 +239,14 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 		}
 	}, [currentHighlight]);
 
+	useEffect(
+		() =>
+			livePreviewService.onPages((pages) =>
+				pdfControllerRef.current?.showLive?.(pages),
+			),
+		[],
+	);
+
 	const handleVisualizerResize = (height: number) => {
 		setVisualizerHeight(height);
 		setProperty('log-visualizer-height', height);
@@ -309,6 +320,30 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 		},
 		[compiledPdf],
 	);
+
+	// The preview may be ahead of the last full compile, and only that one is exact.
+	// When nothing changed since, the compile answers at once with the same PDF.
+	const handleDownloadPdf = useCallback((fileName: string) => {
+		const since = Date.now();
+		const stop = compileResultService.subscribe((outcome) => {
+			if (outcome.logType !== 'latex' || outcome.startedAt < since) return;
+			stop();
+			if (outcome.status !== 0 || !outcome.pdf) return;
+			const url = URL.createObjectURL(
+				new Blob([toArrayBuffer(outcome.pdf)], { type: 'application/pdf' }),
+			);
+			const link = document.createElement('a');
+			link.href = url;
+			link.download =
+				(outcome.mainFile?.split('/').pop() ?? fileName).replace(/\.[^.]+$/, '') +
+				'.pdf';
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+		});
+		document.dispatchEvent(
+			new CustomEvent('trigger-compile', { detail: { queue: true } }),
+		);
+	}, []);
 
 	const resolveCompileTarget = useCallback(async (): Promise<
 		string | undefined
@@ -410,6 +445,8 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 							mimeType: 'application/pdf',
 							fileName: 'output.pdf',
 							onSave: handleSavePdf,
+							onDownload: handleDownloadPdf,
+							onVisiblePages: (pages: number[]) => livePreviewService.see(pages),
 							onLocationClick: handleLocationClick,
 							controllerRef: (controller: RendererController | null) => {
 								pdfControllerRef.current = controller;
@@ -465,6 +502,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 		pdfRendererPlugin,
 		useEnhancedRenderer,
 		handleSavePdf,
+		handleDownloadPdf,
 		handleLocationClick,
 	]);
 
@@ -497,6 +535,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 
 					<button type='button' className={`ui-tab ${currentView === 'output' ? 'active' : ''}`} aria-pressed={currentView==='output'} disabled={!hasAnyOutput} onClick={()=>{if(currentView==='log')toggleOutputView();}}>{t('PDF preview')}</button>
 				</div>
+				{currentView === 'output' && <LivePreviewBadge />}
                 <WorkspaceMenu label={t('Preview options')} compact>
                   <button className='button' type='button' disabled={!hasAnyOutput} onClick={()=>{handleTabSwitch('pdf');if(currentView==='log')toggleOutputView();}}>{t('PDF')}</button>
                   <button className='button' type='button' disabled={!hasAnyOutput} onClick={()=>{handleTabSwitch('canvas-pdf');if(currentView==='log')toggleOutputView();}}>{t('Canvas (PDF)')}</button>

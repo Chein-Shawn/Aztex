@@ -14,6 +14,21 @@ export type BusyTeXEngineType =
 	| 'busytex-xetex'
 	| 'busytex-luatex';
 
+/** What the live preview engine answers; see docs/LIVE_ENGINE.md. */
+export interface LiveReply {
+	ok: boolean;
+	reason?: string;
+	superseded?: boolean;
+	pdf?: Uint8Array;
+	pages?: number[] | null;
+	pageCount?: number;
+	partial?: boolean;
+	rerun?: boolean;
+	errors?: string[];
+	synctex?: Uint8Array;
+	timings?: Record<string, number>;
+}
+
 const BUSYTEX_CACHE_DIR = '/.texlyre_cache/__btex';
 const MISSES_KEY = `${BUSYTEX_CACHE_DIR}/.misses.json`;
 
@@ -39,6 +54,10 @@ export class BusyTeXEngine {
 	private texliveEndpoint = '';
 	private selectedBundles: string[] = [];
 	private useWorker = true;
+	private liveWorker: Worker | null = null;
+	private liveRequests = 0;
+	private compiledFiles: Map<string, string | Uint8Array> | null = null;
+	private readonly liveWaiting = new Map<number, (reply: LiveReply) => void>();
 
 	getStatus() {
 		return this.status;
@@ -152,6 +171,9 @@ export class BusyTeXEngine {
 
 		try {
 			const { mainTexPath, files } = this.prepareFiles(mainFileName, fileNodes);
+			this.compiledFiles = new Map(
+				files.map((file) => [file.path, file.content as string | Uint8Array]),
+			);
 			if(options.projectKey)files.push({path:'.aztex-project',content:options.projectKey});
 
 			if (options.cachedMisses?.length) {
@@ -283,10 +305,52 @@ export class BusyTeXEngine {
 		}
 	}
 
+	/** The files of the last full compile, to tell whether anything changed since. */
+	getCompiledFiles() {
+		return this.compiledFiles;
+	}
+	/** One request to the live preview engine, which lives in the same worker. */
+	live(request: { type: string; [key: string]: unknown }, limit = 20_000): Promise<LiveReply> {
+		const worker = (this.runner as unknown as { worker?: Worker } | null)?.worker;
+		if (!worker || !this.runner?.isInitialized()) return Promise.resolve({ ok: false, reason: 'not-started' });
+		if (this.liveWorker !== worker) {
+			this.liveWorker = worker;
+			worker.addEventListener('message', ({ data }) => {
+				if (data?.live) this.liveWaiting.get(data.live.id)?.(data.live);
+			});
+		}
+		const id = ++this.liveRequests;
+		return new Promise((resolve) => {
+			let left = limit;
+			// Waiting for a full compile in the same worker does not count.
+			const clock = setInterval(() => {
+				if (this.status === 'compiling') return;
+				left -= 500;
+				// Text that never ends keeps TeX busy for ever; only a new worker helps.
+				if (left <= 0) {
+					finish({ ok: false, reason: 'timeout' });
+					this.terminate();
+				}
+			}, 500);
+			const finish = (reply: LiveReply) => {
+				clearInterval(clock);
+				this.liveWaiting.delete(id);
+				resolve(reply);
+			};
+			this.liveWaiting.set(id, finish);
+			worker.postMessage({ live: { id, ...request } });
+		});
+	}
+	private forgetLive(): void {
+		this.liveWorker = null;
+		for (const finish of [...this.liveWaiting.values()]) finish({ ok: false, reason: 'stopped' });
+	}
+
 	stopCompilation(): void {
 		if (this.isCompiling() && this.runner) {
 			this.runner.terminate();
 			this.runner = null;
+			this.forgetLive();
 			this.setStatus('unloaded');
 		}
 	}
@@ -296,10 +360,11 @@ export class BusyTeXEngine {
 			this.runner.terminate();
 			this.runner = null;
 		}
+		this.forgetLive();
 		this.setStatus('unloaded');
 	}
 
-	private prepareFiles(
+	prepareFiles(
 		mainFileName: string,
 		fileNodes: FileNode[],
 	): { mainTexPath: string; files: FileInput[] } {

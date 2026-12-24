@@ -20,6 +20,7 @@ import { filePathCacheService } from './FilePathCacheService';
 import { latexSourceMapService } from './LaTeXSourceMapService';
 import { forgetLastPdf, readLastPdf, saveLastPdf, sourceFingerprint, stillCurrent } from './LastPdfService';
 import {collabService} from './CollabService';
+import {livePreviewService} from './LivePreviewService';
 import {executeEnginePlan,planEngines,engineName} from './AutomaticLaTeXCompiler';
 import {
 	notificationService,
@@ -169,6 +170,7 @@ class LaTeXService {
 				filePathCacheService.setMainFilePath(mainFileName);
 				if(last.positions?.length)latexSourceMapService.loadFromBytes(last.positions);
 				const log=await this.readLastLog(last.pdf);
+				if(activeProject)livePreviewService.compiled(activeProject,mainFileName,last.engine,log,true);
 				return {status:0,pdf:last.content,log,errors:countTexErrors(log,sources),engine:last.engine,unchanged:true};
 			}
 			const key=`${fileStoreService.getCurrentProjectId()}/${mainFileName}`;
@@ -201,6 +203,7 @@ class LaTeXService {
 
 			result.errors=countTexErrors(result.log,sources);
 			this.reportCompileOutcome(result, operationId, format);
+			if(result.status===0&&result.pdf?.length&&activeProject)livePreviewService.compiled(activeProject,mainFileName,this.currentEngineType,result.log,false);
 			if(result.status===0&&result.pdf?.length&&isBusyTeXEngine(this.currentEngineType)&&fileStoreService.getCurrentProjectId()===activeProject)
 				await saveLastPdf(mainFileName,fingerprint,result,this.currentEngineType,automatic).catch(error=>moduleLog.warn('Could not keep the last PDF:',error));
 			return result;

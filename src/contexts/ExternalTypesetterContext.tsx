@@ -8,16 +8,11 @@ import { fileStoreService } from '../services/FileStoreService';
 import { filePathCacheService } from '../services/FilePathCacheService';
 import { latexSourceMapService } from '../services/LaTeXSourceMapService';
 import {
-	type PopoutContentKind,
-	popoutViewerService,
-} from '../services/PopoutViewerService';
-import {
 	genericTypesetterService,
 	type TypesetterFile,
 } from '../services/GenericTypesetterService';
 import { type DownloadableFile, downloadFiles } from '../utils/archiveUtils';
 import { findCompileArtifact, outputExtension } from '../utils/compilerUtils';
-import { getProjectName } from '../utils/urlUtils';
 import { toBytes } from '../utils/fileUtils';
 import { cleanBytes } from '../utils/fileCommentUtils';
 
@@ -173,27 +168,10 @@ export const ExternalTypesetterProvider: React.FC<
 					setCurrentView('output');
 					setLogIndicator('success');
 
-					const kind: PopoutContentKind =
-						outputFormat?.outputType === 'canvas'
-							? mimeType === 'image/svg+xml'
-								? 'canvas-svg'
-								: 'canvas-pdf'
-							: 'pdf';
-
-					const extension = mimeType === 'image/svg+xml' ? 'svg' : 'pdf';
-
-					popoutViewerService.sendContent({
-						kind,
-						content: result.output,
-						mimeType,
-						fileName: `${getBaseName(mainFileName)}.${extension}`,
-						projectName: getProjectName(),
-					});
 				} else {
 					latexSourceMapService.clear();
 					setLogIndicator('error');
 					setCurrentView('log');
-					popoutViewerService.sendCompileResult(result.status, result.log);
 				}
 			} catch (error) {
 				latexSourceMapService.clear();
@@ -207,7 +185,6 @@ export const ExternalTypesetterProvider: React.FC<
 					logType,
 					startedAt,
 				});
-				popoutViewerService.sendCompileResult(-1, message);
 			} finally {
 				setIsCompiling(false);
 			}

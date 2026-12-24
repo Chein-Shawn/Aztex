@@ -20,7 +20,7 @@ import {
 } from '../../utils/fileUtils';
 import { fileStoreService } from '../../services/FileStoreService';
 import { latexService } from '../../services/LaTeXService';
-import { BUSYTEX_BUNDLE_LABELS } from '../../extensions/texlyre-busytex/BusyTeXService';
+import { BUSYTEX_BUNDLE_LABELS, currentBundle } from '../../extensions/texlyre-busytex/BusyTeXService';
 import {
 	ChevronDownIcon,
 	ExportIcon,
@@ -90,7 +90,7 @@ const LaTeXExportButton: React.FC<LaTeXExportButtonProps> = ({
 		latexEngine ??
 		'pdftex';
 	const settingBundle =
-		(getSetting('latex-busytex-bundles')?.value as string) ?? 'recommended';
+		(getSetting('latex-busytex-bundles')?.value as string) ?? 'core';
 
 	const propMainFile = getProperty('latex-export-main-file', {
 		scope: 'project',
@@ -136,7 +136,7 @@ const LaTeXExportButton: React.FC<LaTeXExportButtonProps> = ({
 	const includeDvi = propIncludeDvi ?? false;
 	const includeBbl = propIncludeBbl ?? false;
 	const includeWorkDir = propIncludeWorkDir ?? false;
-	const selectedBundle = propBundle || settingBundle;
+	const selectedBundle = currentBundle(propBundle || settingBundle);
 
 	const isBusyTeX = selectedEngine.startsWith('busytex-');
 
@@ -197,7 +197,7 @@ const LaTeXExportButton: React.FC<LaTeXExportButtonProps> = ({
 			id: 'latex-export-busytex-bundle',
 			category: 'Export',
 			subcategory: 'LaTeX',
-			defaultValue: 'recommended',
+			defaultValue: 'core',
 		});
 	}, [registerProperty]);
 

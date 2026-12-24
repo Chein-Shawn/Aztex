@@ -121,3 +121,37 @@
 .pdf-full-viewer-container .annotationLayer .linkAnnotation * {
 	cursor: pointer;
 }
+
+/* Live preview: newer pages over the PDF of the last full compile. */
+.pdfViewer .page .az-live-page {
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: #fff;
+}
+.pdfViewer .page .az-live-page > canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+}
+.pdfViewer .page.az-live > :is(.textLayer, .annotationLayer) {
+	display: none;
+}
+.pdfViewer .page.az-live-gone {
+	display: none;
+}
+.pdfViewer .page .renderer-page-highlight {
+	z-index: 3;
+}
+.az-pdf-hold {
+	position: absolute;
+	inset: 0;
+	z-index: 4;
+	overflow: hidden;
+	pointer-events: none;
+}
+.az-pdf-hold > canvas {
+	position: absolute;
+	max-width: none;
+}

@@ -277,25 +277,25 @@ describe('BusyTeXService', () => {
     describe('setSelectedBundles', () => {
         it('maps bundle IDs to URLs', () => {
             const spy = jest.spyOn(require('@src/extensions/texlyre-busytex/BusyTeXEngine').busyTeXEngine, 'setSelectedBundles');
-            busyTexService.setSelectedBundles(['basic', 'recommended']);
+            busyTexService.setSelectedBundles(['core', 'full']);
             expect(spy).toHaveBeenCalledWith([
-                BUSYTEX_BUNDLE_URLS['basic'],
-                BUSYTEX_BUNDLE_URLS['recommended'],
+                BUSYTEX_BUNDLE_URLS['core'],
+                BUSYTEX_BUNDLE_URLS['full'],
             ]);
         });
 
-        it('ignores unknown bundle IDs', () => {
+        it('uses the small set for choices saved by earlier versions', () => {
             const spy = jest.spyOn(require('@src/extensions/texlyre-busytex/BusyTeXEngine').busyTeXEngine, 'setSelectedBundles');
-            busyTexService.setSelectedBundles(['nonexistent']);
-            expect(spy).toHaveBeenCalledWith([]);
+            busyTexService.setSelectedBundles(['recommended', 'basic']);
+            expect(spy).toHaveBeenCalledWith([BUSYTEX_BUNDLE_URLS['core']]);
         });
     });
 
     describe('isBundleCached / deleteBundle', () => {
         it('delegates isBundleCached to isPackageCached with the correct URL', async () => {
             (isPackageCached as jest.Mock).mockResolvedValueOnce(true);
-            const result = await busyTexService.isBundleCached('basic');
-            expect(isPackageCached).toHaveBeenCalledWith(BUSYTEX_BUNDLE_URLS['basic']);
+            const result = await busyTexService.isBundleCached('core');
+            expect(isPackageCached).toHaveBeenCalledWith(BUSYTEX_BUNDLE_URLS['core']);
             expect(result).toBe(true);
         });
 
@@ -306,8 +306,8 @@ describe('BusyTeXService', () => {
         });
 
         it('delegates deleteBundle to deletePackageCache', async () => {
-            await busyTexService.deleteBundle('recommended');
-            expect(deletePackageCache).toHaveBeenCalledWith(BUSYTEX_BUNDLE_URLS['recommended']);
+            await busyTexService.deleteBundle('full');
+            expect(deletePackageCache).toHaveBeenCalledWith(BUSYTEX_BUNDLE_URLS['full']);
         });
     });
 

@@ -20,6 +20,7 @@ import {
 	createLatexPdfInteractionManager,
 } from './latexInteraction';
 import { createNamedLogger } from '@/logging';
+import { LivePages, type LiveUpdate, holdPicture, warmUp } from './livePages';
 import { type ClickedText, clickedText } from '@/utils/sourceTextMatch';
 
 const moduleLog = createNamedLogger('PdfJsFullViewer');
@@ -49,6 +50,8 @@ type Props = {
 		clicked?: ClickedText,
 	) => void;
 	onError: (error: Error) => void;
+	/** Told which pages are in view, so that a live preview can make those first. */
+	onVisiblePages?: (pages: number[]) => void;
 	memoryOptimized?: boolean;
 };
 
@@ -60,6 +63,7 @@ export type PdfJsFullViewerHandle = {
 	getScrollTop: () => number;
 	setScrollTop: (scrollTop: number) => void;
 	refresh: () => void;
+	showLive: (update: LiveUpdate | null) => void;
 };
 
 const TEXT_LAYER_MODE = {
@@ -141,6 +145,7 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 			onPageSize,
 			onLocationClick,
 			onError,
+			onVisiblePages,
 			memoryOptimized = false,
 		},
 		ref,
@@ -161,6 +166,10 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 		const scaleDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 		const pageSizesRef = useRef<Map<number, PageSize>>(new Map());
 		const suppressPageChangeUntilRef = useRef(0);
+		const liveRef = useRef<LivePages | null>(null);
+		const releasePictureRef = useRef<(() => void) | null>(null);
+		const onVisiblePagesRef = useRef(onVisiblePages);
+		onVisiblePagesRef.current = onVisiblePages;
 
 		const propsRef = useRef({
 			scale,
@@ -380,6 +389,11 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 					pdfViewer?.update?.();
 					renderHighlight(pdfViewer, propsRef.current.highlight);
 				},
+				showLive: (update: LiveUpdate | null) => {
+					void liveRef.current?.show(update).catch((error) => {
+						moduleLog.warn('Live preview failed:', error);
+					});
+				},
 			}),
 			[setViewerPage, setViewerScale, isViewerReady, cancelScaleDebounce],
 		);
@@ -468,6 +482,14 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 				});
 
 				pdfViewerRef.current = pdfViewer;
+				warmUp();
+				liveRef.current = new LivePages(() => pdfViewerRef.current, {
+					cMapUrl: `${__BASE_PATH__}/assets/cmaps/`,
+				});
+				const tellVisible = () => {
+					if (!cancelled && liveRef.current)
+						onVisiblePagesRef.current?.(liveRef.current.inView());
+				};
 				linkServiceRef.current = linkService;
 				linkService.setViewer(pdfViewer);
 
@@ -513,6 +535,16 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 					({ pageNumber }: { pageNumber: number }) => {
 						if (cancelled) return;
 						collectPageSize(pageNumber);
+						liveRef.current?.redraw(pageNumber);
+						tellVisible();
+						// The new PDF is on screen: take the picture of the old one away.
+						if (liveRef.current?.inView().includes(pageNumber))
+							requestAnimationFrame(() =>
+								requestAnimationFrame(() => {
+									releasePictureRef.current?.();
+									releasePictureRef.current = null;
+								}),
+							);
 						renderHighlight(pdfViewer, propsRef.current.highlight);
 
 						if (scrollCorrectionPageRef.current === pageNumber) {
@@ -548,6 +580,7 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 				eventBus.on(
 					'updateviewarea',
 					({ pageNumber }: { pageNumber?: number }) => {
+						tellVisible();
 						if (cancelled || internalPageChangeRef.current || !pageNumber)
 							return;
 
@@ -576,6 +609,10 @@ export const PdfJsFullViewer = forwardRef<PdfJsFullViewerHandle, Props>(
 
 			return () => {
 				cancelled = true;
+				releasePictureRef.current?.();
+				releasePictureRef.current = holdPicture(container);
+				liveRef.current?.close();
+				liveRef.current = null;
 				readyRef.current = false;
 				scrollCorrectionPageRef.current = null;
 				cancelScaleDebounce();

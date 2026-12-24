@@ -15,6 +15,7 @@ run(['--import','tsx','scripts/update-sw-version.js']);
 run(['--import','tsx','scripts/generate-plugins-index.js']);
 run(['scripts/package-template.mjs']);
 run(['scripts/setup-assets.cjs']);
+run(['scripts/fetch-made-engine.mjs']);
 run(['scripts/patch-busytex.mjs']);
 run(['node_modules/typescript/bin/tsc','--noEmit']);
 run(['node_modules/vite/bin/vite.js','build']);

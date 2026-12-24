@@ -68,6 +68,15 @@ export interface RendererController {
 	updateContent?: (content: ArrayBuffer | Uint8Array | string) => void;
 	cancelPending?: () => void;
 	setHighlight?: (highlight: SourceMapHighlight | null) => void;
+	/** Shows newer pages over the present ones; null shows the PDF itself again. */
+	showLive?: (
+		update: {
+			pdf: Uint8Array;
+			pages: number[] | null;
+			pageCount: number;
+			version: number;
+		} | null,
+	) => void;
 }
 
 export interface PagedRendererPage {
@@ -120,6 +129,7 @@ export interface RendererProps {
 		y: number,
 		clicked?: ClickedText,
 	) => void;
+	onVisiblePages?: (pages: number[]) => void;
 	memoryOptimized?: boolean;
 }
 

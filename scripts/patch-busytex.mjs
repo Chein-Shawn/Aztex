@@ -47,17 +47,36 @@ if(!source.includes("['xdvipdfmx', '-z', '2']")){
   source=source.replace(before,"['xdvipdfmx', '-z', '2'].concat(verbose_args_for('xdvipdfmx'))");
   await fs.writeFile(target,source);
 }
+// Live preview needs to see the engine's file reads and to reach its memory.
+if(!source.includes('aztexLiveImports')){
+  const before="WebAssembly.instantiate(wasm_module, imports).then(output => successCallback(WebAssembly.compileStreaming ? output : output.instance))";
+  if(!source.includes(before))throw new Error('BusyTeX changed; review the live engine patch before building.');
+  source=source.replace(before,`WebAssembly.instantiate(wasm_module, self.aztexLiveImports ? self.aztexLiveImports(Module, imports) : imports).then(output => { const instance = output.instance ?? output; self.aztexLiveInstance?.(Module, instance); successCallback(instance); })`);
+}
+// The live engine follows the pipeline; always carry its present version. Without
+// busytex-live.wasm (scripts/build-live-engine.mjs) it stays idle.
+{
+  const LIVE='/* aztex-live-engine:start */',at=source.indexOf(LIVE);if(at>=0)source=source.slice(0,at).trimEnd();
+  const notes=await fs.readFile('public/core/busytex/busytex-live.json','utf8').then(JSON.parse).catch(()=>null);
+  const engine=crypto.createHash('sha256').update(await fs.readFile('public/core/busytex/busytex.wasm')).digest('hex');
+  if(notes&&notes.engine!==engine)throw new Error('busytex-live.wasm belongs to another engine. Run scripts/build-live-engine.mjs.');
+  source+=`\n\n${LIVE}\nself.AZTEX_LIVE_ENGINE=${JSON.stringify(notes&&{heapTop:notes.heapTop,rewritten:notes.rewritten})};\n${await fs.readFile('src/extensions/texlyre-busytex/live-engine.js','utf8')}`;
+  await fs.writeFile(target,source);
+}
 // Put the faster download source in front of the worker, replacing any earlier one.
 const START='/* aztex-engine-mirror:start */',END='/* aztex-engine-mirror:end */\n',workerPath='public/core/busytex/busytex_worker.js';
 let worker=await fs.readFile(workerPath,'utf8');
 if(worker.startsWith(START))worker=worker.slice(worker.indexOf(END)+END.length);
 const manifest=JSON.parse(await fs.readFile('cloud/engine/manifest.json','utf8'));
 // Pieces from another engine version would make the first compile fail oddly.
+// Files made by our own scripts may be missing here; then they are not offered.
+const MADE=new Set(['busytex-live.wasm','texlive-core.js','texlive-core.data']);
 for(const [name,file] of Object.entries(manifest.files)){
+  if(MADE.has(name)&&!await fs.access(`public/core/busytex/${name}`).then(()=>true,()=>false)){delete manifest.files[name];continue;}
   const hash=crypto.createHash('sha256').update(await fs.readFile(`public/core/busytex/${name}`)).digest('hex');
   if(hash!==file.sha256)throw new Error(`${name} differs from the published engine. Run scripts/publish-engine.mjs --deploy and commit cloud/engine/manifest.json.`);
   delete file.sha256;
 }
-manifest.packages=JSON.parse(await fs.readFile('cloud/engine/packages.json','utf8')).index;
+const lists=JSON.parse(await fs.readFile('cloud/engine/packages.json','utf8'));manifest.packages=lists.core??lists.index;
 await fs.writeFile(workerPath,`${START}self.AZTEX_ENGINE_MIRROR=${JSON.stringify(manifest)};\n${await fs.readFile('src/extensions/texlyre-busytex/engine-mirror.js','utf8')}${await fs.readFile('src/extensions/texlyre-busytex/package-source.js','utf8')}${END}${worker}`);
 console.log('BusyTeX incremental pipeline and engine mirror ready.');

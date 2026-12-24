@@ -33,6 +33,7 @@ import { useSettings } from '@/hooks/useSettings';
 import { useProperties } from '@/hooks/useProperties';
 import type { RendererProps } from '@/plugins/PluginInterface';
 import { PdfJsFullViewer, type PdfJsFullViewerHandle } from './PdfJsFullViewer';
+import type { LiveUpdate } from './livePages';
 import './styles.css';
 import { createNamedLogger } from '@/logging';
 const moduleLog = createNamedLogger('PdfRenderer');
@@ -60,10 +61,11 @@ const clamp = (value: number, min: number, max: number) =>
 	Math.max(min, Math.min(max, value));
 
 const getContentHash = (buffer: ArrayBuffer): string => {
-	const view = new Uint8Array(buffer);
-	const start = Array.from(view.slice(0, Math.min(32, view.length))).join(',');
-	const end = Array.from(view.slice(Math.max(0, view.length - 32))).join(',');
-	return `${buffer.byteLength}-${start}-${end}`;
+	// Two versions of a report can have the same size, so every part counts.
+	const words = new Uint32Array(buffer, 0, buffer.byteLength >> 2);
+	let hash = 0x811c9dc5;
+	for (let i = 0; i < words.length; i++) hash = Math.imul(hash ^ words[i], 0x01000193);
+	return `${buffer.byteLength}-${hash >>> 0}`;
 };
 
 const toArrayBuffer = (
@@ -97,6 +99,7 @@ const PdfRenderer: React.FC<RendererProps> = ({
 	onDownload,
 	controllerRef,
 	onLocationClick,
+	onVisiblePages,
 	headerLabel,
 	headerTitle,
 	memoryOptimized = false,
@@ -263,6 +266,9 @@ const PdfRenderer: React.FC<RendererProps> = ({
 			},
 			updatePdfContent: (nextContent: ArrayBuffer | string) => {
 				setPdfContent(toArrayBuffer(nextContent));
+			},
+			showLive: (update: LiveUpdate | null) => {
+				fullViewerRef.current?.showLive(update);
 			},
 			setHighlight: (nextHighlight: Highlight) => {
 				setHighlight(nextHighlight);
@@ -648,7 +654,7 @@ const PdfRenderer: React.FC<RendererProps> = ({
 									onFocus={() => setIsEditingPageInput(true)}
 									onBlur={() => {
 										setIsEditingPageInput(false);
-										setPageInput(String(currentPage));
+										setPageInput(String(lastStablePageRef.current));
 									}}
 									className='ui-field-control'
 									data-width='numeric'
@@ -789,6 +795,7 @@ const PdfRenderer: React.FC<RendererProps> = ({
 							);
 							setIsLoading(false);
 						}}
+						onVisiblePages={onVisiblePages}
 						memoryOptimized={memoryOptimized}
 					/>
 				)}

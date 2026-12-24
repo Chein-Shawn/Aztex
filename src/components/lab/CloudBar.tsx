@@ -33,6 +33,8 @@ export default function CloudBar({id,slot}:{id:string;slot:HTMLElement|null}) {
     connect();
     const online=()=>{clearTimeout(retry);ws?.close();connect();};
     window.addEventListener('online',online);
+    // Edits that are not backed up yet should survive a full disk. Firefox would ask, so not there.
+    if(!/firefox/i.test(navigator.userAgent))void navigator.storage?.persist?.().catch(()=>false);
     return()=>{stopped=true;stopSharing?.();cleanup();clearTimeout(retry);ws?.close();report.provider?.awareness.off('change',count);window.removeEventListener(peerStatusEvent,changed);window.removeEventListener('aztex-auto-merged',mergeNotice);window.removeEventListener('aztex-access-stopped',stoppedAccess);window.removeEventListener('online',online);};
   },[id,t]);
   async function backup(){setBusy(true);try{setStatus(await cloudJSON(`/projects/${id}/backup`,{}));setError('');}catch(e){setError((e as Error).message);}finally{setBusy(false);}}

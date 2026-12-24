@@ -11,6 +11,6 @@ test('debounces source edits, ignores compiler output and isolates another proje
 });
 
 test('reconfiguring an already started report can skip initial compilation while retaining edit-triggered compilation',()=>{
-  jest.useFakeTimers();const queue=jest.fn(),stop=watchAutoCompile('project',queue,1200,false);
+  jest.useFakeTimers();const queue=jest.fn(),stop=watchAutoCompile('project',queue,()=>1200,false);
   try{jest.advanceTimersByTime(1500);expect(queue).not.toHaveBeenCalled();document.dispatchEvent(new CustomEvent('aztex-source-changed',{detail:{projectId:'project'}}));jest.advanceTimersByTime(1200);expect(queue).toHaveBeenCalledTimes(1);}finally{stop();jest.useRealTimers();}
 });

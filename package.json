@@ -266,6 +266,7 @@
 		"@vitejs/plugin-basic-ssl": "^2.3.0",
 		"@vitejs/plugin-react": "^6.0.5",
 		"baseline-browser-mapping": "^2.11.15",
+		"binaryen": "^134.0.0",
 		"cross-env": "^10.1.0",
 		"eslint": "^10.8.1",
 		"eslint-plugin-react-hooks": "^7.1.1",

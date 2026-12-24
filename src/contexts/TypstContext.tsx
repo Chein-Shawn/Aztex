@@ -15,7 +15,6 @@ import { createNamedLogger } from '@/logging';
 import { createTypstPagedPreviewSource } from '../extensions/typst.ts/TypstPagedPreviewSource';
 import { useFileTree } from '../hooks/useFileTree';
 import { useSettings } from '../hooks/useSettings';
-import { popoutViewerService } from '../services/PopoutViewerService';
 import { compileResultService } from '../services/CompileResultService';
 import { typstService } from '../services/TypstService';
 import type {
@@ -24,7 +23,6 @@ import type {
 	TypstPdfOptions,
 } from '../types/typst';
 import {
-	getProjectName,
 	parseUrlFragments,
 	replaceHash,
 } from '../utils/urlUtils';
@@ -132,7 +130,6 @@ export const TypstProvider: React.FC<TypstProviderProps> = ({ children }) => {
 					logType: 'typst',
 					startedAt,
 				});
-				popoutViewerService.sendCompileResult(-1, message);
 				return;
 			} finally {
 				if (requestId === requestRef.current) setIsInitializing(false);
@@ -169,7 +166,6 @@ export const TypstProvider: React.FC<TypstProviderProps> = ({ children }) => {
 					setCurrentView('log');
 				}
 				setLogIndicator('error');
-				popoutViewerService.sendCompileResult(result.status, result.log);
 				return;
 			}
 
@@ -181,17 +177,6 @@ export const TypstProvider: React.FC<TypstProviderProps> = ({ children }) => {
 						setCompiledPdf(result.pdf!);
 						setCurrentView('output');
 						setLogIndicator('success');
-					});
-					popoutViewerService.sendContent({
-						kind: 'pdf',
-						content: result.pdf,
-						mimeType: 'application/pdf',
-						fileName:
-							mainFileName
-								.split('/')
-								.pop()
-								?.replace(/\.typ$/i, '.pdf') || 'output.pdf',
-						projectName: getProjectName(t('Typst Project')),
 					});
 					break;
 
@@ -207,17 +192,6 @@ export const TypstProvider: React.FC<TypstProviderProps> = ({ children }) => {
 							setCurrentView('output');
 							setLogIndicator('success');
 						});
-						popoutViewerService.sendContent({
-							kind: 'canvas-svg',
-							content: result.canvas,
-							mimeType: 'application/x-texlyre-typst-vector',
-							fileName:
-								mainFileName
-									.split('/')
-									.pop()
-									?.replace(/\.typ$/i, '.svg') || 'output.svg',
-							projectName: getProjectName(t('Typst Project')),
-						});
 					}
 					break;
 
@@ -228,17 +202,6 @@ export const TypstProvider: React.FC<TypstProviderProps> = ({ children }) => {
 						setCompiledCanvas(result.canvas!);
 						setCurrentView('output');
 						setLogIndicator('success');
-					});
-					popoutViewerService.sendContent({
-						kind: 'canvas-pdf',
-						content: result.canvas,
-						mimeType: 'application/pdf',
-						fileName:
-							mainFileName
-								.split('/')
-								.pop()
-								?.replace(/\.typ$/i, '.pdf') || 'output.pdf',
-						projectName: getProjectName(t('Typst Project')),
 					});
 					break;
 
@@ -258,7 +221,6 @@ export const TypstProvider: React.FC<TypstProviderProps> = ({ children }) => {
 				logType: 'typst',
 				startedAt,
 			});
-			popoutViewerService.sendCompileResult(-1, message);
 		} finally {
 			if (requestId === requestRef.current) setIsCompiling(false);
 		}

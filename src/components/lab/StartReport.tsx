@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {templates,readUpload,saveReportDraft,SeveralReports,type DraftFile} from './reportDraft';
 import {WorkspaceIcon} from './WorkspaceChrome';
@@ -6,6 +6,8 @@ import Papers from './Papers';
 const asset=(path:string)=>`${__BASE_PATH__}/templates/${path}`;
 /** Files to upload and templates to pick. `desk` lies on the coloured top of the home page. */
 export default function StartReport({onPrepared,look='page',moving=false}:{onPrepared:()=>void|Promise<void>;look?:'desk'|'page'|'dialog';moving?:boolean}){
+  // While the reader is choosing, TeX is fetched and started in the background.
+  useEffect(()=>{if(look==='dialog')return;const timer=setTimeout(()=>void import('../../services/LivePreviewService').then(({livePreviewService})=>livePreviewService.getReady()).catch(()=>{}),3000);return()=>clearTimeout(timer);},[look]);
   const {t}=useTranslation(),[starting,setStarting]=useState(''),[error,setError]=useState(''),[over,setOver]=useState(false);
   const busy=Boolean(starting);
   async function begin(id:string,name:string,files?:DraftFile[]){

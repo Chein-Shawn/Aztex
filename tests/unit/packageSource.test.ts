@@ -13,7 +13,7 @@ function worker(pages:Record<string,string>){
   const box:any=vm.createContext({AZTEX_ENGINE_MIRROR:{base:'https://mirror.test',packages:'index'},XMLHttpRequest:Base,atob,Uint8Array,ArrayBuffer,JSON,Map,Set});
   box.self=box;vm.runInContext(source,box);
   const ask=(format:number,name:string)=>{const request=new box.XMLHttpRequest();request.open('GET',`https://texlive2026.texlyre.org/${format}/${encodeURIComponent(name)}`,false);request.timeout=30000;request.responseType='arraybuffer';request.send();return {status:request.status,text:Buffer.from(request.response).toString()};};
-  return {ask,asked};
+  return {ask,asked,box};
 }
 const pages={
   'https://mirror.test/pkg/index.json':JSON.stringify({bundles:['aa'],names:{'one.sty':0,'two.def':0}}),
@@ -50,4 +50,43 @@ test('a mirror that is down changes nothing for the reader',()=>{
 test('language files are still fetched when our own list cannot be read',()=>{
   const {ask}=worker({'https://texlive2026.texlyre.org/26/french.ldf':'french'});
   expect(ask(26,'french.ldf')).toEqual({status:200,text:'french'});
+});
+test('fonts are found though TeX leaves out their ending',()=>{
+  const {ask}=worker({'https://mirror.test/pkg/index.json':JSON.stringify({bundles:['ff'],names:{'lm.otf':0,'cm.pfb':0}}),'https://mirror.test/pkg/ff.json':JSON.stringify({'lm.otf':b64('open'),'cm.pfb':b64('type1')})});
+  expect(ask(47,'lm')).toEqual({status:200,text:'open'});expect(ask(32,'cm')).toEqual({status:200,text:'type1'});
+});
+test('our list is not fetched for files that no package can have',()=>{
+  const {ask,asked}=worker(pages);for(const [format,name] of [[26,'photo.bb'],[26,'main.aux'],[45,'MyFont-UTF16']] as const)expect(ask(format,name).status).toBe(404);
+  expect(asked).toEqual([]);
+});
+test('a font named in the text is brought before TeX starts',()=>{
+  const {box,asked}=worker({'https://mirror.test/pkg/index.json':JSON.stringify({bundles:['ff'],names:{'termes.otf':0},families:{'tex gyre termes':['/texlive/fonts/termes.otf']}}),'https://mirror.test/pkg/ff.json':JSON.stringify({'termes.otf':b64('font')})});
+  const written=new Map<string,string>(),folders=new Set<string>(),FS={analyzePath:(path:string)=>({exists:written.has(path)||folders.has(path)}),mkdir:(path:string)=>folders.add(path),writeFile:(path:string,bytes:Uint8Array)=>written.set(path,Buffer.from(bytes).toString())};
+  expect(box.aztexFontsFor(['no fonts here, \\setCJKmainfont[Path=fonts/]{Mine.otf}'],FS)).toBe(false);expect(asked).toEqual([]);
+  expect(box.aztexFontsFor(['\\setmainfont[Scale=1.1]{TeX Gyre Termes}'],FS)).toBe(true);expect([...written]).toEqual([['/texlive/fonts/termes.otf','font']]);
+  expect(box.aztexFontsFor(['\\setmainfont{TeX Gyre Termes}'],FS)).toBe(false);
+});
+
+test('a babel language missing from our list is asked outside, any other .ldf is not',()=>{
+  const {ask,asked}=worker({...pages,'https://texlive2026.texlyre.org/26/ngerman.ldf':'deutsch'});
+  expect(ask(26,'ngerman.ldf')).toEqual({status:200,text:'deutsch'});
+  for(const name of ['my-thesis.ldf','ngerman-notes.ldf','xngerman.ldf','NGERMAN.ldf','glossaries-mine.ldf'])expect(ask(26,name).status).toBe(404);
+  expect(asked.filter(url=>!url.startsWith('https://mirror.test'))).toEqual(['https://texlive2026.texlyre.org/26/ngerman.ldf']);
+});
+test('a bundled babel language is not asked outside',()=>{
+  const {ask,asked}=worker({'https://mirror.test/pkg/index.json':JSON.stringify({bundles:['de'],names:{'ngerman.ldf':0}}),'https://mirror.test/pkg/de.json':JSON.stringify({'ngerman.ldf':b64('deutsch')})});
+  expect(ask(26,'ngerman.ldf')).toEqual({status:200,text:'deutsch'});expect(asked.every(url=>url.startsWith('https://mirror.test'))).toBe(true);
+});
+test('a file kept with a further .tex is found, as TeX itself does',()=>{
+  const {ask,asked}=worker({'https://mirror.test/pkg/index.json':JSON.stringify({bundles:['li'],names:{'lipsum.sty':0,'lipsum.ltd.tex':0,'data.tex':0}}),'https://mirror.test/pkg/li.json':JSON.stringify({'lipsum.sty':b64('style'),'lipsum.ltd.tex':b64('lorem'),'data.tex':b64('not yours')})});
+  expect(ask(26,'lipsum.ltd')).toEqual({status:200,text:'lorem'});expect(asked.every(url=>url.startsWith('https://mirror.test'))).toBe(true);
+  // A plain name is more likely the reader's than a package's.
+  expect(ask(26,'data').status).toBe(404);
+});
+test('the languages asked outside are those that are bundled',()=>{
+  const bundled=/const LANGUAGES=\{([\s\S]*?)\n\};/.exec(readFileSync('scripts/pack-packages.mjs','utf8'))![1];
+  const names=[...bundled.matchAll(/:'([^']+)'/g)].flatMap(match=>match[1].split(' ')).map(name=>name.includes('.')?name:`${name}.ldf`).filter(name=>/\.(?:ldf|dfu)$/.test(name)).sort();
+  const [,languages,letters]=/const LANGUAGE=\/\^\(\?:\(\?:([a-z0-9|]+)\)\\\.ldf\|\(\?:([a-z0-9|]+)\)enc\\\.dfu\)\$\//.exec(source)!;
+  const asked=[...languages.split('|').map(name=>`${name}.ldf`),...letters.split('|').map(name=>`${name}enc.dfu`)].sort();
+  expect(names.length).toBeGreaterThan(80);expect(asked).toEqual(names);
 });

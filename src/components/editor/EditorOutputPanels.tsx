@@ -1,7 +1,6 @@
 // src/components/editor/EditorOutputPanels.tsx
 import React from 'react';
 
-import { popoutViewerService } from '../../services/PopoutViewerService';
 import type { TypesetterProvider } from '../../types/compilation';
 import type { Document } from '../../types/documents';
 import type { LinkedFileInfoState } from '../../types/editor';
@@ -87,11 +86,7 @@ const EditorOutputPanels: React.FC<EditorOutputPanelsProps> = ({
 						selectedDocId={selectedDocId}
 						documents={documents}
 						onNavigateToLinkedFile={onNavigateToLinkedFile}
-						onExpandLatexOutput={
-							popoutViewerService.isWindowOpen()
-								? undefined
-								: onExpandLatexOutput
-						}
+						onExpandLatexOutput={onExpandLatexOutput}
 						linkedFileInfo={linkedFileInfo}
 					/>
 				</ResizablePanel>
@@ -113,11 +108,7 @@ const EditorOutputPanels: React.FC<EditorOutputPanelsProps> = ({
 						selectedDocId={selectedDocId}
 						documents={documents}
 						onNavigateToLinkedFile={onNavigateToLinkedFile}
-						onExpandTypstOutput={
-							popoutViewerService.isWindowOpen()
-								? undefined
-								: onExpandTypstOutput
-						}
+						onExpandTypstOutput={onExpandTypstOutput}
 						linkedFileInfo={linkedFileInfo}
 					/>
 				</ResizablePanel>
@@ -137,11 +128,7 @@ const EditorOutputPanels: React.FC<EditorOutputPanelsProps> = ({
 				>
 					<ExternalTypesetterOutput
 						provider={activeExternalProvider}
-						onExpandExternalOutput={
-							popoutViewerService.isWindowOpen()
-								? undefined
-								: onExpandExternalOutput
-						}
+						onExpandExternalOutput={onExpandExternalOutput}
 						linkedFileInfo={linkedFileInfo}
 					/>
 				</ResizablePanel>

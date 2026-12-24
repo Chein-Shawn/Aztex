@@ -2,12 +2,10 @@ import LocalHome from '../lab/LocalHome';
 // src/components/app/AppRouter.tsx
 import type React from 'react';
 import {
-	lazy,
 	useCallback,
 	useEffect,
 	useRef,
 	useState,
-	Suspense,
 } from 'react';
 
 import { t } from '@/i18n';
@@ -142,10 +140,6 @@ const AppRouter: React.FC = () => {
 	const [pendingShare, setPendingShare] = useState<PendingShare | null>(null);
 	const { launchedFiles, clearLaunchedFiles } = useDiskFiles(docUrl);
 
-	const [isPdfViewerWindow, setIsPdfViewerWindow] = useState(false);
-	const [pdfViewerProjectId, setPdfViewerProjectId] = useState<string | null>(
-		null,
-	);
 
 	const processedProjectHashRef = useRef<string | null>(null);
 	const checkedProjectRef = useRef<string | null>(null);
@@ -193,13 +187,6 @@ const AppRouter: React.FC = () => {
 				return;
 			}
 			setShowPrivacy(false);
-
-			if (hashUrl.startsWith('popout-viewer:')) {
-				const projectId = hashUrl.replace('popout-viewer:', '');
-				setIsPdfViewerWindow(true);
-				setPdfViewerProjectId(projectId);
-				return;
-			}
 
 			if (hashUrl?.includes('yjs:')) {
 				const fragments = parseUrlFragments(hashUrl);
@@ -485,15 +472,6 @@ const AppRouter: React.FC = () => {
 
 	if (isInitializing || isCreatingProject || isLeaving) {
 		return <LoadingScreen />;
-	}
-
-	if (isPdfViewerWindow && pdfViewerProjectId) {
-		const PdfViewerWindow = lazy(() => import('../output/PopoutViewerWindow'));
-		return (
-			<Suspense fallback={<LoadingScreen />}>
-				<PdfViewerWindow projectId={pdfViewerProjectId} />
-			</Suspense>
-		);
 	}
 
 	return (
