@@ -29,3 +29,11 @@ test('newly uploaded files are compiled before a delayed UI file tree refresh',a
   await latexService.compileLaTeX('/main.tex',[node],'pdf',true);
   expect((busyTexService.compile as jest.Mock).mock.calls[0][1].map((f:any)=>f.path)).toContain('/plot.png');
 });
+test('package files kept from an earlier compile never choose the engine',async()=>{
+  const kept={id:'kept',type:'file',name:'26_pgfplots.sty',path:'/.texlyre_cache/__btex/remote/26_pgfplots.sty',content:'\\directlua{x}\\usepackage{xeCJK}'};
+  (fileStoreService.getAllFiles as jest.Mock).mockResolvedValueOnce([node,kept]);
+  (busyTexService.compile as jest.Mock).mockResolvedValue({status:0,pdf:new Uint8Array([37,80,68,70]),log:'PDF'});
+  const result=await latexService.compileLaTeX('/main.tex',[node],'pdf',true);
+  expect(result.engine).toBe('busytex-pdftex');
+  expect((busyTexService.compile as jest.Mock).mock.calls[0][1].map((f:any)=>f.path)).toContain(kept.path);
+});

@@ -15,6 +15,7 @@ import type { FileNode } from '../types/files';
 import type {LaTeXEngine} from '../types/latex';
 import { stripAnnotations } from '../utils/fileCommentUtils';
 import { downloadFiles } from '../utils/archiveUtils';
+import { isTemporaryFile } from '../utils/fileUtils';
 import { fileStoreService } from './FileStoreService';
 import { filePathCacheService } from './FilePathCacheService';
 import { latexSourceMapService } from './LaTeXSourceMapService';
@@ -162,7 +163,8 @@ class LaTeXService {
       if(fileStoreService.getCurrentProjectId()!==activeProject)throw new Error('Project changed while preparing compiler files.');
       const stored=await fileStoreService.getAllFiles(false,false,true);
       const nodes=await this.loadFileContents(stored.length?stored:this.collectAllFiles(fileTree),stored.length>0);
-			const sources=nodes.filter(n=>/\.(tex|ltx|latex|sty|cls)$/i.test(n.path)).map(n=>({path:n.path,content:typeof n.content==='string'?n.content:new TextDecoder().decode(n.content as ArrayBuffer)}));
+			// Package files kept from earlier compiles say nothing about which engine this report needs.
+			const sources=nodes.filter(n=>/\.(tex|ltx|latex|sty|cls)$/i.test(n.path)&&!isTemporaryFile(`/${n.path.replace(/^\/+/,'')}`)).map(n=>({path:n.path,content:typeof n.content==='string'?n.content:new TextDecoder().decode(n.content as ArrayBuffer)}));
 			const fingerprint=await sourceFingerprint(mainFileName,nodes);
 			const last=await readLastPdf();
 			if(generation!==this.compileGeneration)return this.stoppedCompileResult();

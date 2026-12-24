@@ -1,0 +1,43 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs}
+\title{Resonance of a Driven Pendulum}
+\author{Synthetic example report}
+\date{}
+\begin{document}
+\maketitle
+
+\section{Introduction}
+A pendulum that is pushed at its own frequency swings higher and higher until damping takes over~\cite{taylor}. We measure that peak and compare it with theory.
+
+\section{Theory}
+For a small angle the motion follows
+\begin{equation}
+  \ddot{\theta} + 2\gamma\dot{\theta} + \omega_0^2\theta = f\cos(\omega t).
+\end{equation}
+
+\section{Results}
+Figure~\ref{fig:peak} shows the measured amplitude.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=0.72\textwidth]{peak.png}
+  \caption{Amplitude against driving frequency.}\label{fig:peak}
+\end{figure}
+
+\begin{table}[ht]
+  \centering
+  \begin{tabular}{lcc}
+    \toprule
+    Run & Peak (Hz) & Width (Hz) \\
+    \midrule
+    Air   & 0.98 & 0.05 \\
+    Water & 0.91 & 0.21 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Damping lowers and widens the peak.}
+\end{table}
+
+\bibliographystyle{plain}
+\bibliography{refs}
+\end{document}

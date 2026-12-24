@@ -4,6 +4,8 @@
 //   GET /control?delay=800      slow every GitHub answer down (milliseconds)
 //   GET /control?fail=blobs     answer 500 for paths containing the text; empty to stop
 //   GET /control?signedIn=0     sign out behind the page's back
+//   A browser whose user agent contains AztexUser/<name> is signed in as that person,
+//   and people who open the same report edit it together over a local connection.
 //   GET /control                requests since the last look, and what each repository holds
 import http from 'node:http';
 import fs from 'node:fs';
@@ -12,7 +14,7 @@ import {createHash} from 'node:crypto';
 const root=path.resolve(import.meta.dirname,'../../dist'),port=Number(process.argv[2]||4190),origin=`http://localhost:${port}`;
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.svg':'image/svg+xml','.png':'image/png','.pdf':'application/pdf'};
 const control={delay:60,fail:'',signedIn:true};let log=[];
-const objects=new Map(),repos=new Map();let serial=41;
+const peers=new Set(),objects=new Map(),repos=new Map();let serial=41;
 const put=(type,value)=>{const body=type==='blob'?value:Buffer.from(JSON.stringify(value)+(type==='commit'?Math.random():''));const sha=createHash('sha1').update(`${type} ${body.length}\0`).update(body).digest('hex');objects.set(sha,{type,value});return sha;};
 const stop=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const treeOf=sha=>{const found=objects.get(sha)||stop(404,'Not Found');return found.type==='commit'?objects.get(found.value.tree).value:found.value;};
@@ -41,20 +43,23 @@ function api(method,url,body,raw){
   if(rest.startsWith('/git/blobs/')){const value=(objects.get(rest.slice(11))||stop(404,'Not Found')).value;return raw?value:{content:value.toString('base64'),encoding:'base64',size:value.length};}
   if(rest==='/git/trees'){const tree={...body.base_tree?treeOf(body.base_tree):{}};for(const entry of body.tree){if(entry.sha===null)delete tree[entry.path];else tree[entry.path]=entry.sha??put('blob',Buffer.from(entry.content));}return {sha:put('tree',tree)};}
   if(rest.startsWith('/git/trees/')){const key=rest.slice(11);return {sha:key,truncated:false,tree:Object.entries(treeOf(repo.refs[key]||key)).map(([path,sha])=>({path,sha,type:'blob',mode:'100644',size:objects.get(sha).value.length}))};}
-  if(rest==='/git/commits')return {sha:put('commit',{tree:body.tree,parents:body.parents,message:body.message})};
+  if(rest==='/git/commits')return {sha:put('commit',{tree:body.tree,parents:body.parents,message:body.message,date:new Date().toISOString()})};
   if(rest.startsWith('/git/commits/')){const found=objects.get(rest.slice(13))||stop(404,'Not Found');return {sha:rest.slice(13),tree:{sha:found.value.tree},parents:found.value.parents.map(sha=>({sha}))};}
+  if(rest==='/commits'){const list=[];for(let sha=repo.refs[url.searchParams.get('sha')]||repo.refs.main;sha&&list.length<30;sha=objects.get(sha).value.parents[0]){const {message,date}=objects.get(sha).value;list.push({sha,commit:{message:message||'Aztex: automatic report backup',author:{name:'tester',date}},author:{login:'tester'},parents:objects.get(sha).value.parents.map(value=>({sha:value}))});}return list;}
+  if(rest==='/collaborators')return ['tester','mei'].map((login,index)=>({id:index+7,login,permissions:{push:true}}));
   return stop(404,`Not simulated: ${method} ${route}`);
 }
-function lab(route){
+const person=request=>/AztexUser\/(\w+)/.exec(request.headers['user-agent']||'')?.[1]||'tester';
+function lab(route,login='tester'){
   if(route==='/health')return {configured:true,mode:'peer'};
   if(route==='/auth/logout'){control.signedIn=false;return {};}
   if(!control.signedIn)stop(401,'Sign in');
-  if(route==='/me')return {id:'7',login:'tester',appSlug:'aztex-test'};
+  if(route==='/me')return {id:login==='tester'?'7':String(100+login.length),login,appSlug:'aztex-test'};
   if(route==='/auth/token')return {token:'pretend',expires:Date.now()+3600000};
   if(route==='/invitations')return {invitations:[]};
   return stop(404,`Not simulated: ${route}`);
 }
-http.createServer(async(request,response)=>{
+const server=http.createServer(async(request,response)=>{
   const url=new URL(request.url,origin);
   response.setHeader('Access-Control-Allow-Origin',request.headers.origin||origin);response.setHeader('Access-Control-Allow-Credentials','true');response.setHeader('Access-Control-Allow-Headers','authorization,content-type,x-github-api-version');response.setHeader('Access-Control-Allow-Methods','GET,POST,PUT,PATCH,DELETE');
   if(request.method==='OPTIONS')return response.writeHead(204).end();
@@ -71,7 +76,7 @@ http.createServer(async(request,response)=>{
     if(service==='gh'){log.push(`${request.method} ${url.pathname}`);await new Promise(done=>setTimeout(done,control.delay));}
     try{
       if(control.fail&&url.pathname.includes(control.fail))stop(500,'Pretend failure');
-      const raw=/raw/.test(request.headers.accept||''),value=service==='gh'?api(request.method,url,text?JSON.parse(text):undefined,raw):lab(url.pathname);
+      const raw=/raw/.test(request.headers.accept||''),value=service==='gh'?api(request.method,url,text?JSON.parse(text):undefined,raw):lab(url.pathname,person(request));
       if(Buffer.isBuffer(value))response.writeHead(200,{'Content-Type':'application/octet-stream'}).end(value);else json(200,value);
     }catch(error){json(error.status||500,{message:error.message,error:error.message});}
     return;
@@ -81,4 +86,17 @@ http.createServer(async(request,response)=>{
   const type=types[path.extname(file)]||'application/octet-stream';response.setHeader('Content-Type',type);response.setHeader('Cache-Control','no-store');
   if(/\.m?js$/.test(file)){response.end(fs.readFileSync(file,'utf8').replaceAll('https://lab-api.vocaldive.com',`${origin}/lab`).replaceAll('https://api.github.com',`${origin}/gh`));return;}
   fs.createReadStream(file).pipe(response);
-}).listen(port,'127.0.0.1',()=>console.log(`${origin}/AzTex/`));
+});
+// The same small relay as cloud/src/peer/signal.ts: it only introduces browsers to each other.
+const {default:ws}=await import(path.resolve(import.meta.dirname,'../../node_modules/.pnpm/ws@8.23.1/node_modules/ws/index.js')).catch(()=>({}));
+if(ws)new ws.WebSocketServer({server}).on('connection',(socket,request)=>{
+  const [,,kind,room]=new URL(request.url,origin).pathname.split('/');Object.assign(socket,{kind,room,topics:new Set()});socket.send('{"type":"connected","storesReports":false}');
+  socket.on('message',raw=>{const message=JSON.parse(raw);
+    if(message.type==='ping')socket.send('{"type":"pong"}');
+    else if(message.type==='subscribe')message.topics?.forEach(topic=>socket.topics.add(topic));
+    else if(message.type==='unsubscribe')message.topics?.forEach(topic=>socket.topics.delete(topic));
+    else if(message.type==='publish')for(const other of peers)if(other!==socket&&other.kind==='signal'&&other.room===room&&other.topics.has(message.topic))other.send(JSON.stringify({type:'publish',topic:message.topic,data:message.data}));
+  });
+  peers.add(socket);socket.on('close',()=>peers.delete(socket));
+});
+server.listen(port,'127.0.0.1',()=>console.log(`${origin}/AzTex/`));

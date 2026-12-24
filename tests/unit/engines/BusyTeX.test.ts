@@ -291,6 +291,17 @@ describe('BusyTeXService', () => {
         });
     });
 
+    it('gives LuaLaTeX the full set and returns to the small one afterwards', async () => {
+        const spy = jest.spyOn(require('@src/extensions/texlyre-busytex/BusyTeXEngine').busyTeXEngine, 'setSelectedBundles');
+        busyTexService.setSelectedBundles(['core']);
+        await busyTexService.initialize('busytex-luatex');
+        expect(spy).toHaveBeenLastCalledWith([BUSYTEX_BUNDLE_URLS['full']]);
+        busyTexService.setSelectedBundles(['core']);
+        expect(spy).toHaveBeenLastCalledWith([BUSYTEX_BUNDLE_URLS['full']]);
+        await busyTexService.initialize('busytex-pdftex');
+        expect(spy).toHaveBeenLastCalledWith([BUSYTEX_BUNDLE_URLS['core']]);
+    });
+
     describe('isBundleCached / deleteBundle', () => {
         it('delegates isBundleCached to isPackageCached with the correct URL', async () => {
             (isPackageCached as jest.Mock).mockResolvedValueOnce(true);

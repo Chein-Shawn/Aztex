@@ -63,8 +63,16 @@ class BusyTeXService {
 
 	setSelectedBundles(bundles: string[]): void {
 		this.selectedBundles = [...new Set(bundles.map(currentBundle))];
-		const urls = this.selectedBundles.map((b) => BUSYTEX_BUNDLE_URLS[b]);
-		busyTeXEngine.setSelectedBundles(urls);
+		busyTeXEngine.setSelectedBundles(
+			this.bundleUrls(busyTeXEngine.getCurrentEngineType()),
+		);
+	}
+
+	/** LuaLaTeX reads its fonts and format in ways the small set cannot fetch on demand. */
+	private bundleUrls(engineType: BusyTeXEngineType): string[] {
+		const bundles =
+			engineType === 'busytex-luatex' ? ['full'] : this.selectedBundles;
+		return bundles.map((b) => BUSYTEX_BUNDLE_URLS[b]).filter(Boolean);
 	}
 
 	setUseWorker(useWorker: boolean): void {
@@ -98,10 +106,7 @@ class BusyTeXService {
 	async initialize(
 		engineType: BusyTeXEngineType = 'busytex-xetex',
 	): Promise<void> {
-		const urls = this.selectedBundles
-			.map((b) => BUSYTEX_BUNDLE_URLS[b])
-			.filter(Boolean);
-		busyTeXEngine.setSelectedBundles(urls);
+		busyTeXEngine.setSelectedBundles(this.bundleUrls(engineType));
 		busyTeXEngine.setTexliveEndpoint(this.texliveEndpoint);
 		await busyTeXEngine.initialize(engineType);
 	}

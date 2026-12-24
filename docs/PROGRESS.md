@@ -17,6 +17,7 @@
 
 「之前」取自第一輪的量測，環境不同，只供參考。
 
+- **上線後立即修正**：第一次編譯留下的套件檔曾被當成使用者的原始碼，其中的 `\directlua` 讓下一次完整編譯改用 LuaLaTeX，而精簡資料沒有它的檔案，於是失敗。現在只看使用者自己的檔案，LuaLaTeX 報告則改用完整資料（第一次約 200 MB）。`scripts/dev/check-edit.mjs` 會重跑「開新報告 → 改字 → 再編譯」。
 - 檔案：`LivePreviewService.ts` 決定何時送出什麼；`extras/renderers/pdf/livePages.ts` 換頁；`fetch-made-engine.mjs` 讓乾淨的環境取回自製引擎檔並核對雜湊值。
 - 驗證：型別檢查、1,781 項前端測試（另 16 項沿用上游略過）、29 項 worker 測試、正式建置通過；瀏覽器檢查 XeLaTeX 與 pdfLaTeX 範本、多檔案且有錯誤的報告、未完成的指令、多出一頁、改完立刻下載、雙擊跳轉。
 - 未驗證：Safari、Firefox、手機，以及正式站上全新裝置的首次時間。
