@@ -384,7 +384,7 @@ class LaTeXService {
 			)
 				return;
 			this.showLoadingNotification(
-				t('Initializing BusyTeX engine...'),
+				t('Getting LaTeX ready…'),
 				operationId,
 				format,
 			);

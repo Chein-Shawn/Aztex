@@ -1,7 +1,7 @@
 {
   "_meta": {
-    "lastUpdated": "2026-12-24T02:02:37.817Z",
-    "totalKeys": 4010
+    "lastUpdated": "2026-12-24T02:56:14.448Z",
+    "totalKeys": 4066
   },
   "languages": [
     {
@@ -10,8 +10,8 @@
       "nativeName": "繁體中文",
       "direction": "ltr",
       "coverage": 100,
-      "totalKeys": 3948,
-      "translatedKeys": 3948,
+      "totalKeys": 4004,
+      "translatedKeys": 4004,
       "filePath": "locales/zh-Hant.json"
     },
     {
@@ -20,8 +20,8 @@
       "nativeName": "English",
       "direction": "ltr",
       "coverage": 100,
-      "totalKeys": 4010,
-      "translatedKeys": 4010,
+      "totalKeys": 4066,
+      "translatedKeys": 4066,
       "filePath": "locales/en.json"
     },
     {
@@ -30,8 +30,8 @@
       "nativeName": "简体中文",
       "direction": "ltr",
       "coverage": 100,
-      "totalKeys": 3948,
-      "translatedKeys": 3948,
+      "totalKeys": 4004,
+      "translatedKeys": 4004,
       "filePath": "locales/zh-CN.json"
     },
     {
@@ -39,8 +39,8 @@
       "name": "Arabic",
       "nativeName": "العربية",
       "direction": "rtl",
-      "coverage": 70,
-      "totalKeys": 4010,
+      "coverage": 69,
+      "totalKeys": 4066,
       "translatedKeys": 2813,
       "filePath": "locales/ar.json"
     },
@@ -49,8 +49,8 @@
       "name": "Spanish",
       "nativeName": "Español",
       "direction": "ltr",
-      "coverage": 68,
-      "totalKeys": 4010,
+      "coverage": 67,
+      "totalKeys": 4066,
       "translatedKeys": 2761,
       "filePath": "locales/es.json"
     },
@@ -59,8 +59,8 @@
       "name": "German",
       "nativeName": "Deutsch",
       "direction": "ltr",
-      "coverage": 68,
-      "totalKeys": 4010,
+      "coverage": 67,
+      "totalKeys": 4066,
       "translatedKeys": 2730,
       "filePath": "locales/de.json"
     },
@@ -69,8 +69,8 @@
       "name": "Italian",
       "nativeName": "Italiano",
       "direction": "ltr",
-      "coverage": 67,
-      "totalKeys": 4010,
+      "coverage": 66,
+      "totalKeys": 4066,
       "translatedKeys": 2704,
       "filePath": "locales/it.json"
     }

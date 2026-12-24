@@ -1,41 +1,13 @@
 // src/components/common/SplashScreen.tsx
 import type React from 'react';
-import { useEffect, useState } from 'react';
 
-import { t } from '@/i18n';
-import aztexLogo from '../../assets/images/aztex-icon-192.png';
+import Waiting from '../lab/Waiting';
 
 interface SplashScreenProps {
 	isVisible: boolean;
 }
 
-const SplashScreen: React.FC<SplashScreenProps> = ({ isVisible }) => {
-	const [themeLoaded, setThemeLoaded] = useState(false);
-
-	useEffect(() => {
-		const timer = setTimeout(() => {
-			setThemeLoaded(true);
-		}, 100);
-
-		return () => clearTimeout(timer);
-	}, []);
-
-	if (!isVisible) return null;
-
-	return (
-		<div className={`splash-screen ${themeLoaded ? 'theme-loaded' : ''}`}>
-			<div className='splash-content'>
-				<div className='splash-logo'>
-					<img src={aztexLogo} alt='Aztex' />
-				</div>
-				<h1 className='splash-title'>Aztex</h1>
-				<div className='splash-loading'>
-					<div className='loading-spinner' />
-					<p>{t('Loading TeXlyre...')}</p>
-				</div>
-			</div>
-		</div>
-	);
-};
+const SplashScreen: React.FC<SplashScreenProps> = ({ isVisible }) =>
+	isVisible ? <Waiting /> : null;
 
 export default SplashScreen;

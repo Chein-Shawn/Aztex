@@ -37,11 +37,12 @@ export async function browser({port=9500,width=1280,height=800,scale=2,user='tes
     async shot(file){await fs.writeFile(file,Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'));},
     async move(x,y,time=450){note('move',{x,y,time});await sleep(time);await mouse('mouseMoved',x,y);},
     async click(target,{time=450,dx=.5,dy=.5,count=1}={}){
-      await page.until(find(target),20000);const r=typeof target==='object'?target:await rect(target),x=r.x+r.width*dx,y=r.y+r.height*dy;
+      if(typeof target==='string')await page.until(find(target),20000);const r=typeof target==='object'?target:await rect(target),x=r.x+r.width*dx,y=r.y+r.height*dy;
       await page.move(x,y,time);note('click',{x,y});for(let n=1;n<=count;n++){await mouse('mousePressed',x,y,{button:'left',clickCount:n});await mouse('mouseReleased',x,y,{button:'left',clickCount:n});}
     },
+    async drag(from,to){await page.move(from.x,from.y,300);await sleep(250);await mouse('mousePressed',from.x,from.y,{button:'left',buttons:1,clickCount:1});note('move',{...to,time:450});for(let step=1;step<=15;step++){await sleep(30);await mouse('mouseMoved',from.x+(to.x-from.x)*step/15,from.y+(to.y-from.y)*step/15,{button:'left',buttons:1});}await sleep(120);await mouse('mouseReleased',to.x,to.y,{button:'left',clickCount:1});},
     async type(text,pause=45){for(const char of text){if(char==='\n')await page.key('Enter');else await send('Input.insertText',{text:char});await sleep(pause*(.6+.8*Math.abs(Math.sin(text.length*7+char.charCodeAt(0)))));}},
-    async key(key,modifiers=0,code=key.length===1?`Key${key.toUpperCase()}`:key){const number={Enter:13,End:35,Home:36,Backspace:8,ArrowDown:40,ArrowUp:38,Escape:27}[key]??key.toUpperCase().charCodeAt(0);const base={key,code,modifiers,windowsVirtualKeyCode:number};await send('Input.dispatchKeyEvent',{type:key==='Enter'?'keyDown':'rawKeyDown',...base,...(key==='Enter'?{text:'\r'}:{})});await send('Input.dispatchKeyEvent',{type:'keyUp',...base});},
+    async key(key,modifiers=0,code=key.length===1?`Key${key.toUpperCase()}`:key){const number={Enter:13,End:35,Home:36,Backspace:8,ArrowDown:40,ArrowUp:38,Escape:27,F2:113}[key]??key.toUpperCase().charCodeAt(0);const base={key,code,modifiers,windowsVirtualKeyCode:number};await send('Input.dispatchKeyEvent',{type:key==='Enter'?'keyDown':'rawKeyDown',...base,...(key==='Enter'?{text:'\r'}:{})});await send('Input.dispatchKeyEvent',{type:'keyUp',...base});},
     async files(selector,list){await page.until(`document.querySelector(${JSON.stringify(selector)})`,20000);await sleep(1500);const {result}=await send('Runtime.evaluate',{expression:`document.querySelector(${JSON.stringify(selector)})`});await send('DOM.setFileInputFiles',{objectId:result.objectId,files:list});},
     /** Named moments and places that the cut refers to. */
     async mark(name,target){note('mark',{name,...(target?{rect:await rect(target)}:{})});},

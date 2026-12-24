@@ -9,6 +9,8 @@ import i18next from '@/i18n';
 import {authService} from '../../services/AuthService';
 import {LAB_API,cloudJSON,cloudRuntime,CloudError,repositoryName} from './cloudRuntime';
 import {enablePeerRepositories} from './peerRepository';
+import DemoClip from './DemoClip';
+import Waiting from './Waiting';
 import WorkspaceChrome,{WorkspaceIcon} from './WorkspaceChrome';
 import {openCloudProject} from './cloudProjects';
 import {saveWorkspaceIntent} from './workspaceFlow';
@@ -102,26 +104,28 @@ export default function CloudEntry() {
       setMessage(error instanceof Error?error.message:t('Could not open the cloud workspace'));setState('error');
     }
   }
-  if(import.meta.env?.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<p>Loading…</p>}><App/></Suspense>;
-  if(state==='view'&&invitation)return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><SharedView token={invitation.token}/></Suspense>;
+  if(import.meta.env?.VITE_LAB_OFFLINE==='1')return <Suspense fallback={<Waiting/>}><App/></Suspense>;
+  if(state==='view'&&invitation)return <Suspense fallback={<Waiting/>}><SharedView token={invitation.token}/></Suspense>;
   if(state==='invite'&&invitation)return <InvitePage {...invitation} onJoined={repo=>{forgetShare();consumeGithubReturn();location.hash=`#report:${repo}`;location.reload();}}/>;
-  if(state==='ready')return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><App/></Suspense>;
+  if(state==='ready')return <Suspense fallback={<Waiting/>}><App/></Suspense>;
   if(state==='login')return <VisitorHome signIn={configured?`${LAB_API}/auth/start`:undefined} error={message}
     onOpenDraft={id=>{localFlow.current=true;history.replaceState(null,'',`#yjs:${id}`);void authService.cacheLocalIdentity().then(()=>setState('ready'));}}
     onPrepared={async()=>{localFlow.current=true;try{const draft=await activeReportDraft();if(!draft)return;startOpenMeasurement(draft.template?'template':'upload');setState('loading');const id=await createLocalWorkspace(draft,setProgress);history.replaceState(null,'',`#yjs:${id}`);setState('ready');}catch(error){setMessage((error as Error).message);setState('login');}}}/>;
+  if(state!=='error'&&!opening&&!progress)return <Waiting label='Checking your sign-in'/>;
   return <WorkspaceChrome login>
-    <main className='az-login-content'>
+    <main className={state==='error'?'az-login-content':'az-login-content az-opening-content'}>
       <section className='az-login-panel' data-state={state}>
-        <span className='az-login-symbol'><WorkspaceIcon name='report'/></span>
         {state==='error'?<>
+          <span className='az-login-symbol'><WorkspaceIcon name='report'/></span>
           <h2>{t('This report did not open')}</h2>
           {setupError?<ReportSetupFailure error={setupError} onRetry={()=>void openReport(opening,false)} onTakeover={()=>void openReport(opening,false,true)} onLeave={toReports}/>
             :<><div className='az-error' role='alert'>{t(message)}</div><div className='az-setup-actions'><button className='az-button az-primary' onClick={()=>location.reload()}>{t('Try again')}</button></div></>}
-        </>:opening||progress?<>
+        </>:<>
           <h2>{t('Opening report')}</h2>
           <ReportOpeningProgress repository={opening||t('Opening report')} progress={progress} onCancel={opening?()=>opener.current?.abort(new OpeningCancelled()):undefined}/>
-        </>:<><h2>{t('Checking your sign-in')}</h2><p className='az-loading' role='status'><span className='az-spinner'/>{t('One moment…')}</p></>}
+        </>}
       </section>
+      {state!=='error'&&<DemoClip/>}
     </main>
   </WorkspaceChrome>;
 }

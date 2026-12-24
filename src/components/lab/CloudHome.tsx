@@ -12,6 +12,7 @@ import {useReportPages} from './homePages';
 import {localWorkspaces} from './localWorkspaceIndex';
 import Modal from '../common/Modal';
 import GitHubPermissionHelp from './GitHubPermissionHelp';
+import DemoClip from './DemoClip';
 import ReportOpeningProgress from './ReportOpeningProgress';
 import ReportSetupFailure from './ReportSetupFailure';
 import {OpeningCancelled,ReportSetupError,type ReportProgress} from './reportProgress';
@@ -180,6 +181,6 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
       <div className='az-dialog-help'><GitHubPermissionHelp/></div>
       </div>
     </Modal>
-    <Modal isOpen={Boolean(opening)} onClose={()=>{}} showCloseButton={false} closeOnClickOutside={false} title={t('Opening report')} size='small'>{opening&&<ReportOpeningProgress repository={opening} progress={progress} onCancel={()=>cancel.current?.abort(new OpeningCancelled())}/>}</Modal>
+    <Modal isOpen={Boolean(opening)} onClose={()=>{}} showCloseButton={false} closeOnClickOutside={false} title={t('Opening report')} size='large'>{opening&&<div className='az-opening-with-clip'><ReportOpeningProgress repository={opening} progress={progress} onCancel={()=>cancel.current?.abort(new OpeningCancelled())}/><DemoClip/></div>}</Modal>
   </WorkspaceChrome>;
 }

@@ -290,6 +290,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Films are read in pieces, which the cache cannot keep. Aztex works without them.
+  if (url.pathname.endsWith('.mp4')) {
+    return;
+  }
+
   const isSameOriginAppResource =
     url.origin === self.location.origin &&
     url.pathname.startsWith(BASE_PATH);

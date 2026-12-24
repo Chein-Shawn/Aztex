@@ -126,17 +126,16 @@ function commandBlocks(log: string, command: RegExp): string[] {
 	return log.split(/^======\s*$/m).filter((block) => command.test(block));
 }
 
+// TeX runs several times. The first run cannot know labels and citations yet, so
+// only the last one says what is wrong with the finished pages.
 function extractCompilerOutput(log: string): string {
-	const transcripts: string[] = [];
-
-	for (const block of commandBlocks(log, /^\$ (?:pdflatex|xelatex|lualatex)/m)) {
-		const logSection = sliceSection(block, 'LOG:');
-		const stdoutSection = sliceSection(block, 'STDOUT:');
-		const chosen = logSection && logSection.trim() ? logSection : stdoutSection;
-		if (chosen?.trim()) transcripts.push(chosen);
+	const runs = commandBlocks(log, /^\$ (?:pdf|xe|lua\w*)latex/m).reverse();
+	for (const block of runs) {
+		const own = sliceSection(block, 'LOG:');
+		const said = own?.trim() ? own : sliceSection(block, 'STDOUT:');
+		if (said?.trim()) return said;
 	}
-
-	return transcripts.length > 0 ? transcripts.join('\n') : log;
+	return log;
 }
 
 // BibTeX and Biber report on their own, and TeX never repeats the reason: a

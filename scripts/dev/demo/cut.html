@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><canvas id="c" width="1280" height="800"></canvas>
+<script>
+const W=1280,H=800,CARD={x:36,y:32,w:1208,h:660},g=c.getContext('2d',{alpha:false}),films={},pictures=new Map();
+const ease=t=>t<=0?0:t>=1?1:1-(1-t)**4,smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*t;
+const FONT='"PingFang TC","Helvetica Neue",sans-serif';
+async function picture(film,at){let i=film.frames.findLastIndex(f=>f.at<=at);if(i<0)i=0;const key=film.folder+film.frames[i].file;if(!pictures.has(key)){if(pictures.size>12){const [first,bitmap]=pictures.entries().next().value;bitmap.close();pictures.delete(first);}pictures.set(key,await createImageBitmap(await (await fetch(key)).blob()));}return pictures.get(key);}
+function pointer(film,at){let x=film.width/2,y=film.height*.7,hit,writing=0;for(const e of film.events){if(e.at>at)break;if(e.kind==='mark'&&e.name==='caret')writing=e.at;if(e.kind==='move'){writing=0;const t=smooth((at-e.at)/e.time);x=mix(x,e.x,t);y=mix(y,e.y,t);}if(e.kind==='click')hit=e;}return {x,y,shown:writing?1-smooth((at-writing-150)/200):1,hit:hit&&at-hit.at<450?(at-hit.at)/450:undefined};}
+function card(box,draw){g.save();g.shadowColor='rgba(0,0,0,.45)';g.shadowBlur=40;g.shadowOffsetY=16;g.fillStyle='#fff';g.beginPath();g.roundRect(box.x,box.y,box.w,box.h,18);g.fill();g.shadowColor='transparent';g.shadowOffsetY=0;g.clip();draw();g.restore();}
+async function screen(film,at,view,box){
+  const image=await picture(film,at),k=image.width/film.width,h=view.w*box.h/box.w;
+  const x=Math.max(0,Math.min(film.width-view.w,view.x)),y=Math.max(0,Math.min(film.height-h,view.y)),z=box.w/view.w;
+  card(box,()=>{g.imageSmoothingQuality='high';g.drawImage(image,x*k,y*k,view.w*k,h*k,box.x,box.y,box.w,box.h);
+    for(const e of film.events)if(e.kind==='mark'&&e.rect&&at>=e.at&&at<e.at+1300){const t=(at-e.at)/1300,r=e.rect,p=6+10*(1-ease(t*2));g.strokeStyle=`rgba(240,170,60,${1-t})`;g.lineWidth=5;g.shadowColor='rgba(240,170,60,.9)';g.shadowBlur=24;g.beginPath();g.roundRect(box.x+(r.x-x)*z-p,box.y+(r.y-y)*z-p,r.width*z+2*p,r.height*z+2*p,14);g.stroke();g.shadowBlur=0;}
+    const p=pointer(film,at),px=box.x+(p.x-x)*z,py=box.y+(p.y-y)*z;
+    if(p.hit!==undefined){g.strokeStyle=`rgba(16,120,88,${1-p.hit})`;g.lineWidth=5*(1-p.hit)+1;g.beginPath();g.arc(px,py,10+46*ease(p.hit),0,7);g.stroke();}
+    g.save();g.globalAlpha=p.shown;g.shadowOffsetY=2;g.translate(px,py);g.scale(1.5,1.5);g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=5;g.fillStyle='#111';g.strokeStyle='#fff';g.lineWidth=1.6;g.beginPath();for(const [i,q]of [[0,0],[0,17],[4,13.2],[6.8,19.6],[9.6,18.4],[6.8,12.2],[12.2,12]].entries())i?g.lineTo(...q):g.moveTo(...q);g.closePath();g.fill();g.stroke();g.restore();});
+}
+function backdrop(t){const b=g.createLinearGradient(0,0,W,H);b.addColorStop(0,'#0c3b30');b.addColorStop(.55,'#125a47');b.addColorStop(1,'#0a2f27');g.fillStyle=b;g.fillRect(0,0,W,H);const x=mix(-300,W+300,(t/7)%1),s=g.createRadialGradient(x,120,0,x,120,620);s.addColorStop(0,'rgba(236,190,110,.22)');s.addColorStop(1,'rgba(236,190,110,0)');g.fillStyle=s;g.fillRect(0,0,W,H);}
+function caption(text,t){if(!text)return;g.save();g.beginPath();g.rect(0,700,W,100);g.clip();g.font=`600 40px ${FONT}`;g.textBaseline='middle';g.fillStyle='#ecbe6e';g.fillRect(48,727,7,42*ease(t/.35));g.globalAlpha=smooth(t/.2);g.fillStyle='#fff';g.fillText(text,74,mix(790,748,ease(t/.45)));g.restore();}
+function title(text,t,length){const a=1-smooth((t-length+.25)/.25);if(a<=0)return;g.save();g.globalAlpha=a;g.fillStyle='rgba(8,38,31,.78)';g.fillRect(0,0,W,H);const lines=text.split('\n'),size=112;g.font=`700 ${size}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';
+  lines.forEach((line,i)=>{const s=ease((t-.05-i*.13)/.5),y=H/2+(i-(lines.length-1)/2)*size*1.22;g.save();g.beginPath();g.rect(0,y-size*.62,W,size*1.24);g.clip();g.fillStyle=i===lines.length-1&&lines.length>1?'#f3cc84':'#fff';g.fillText(line,W/2,y+(1-s)*size*1.2);g.restore();});g.restore();}
+window.load=async(name,folder)=>{const film=await (await fetch(folder+'/film.json')).json();films[name]={...film,folder:folder+'/'};return Object.fromEntries(film.events.filter(e=>e.name).map(e=>[e.name,e.at]));};
+/** One picture of the finished clip. Everything depends only on the time, so a clip can be made again. */
+window.paint=async(cut,time)=>{
+  backdrop(time);let start=0,index=0;while(index<cut.shots.length-1&&time>=start+cut.shots[index].length)start+=cut.shots[index++].length;
+  const shot=cut.shots[index],into=time-start,part=Math.min(1,into/shot.length),before=cut.shots[index-1];
+  const at=shot.from+(shot.to-shot.from)*part,view={...shot.view};
+  if(shot.next){const t=smooth((into-shot.length*.45)/.7);for(const k of ['x','y','w'])view[k]=mix(view[k],shot.next[k],t);}
+  const old=before&&(before.next||before.view);if(old&&!shot.jump){const t=ease(into/.6);for(const k of ['x','y','w'])view[k]=mix(old[k],view[k],t);}
+  const push=1-.03*part;view.x+=view.w*(1-push)/2;view.y+=view.w*(1-push)/4;view.w*=push;
+  const swing=shot.jump&&before?1-ease(into/.4):0;
+  g.save();if(swing){g.translate(W*.55*swing,0);g.filter=`blur(${10*swing}px)`;}
+  if(shot.pair){const gap=20,w=(CARD.w-gap)/2;await screen(films[shot.film],at,view,{...CARD,w});await screen(films[shot.pair],at,view,{...CARD,x:CARD.x+w+gap,w});}else await screen(films[shot.film],at,view,CARD);
+  g.restore();let since=into;for(let i=index;i>0&&cut.shots[i-1].say===shot.say;i--)since+=cut.shots[i-1].length;caption(shot.say,since);title(cut.title,time,1);
+  return c.toDataURL('image/jpeg',.94).slice(23);
+};
+</script>

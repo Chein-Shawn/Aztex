@@ -1,6 +1,8 @@
 // Serves the real production bundle with a pretend sign-in service and a pretend GitHub,
 // kept in memory, so opening, cancelling and interrupted setups can be tried by hand.
 // Nothing leaves this computer. Usage: node scripts/dev/mock-github.mjs [port]
+//   UI_LANGUAGE=en              start in this language
+//   OWNER=name                  whose reports these are
 //   GET /control?delay=800      slow every GitHub answer down (milliseconds)
 //   GET /control?fail=blobs     answer 500 for paths containing the text; empty to stop
 //   GET /control?signedIn=0     sign out behind the page's back
@@ -13,20 +15,21 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 const root=path.resolve(import.meta.dirname,'../../dist'),port=Number(process.argv[2]||4190),origin=`http://localhost:${port}`;
 const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.wasm':'application/wasm','.svg':'image/svg+xml','.png':'image/png','.pdf':'application/pdf'};
+const OWNER=process.env.OWNER||'tester';
 const control={delay:60,fail:'',signedIn:true};let log=[];
 const peers=new Set(),objects=new Map(),repos=new Map();let serial=41;
 const put=(type,value)=>{const body=type==='blob'?value:Buffer.from(JSON.stringify(value)+(type==='commit'?Math.random():''));const sha=createHash('sha1').update(`${type} ${body.length}\0`).update(body).digest('hex');objects.set(sha,{type,value});return sha;};
 const stop=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const treeOf=sha=>{const found=objects.get(sha)||stop(404,'Not Found');return found.type==='commit'?objects.get(found.value.tree).value:found.value;};
-const commit=(repo,tree,parents=repo.refs.main?[repo.refs.main]:[])=>put('commit',{tree:put('tree',tree),parents,message:''});
-const show=repo=>({id:repo.id,name:repo.name,full_name:`tester/${repo.name}`,description:repo.description,private:true,default_branch:'main',permissions:{push:true,admin:true},owner:{login:'tester'},pushed_at:repo.pushed,updated_at:repo.pushed});
+const commit=(repo,tree,parents=repo.refs.main?[repo.refs.main]:[])=>put('commit',{tree:put('tree',tree),parents,message:'',date:new Date().toISOString()});
+const show=repo=>({id:repo.id,name:repo.name,full_name:`${OWNER}/${repo.name}`,description:repo.description,private:true,default_branch:'main',permissions:{push:true,admin:true},owner:{login:OWNER},pushed_at:repo.pushed,updated_at:repo.pushed});
 function api(method,url,body,raw){
   const route=url.pathname;
-  if(route.startsWith('/apps/'))return {permissions:{administration:'write'},owner:{login:'tester'}};
+  if(route.startsWith('/apps/'))return {permissions:{administration:'write'},owner:{login:OWNER}};
   if(route==='/user/installations')return {installations:[{id:1}]};
   if(route==='/user/installations/1/repositories')return {repositories:[...repos.values()].map(show)};
   if(route==='/user/repos'){if(method==='GET')return [...repos.values()].map(show);if(repos.has(body.name))stop(422,'name already exists');const repo={id:++serial,name:body.name,description:body.description,refs:{},pushed:new Date().toISOString()};repos.set(body.name,repo);return show(repo);}
-  const match=route.match(/^\/repos\/tester\/([^/]+)(.*)$/),repo=match&&repos.get(match[1]);if(!repo)stop(404,'Not Found');const rest=match[2];
+  const match=route.match(/^\/repos\/\w+\/([^/]+)(.*)$/),repo=match&&repos.get(match[1]);if(!repo)stop(404,'Not Found');const rest=match[2];
   if(!rest)return show(repo);
   if(rest.startsWith('/contents/')){
     const file=decodeURIComponent(rest.slice(10)),tree=repo.refs.main?{...treeOf(repo.refs.main)}:{},old=tree[file];
@@ -45,16 +48,16 @@ function api(method,url,body,raw){
   if(rest.startsWith('/git/trees/')){const key=rest.slice(11);return {sha:key,truncated:false,tree:Object.entries(treeOf(repo.refs[key]||key)).map(([path,sha])=>({path,sha,type:'blob',mode:'100644',size:objects.get(sha).value.length}))};}
   if(rest==='/git/commits')return {sha:put('commit',{tree:body.tree,parents:body.parents,message:body.message,date:new Date().toISOString()})};
   if(rest.startsWith('/git/commits/')){const found=objects.get(rest.slice(13))||stop(404,'Not Found');return {sha:rest.slice(13),tree:{sha:found.value.tree},parents:found.value.parents.map(sha=>({sha}))};}
-  if(rest==='/commits'){const list=[];for(let sha=repo.refs[url.searchParams.get('sha')]||repo.refs.main;sha&&list.length<30;sha=objects.get(sha).value.parents[0]){const {message,date}=objects.get(sha).value;list.push({sha,commit:{message:message||'Aztex: automatic report backup',author:{name:'tester',date}},author:{login:'tester'},parents:objects.get(sha).value.parents.map(value=>({sha:value}))});}return list;}
-  if(rest==='/collaborators')return ['tester','mei'].map((login,index)=>({id:index+7,login,permissions:{push:true}}));
+  if(rest==='/commits'){const list=[];for(let sha=repo.refs[url.searchParams.get('sha')]||repo.refs.main;sha&&list.length<30;sha=objects.get(sha).value.parents[0]){const {message,date}=objects.get(sha).value;list.push({sha,commit:{message:message||'Aztex: automatic report backup',author:{name:OWNER,date}},author:{login:OWNER},parents:objects.get(sha).value.parents.map(value=>({sha:value}))});}return list;}
+  if(rest==='/collaborators')return [OWNER,'mei'].map((login,index)=>({id:index+7,login,permissions:{push:true}}));
   return stop(404,`Not simulated: ${method} ${route}`);
 }
-const person=request=>/AztexUser\/(\w+)/.exec(request.headers['user-agent']||'')?.[1]||'tester';
-function lab(route,login='tester'){
+const person=request=>/AztexUser\/(\w+)/.exec(request.headers['user-agent']||'')?.[1]||OWNER;
+function lab(route,login=OWNER){
   if(route==='/health')return {configured:true,mode:'peer'};
   if(route==='/auth/logout'){control.signedIn=false;return {};}
   if(!control.signedIn)stop(401,'Sign in');
-  if(route==='/me')return {id:login==='tester'?'7':String(100+login.length),login,appSlug:'aztex-test'};
+  if(route==='/me')return {id:login===OWNER?'7':String(100+login.length),login,appSlug:'aztex-test'};
   if(route==='/auth/token')return {token:'pretend',expires:Date.now()+3600000};
   if(route==='/invitations')return {invitations:[]};
   return stop(404,`Not simulated: ${route}`);
@@ -85,6 +88,7 @@ const server=http.createServer(async(request,response)=>{
   if(!file.startsWith(root+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return response.writeHead(404).end();
   const type=types[path.extname(file)]||'application/octet-stream';response.setHeader('Content-Type',type);response.setHeader('Cache-Control','no-store');
   if(/\.m?js$/.test(file)){response.end(fs.readFileSync(file,'utf8').replaceAll('https://lab-api.vocaldive.com',`${origin}/lab`).replaceAll('https://api.github.com',`${origin}/gh`));return;}
+  if(process.env.UI_LANGUAGE&&path.basename(file)==='userdata.json'){response.end(fs.readFileSync(file,'utf8').replace(/("language":\s*)"[^"]*"/,`$1"${process.env.UI_LANGUAGE}"`));return;}
   fs.createReadStream(file).pipe(response);
 });
 // The same small relay as cloud/src/peer/signal.ts: it only introduces browsers to each other.

@@ -33,7 +33,7 @@ const zip = new JSZip();
 const tracked = spawnSync('git',['ls-files','--cached','--others','--exclude-standard','-z'], {cwd:root,encoding:'utf8'});
 if (tracked.status !== 0) throw new Error('Cannot enumerate corresponding source');
 for (const name of tracked.stdout.split('\0').filter(Boolean)) {
-  if (name.startsWith('../') || name.startsWith('dist/') || name.startsWith('public/templates/')) continue;
+  if (name.startsWith('../') || name.startsWith('dist/') || name.startsWith('public/templates/') || name.startsWith('public/demo/')) continue;
   const full = path.join(root,name);
   if ((await fs.stat(full)).isFile()) zip.file(name,await fs.readFile(full));
 }

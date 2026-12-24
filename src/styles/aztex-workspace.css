@@ -84,27 +84,6 @@
  .az-ai-panel>header{min-height:56px;padding:10px 14px}
 }
 /* About is a product page: value first, a compact feature comparison, licenses last. */
-.az-about{font:14px/1.65 system-ui,sans-serif;color:var(--text-color)}
-.az-about-intro{padding:8px 0 22px}
-.az-about-kicker{color:var(--lab-teal);font-size:12px;font-weight:650;letter-spacing:.02em}
-.az-about .az-about-intro h2{font-size:clamp(22px,3vw,32px);line-height:1.25;letter-spacing:-.035em;margin:8px 0 10px}
-.az-about-intro p{font-size:14px;max-width:620px;margin:0;color:var(--pico-muted-color)}
-.az-benefit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-bottom:28px;border-top:1px solid var(--pico-muted-border-color)}
-.az-benefit-grid section{padding:18px 0;border-bottom:1px solid var(--pico-muted-border-color)}
-.az-benefit-grid h3{font-size:14px;margin:0 0 6px}
-.az-benefit-grid p{font-size:12px;line-height:1.75;margin:0;color:var(--pico-muted-color)}
-.az-about>h2{font-size:19px;margin:12px 0}
-.az-about .az-comparison{min-width:830px;font-size:11px;line-height:1.6}
-.az-about .az-comparison caption{text-align:start;font-size:12px;color:var(--pico-muted-color);padding:0 0 12px}
-.az-about .az-comparison th,.az-about .az-comparison td{padding:12px 10px;border-color:var(--pico-muted-border-color);width:20%}
-.az-about .az-comparison thead{background:var(--pico-secondary-background)}
-.az-about .az-comparison tbody td:nth-child(2){background:color-mix(in srgb,var(--lab-teal) 6%,transparent);font-weight:550}
-.az-about .az-comparison thead th:nth-child(2){color:var(--lab-teal)}
-.az-about-details{padding:14px 0;border-top:1px solid var(--pico-muted-border-color);margin:14px 0 0;font-size:12px}
-.az-about-details summary{cursor:pointer;font-weight:550;color:var(--text-color)}
-.az-about-details p{line-height:1.8;margin:12px 0 0;color:var(--pico-muted-color)}
-.az-about-links{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;font-size:11px;margin:16px 0 8px}
-@media(max-width:600px){.az-benefit-grid{grid-template-columns:1fr}.az-about-intro{padding-top:0}.az-benefit-grid section{padding:14px 0}}
 .az-insert-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
 .az-insert-options button{margin:0;padding:9px 12px;font-size:12px;text-align:start;min-height:36px;background:transparent;color:inherit;border:1px solid var(--pico-muted-border-color);border-radius:5px}
 .az-insert-options button:hover{background:var(--pico-primary-focus)}

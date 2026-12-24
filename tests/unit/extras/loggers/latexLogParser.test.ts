@@ -215,3 +215,16 @@ Output written on _template.pdf (3 pages).`;
         });
     });
 });
+describe('several TeX runs', () => {
+	const run = (command: string, log: string, stdout: string) =>
+		`$ ${command} main.tex\nEXITCODE: 0\n\nTEXMFLOG:\n\n==\nMISSFONTLOG:\n\n==\nLOG:\n${log}\n==\nSTDOUT:\n${stdout}\n==\nSTDERR:\n\n======`;
+	const early = "LaTeX Warning: Reference `fig:peak' on page 1 undefined on input line 20.";
+	const last = "LaTeX Warning: Citation `tayler' on page 1 undefined on input line 11.";
+
+	it.each(['pdflatex', 'xelatex', 'luahblatex'])('reads only the last %s run', (command) => {
+		const found = parseLatexLog(
+			`${run(command, '', `${early}\n\n${last}`)}\n${run('bibtex8', '', '')}\n${run(command, last, last)}`,
+		);
+		expect(found.map((entry) => entry.kind)).toEqual(['citation']);
+	});
+});

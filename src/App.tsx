@@ -46,7 +46,6 @@ import './styles/components/latex-typst.css';
 import './styles/components/popover.css';
 import './styles/components/collaborator-avatars.css';
 import './styles/components/settings.css';
-import './styles/components/splash-screen.css';
 import './styles/components/privacy.css';
 import './styles/vocaldive-lab.css';
 import './styles/aztex-workspace.css';

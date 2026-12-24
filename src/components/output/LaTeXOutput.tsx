@@ -24,6 +24,7 @@ import type { SourceMapClickMode } from '../../types/sourceMap';
 import type { FileNode } from '../../types/files';
 import ResizablePanel from '../common/ResizablePanel';
 import WorkspaceMenu from '../common/WorkspaceMenu';
+import FirstPdf from './FirstPdf';
 import LivePreviewBadge from './LivePreviewBadge';
 import SourceMapFloatingButton from './SourceMapFloatingButton';
 import {
@@ -71,6 +72,7 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 		logIndicator,
 		currentFormat,
 		compileDocument,
+		isCompiling,
 	} = useLaTeX();
 
 	const { selectedFileId, getFile, fileTree } = useFileTree();
@@ -546,7 +548,9 @@ const LaTeXOutput: React.FC<LaTeXOutputProps> = ({
 			{logIndicator==='error'&&hasAnyOutput&&<p className='az-output-stale' role='status'>{t('Compilation failed. PDF preview shows the last successful version.')}</p>}
 			{logIndicator==='warn'&&texErrors>0&&currentView==='output'&&<p className='az-output-stale' data-kind='errors' role='alert'><span>{t('The PDF is ready, but {{count}} errors may have changed parts of it.',{count:texErrors})}</span><button type='button' className='button' onClick={()=>toggleOutputView()}>{t('Show the errors')}</button></p>}
 			{restored&&logIndicator!=='error'&&currentView==='output'&&<p className='az-output-stale' data-kind='restored' role='status'>{t('Last compiled version')}</p>}
-			{!compileLog && !hasAnyOutput ? (
+			{!compileLog && !hasAnyOutput && isCompiling ? (
+				<FirstPdf />
+			) : !compileLog && !hasAnyOutput ? (
 				<div className='empty-state ui-empty-state'>
 					<p>
 						{t(
