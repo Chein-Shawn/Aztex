@@ -7,12 +7,20 @@ import {
 	useEffect,
 	useMemo,
 	useState,
+	useSyncExternalStore,
 } from 'react';
 
-import { useProperties } from '../hooks/useProperties';
 import { useSettings } from '../hooks/useSettings';
 import type { ThemeLayout, ThemePlugin } from '../plugins/PluginInterface';
 import { pluginRegistry } from '../plugins/PluginRegistry';
+import {
+	THEMES,
+	applyTheme,
+	chooseTheme,
+	shownTheme,
+	subscribeTheme,
+	themeChoice,
+} from '../services/themeChoice';
 
 interface ThemeContextType {
 	currentThemePlugin: ThemePlugin | null;
@@ -27,110 +35,44 @@ interface ThemeContextType {
 
 export const ThemeContext = createContext<ThemeContextType>({
 	currentThemePlugin: null,
-	currentVariant: 'dark',
-	resolvedVariant: 'dark',
+	currentVariant: 'light',
+	resolvedVariant: 'light',
 	currentLayout: null,
 	setTheme: () => {},
 	setVariant: () => {},
 	availableThemes: [],
-	isCurrentVariantDark: true,
+	isCurrentVariantDark: false,
 });
 
 interface ThemeProviderProps {
 	children: ReactNode;
 	defaultThemeId?: string;
-	defaultVariant?: string;
 }
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({
 	children,
-	defaultThemeId = 'texlyre-theme',
-	defaultVariant = 'dark',
+	defaultThemeId = 'texlyre-compact-theme',
 }) => {
 	const [availableThemes, setAvailableThemes] = useState<ThemePlugin[]>([]);
-	const [systemPrefersDark, setSystemPrefersDark] = useState(
-		() => window.matchMedia('(prefers-color-scheme: dark)').matches,
-	);
 	const { getSetting, updateSetting } = useSettings();
-	const { getProperty, isReady: arePropertiesReady } = useProperties();
+	const currentVariant = useSyncExternalStore(subscribeTheme, themeChoice);
+	const resolvedVariant = useSyncExternalStore(subscribeTheme, shownTheme);
 
 	useEffect(() => {
-		const themes = pluginRegistry.getThemes();
-		setAvailableThemes(themes);
-	}, []);
-
-	useEffect(() => {
-		const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-		const handleChange = (event: MediaQueryListEvent) => {
-			setSystemPrefersDark(event.matches);
-		};
-
-		setSystemPrefersDark(mediaQuery.matches);
-		mediaQuery.addEventListener('change', handleChange);
-		return () => {
-			mediaQuery.removeEventListener('change', handleChange);
-		};
+		setAvailableThemes(pluginRegistry.getThemes());
 	}, []);
 
 	const currentThemeId =
 		(getSetting('theme-plugin')?.value as string) || defaultThemeId;
 
-	const currentVariant =
-		(getSetting('theme-variant')?.value as string) || defaultVariant;
-
-	const currentThemePlugin = useMemo(() => {
-		if (availableThemes.length === 0) return null;
-		return (
+	const currentThemePlugin = useMemo(
+		() =>
 			availableThemes.find((theme) => theme.id === currentThemeId) ||
+			availableThemes.find((theme) => theme.id === defaultThemeId) ||
 			availableThemes[0] ||
-			null
-		);
-	}, [availableThemes, currentThemeId]);
-
-	const configuredLightVariant = getProperty('theme-toggle-light');
-	const configuredDarkVariant = getProperty('theme-toggle-dark');
-
-	const resolvedVariant = useMemo(() => {
-		if (!currentThemePlugin || currentVariant !== 'system') {
-			return currentVariant;
-		}
-		if (!arePropertiesReady) return null;
-
-		const variants = currentThemePlugin.getThemeVariants();
-		const configuredVariant = systemPrefersDark
-			? configuredDarkVariant
-			: configuredLightVariant;
-
-		if (
-			typeof configuredVariant === 'string' &&
-			configuredVariant !== 'system' &&
-			variants.some((variant) => variant.id === configuredVariant)
-		) {
-			return configuredVariant;
-		}
-
-		const standardFallback = systemPrefersDark ? 'dark' : 'light';
-		if (variants.some((variant) => variant.id === standardFallback)) {
-			return standardFallback;
-		}
-
-		const modeFallback = variants.find(
-			(variant) =>
-				variant.id !== 'system' && variant.isDark === systemPrefersDark,
-		);
-		if (modeFallback) return modeFallback.id;
-
-		return (
-			variants.find((variant) => variant.id !== 'system')?.id ?? currentVariant
-		);
-	}, [
-		arePropertiesReady,
-		configuredDarkVariant,
-		configuredLightVariant,
-		currentThemePlugin,
-		currentVariant,
-		systemPrefersDark,
-	]);
+			null,
+		[availableThemes, currentThemeId, defaultThemeId],
+	);
 
 	const currentLayout = useMemo(() => {
 		return currentThemePlugin?.getLayout() || null;
@@ -140,6 +82,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
 		if (!currentThemePlugin || !resolvedVariant) return;
 
 		document.documentElement.removeAttribute('data-layout');
+		applyTheme(resolvedVariant);
 		currentThemePlugin.applyTheme(resolvedVariant);
 		currentThemePlugin.applyLayout();
 	}, [currentThemePlugin, resolvedVariant]);
@@ -151,26 +94,9 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
 		[updateSetting],
 	);
 
-	const setVariant = useCallback(
-		(variantId: string) => {
-			updateSetting('theme-variant', variantId);
-		},
-		[updateSetting],
-	);
-	const isCurrentVariantDark = useMemo(() => {
-		if (!currentThemePlugin) return false;
+	const isCurrentVariantDark =
+		THEMES.find((theme) => theme.id === resolvedVariant)?.isDark ?? false;
 
-		if (!resolvedVariant) {
-			return currentVariant === 'system' ? systemPrefersDark : false;
-		}
-
-		const variant = currentThemePlugin
-			.getThemeVariants()
-			.find((candidate) => candidate.id === resolvedVariant);
-
-		if (variant && variant.id !== 'system') return variant.isDark;
-		return currentVariant === 'system' ? systemPrefersDark : false;
-	}, [currentThemePlugin, currentVariant, resolvedVariant, systemPrefersDark]);
 	return (
 		<ThemeContext.Provider
 			value={{
@@ -179,7 +105,7 @@ export const ThemeProvider: React.FC<ThemeProviderProps> = ({
 				resolvedVariant,
 				currentLayout,
 				setTheme,
-				setVariant,
+				setVariant: chooseTheme,
 				availableThemes,
 				isCurrentVariantDark,
 			}}

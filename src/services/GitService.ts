@@ -1,4 +1,5 @@
 // src/services/GitService.ts
+import { t } from '@/i18n';
 import type { User } from '../types/auth';
 import { isBinaryFile } from '../utils/fileUtils';
 import {
@@ -82,12 +83,10 @@ class GitService extends GitRepositoryOperations {
 		mergeOptions: GitBranchMergeOptions = {},
 	): Promise<GitBranchMergeResult> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 		if ((await this.getChanges(projectId)).length > 0) {
-			throw new Error(
-				'Commit or restore the current changes before merging branches',
-			);
+			throw new Error(t('Commit or restore the current changes before merging branches'));
 		}
 
 		const [oursBranch, oursOid] = await Promise.all([
@@ -95,9 +94,9 @@ class GitService extends GitRepositoryOperations {
 			this.getHeadOid(projectId),
 		]);
 		if (!oursBranch || !oursOid)
-			throw new Error('The current branch has no commit to merge into');
+			throw new Error(t('The current branch has no commit to merge into'));
 		if (branchName === oursBranch)
-			throw new Error('Cannot merge a branch into itself');
+			throw new Error(t('Cannot merge a branch into itself'));
 
 		const git = await getGit();
 		const { fileSystem, options } = this.repo(projectId);
@@ -180,14 +179,10 @@ class GitService extends GitRepositoryOperations {
 		}
 
 		if ((await this.getChanges(projectId)).length > 0) {
-			throw new Error(
-				'Project files changed while preparing the merge. Please try again.',
-			);
+			throw new Error(t('Project files changed while preparing the merge. Please try again.'));
 		}
 		if ((await this.getHeadOid(projectId)) !== oursOid) {
-			throw new Error(
-				'The current branch changed while preparing the merge. Please try again.',
-			);
+			throw new Error(t('The current branch changed while preparing the merge. Please try again.'));
 		}
 
 		const mergeResult = await this.applyWorktreeMutation(projectId, () =>
@@ -220,9 +215,7 @@ class GitService extends GitRepositoryOperations {
 		user: User | null,
 	): Promise<GitBranchMergeResult> {
 		if ((await this.getChanges(projectId)).length > 0) {
-			throw new Error(
-				'Project files changed while resolving the merge. Please try again.',
-			);
+			throw new Error(t('Project files changed while resolving the merge. Please try again.'));
 		}
 		const [currentBranch, currentHead, currentTheirs] = await Promise.all([
 			this.getCurrentBranch(projectId),
@@ -234,9 +227,7 @@ class GitService extends GitRepositoryOperations {
 			currentHead !== plan.oursOid ||
 			currentTheirs !== plan.theirsOid
 		) {
-			throw new Error(
-				'A branch changed while resolving the merge. Please start the merge again.',
-			);
+			throw new Error(t('A branch changed while resolving the merge. Please start the merge again.'));
 		}
 
 		const git = await getGit();
@@ -283,7 +274,7 @@ class GitService extends GitRepositoryOperations {
 		content: string,
 	): Promise<void> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 		const { fileSystem } = this.repo(projectId);
 		await fileSystem.fs.promises.writeFile(
@@ -298,7 +289,7 @@ class GitService extends GitRepositoryOperations {
 		paths: string[],
 	): Promise<void> {
 		const headOid = await this.getHeadOid(projectId);
-		if (!headOid) throw new Error('There is no HEAD commit to reset to');
+		if (!headOid) throw new Error(t('There is no HEAD commit to reset to'));
 
 		const targets = await Promise.all(
 			paths.map(async (path) => ({
@@ -334,14 +325,14 @@ class GitService extends GitRepositoryOperations {
 
 	async resetFile(projectId: string, path: string): Promise<void> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 		await this.resetPathsToHead(projectId, [path]);
 	}
 
 	async resetAll(projectId: string): Promise<void> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 		const changes = await this.getChanges(projectId);
 		if (changes.length === 0) return;
@@ -357,7 +348,7 @@ class GitService extends GitRepositoryOperations {
 		rightOid: string | null,
 	): Promise<GitComparison> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 
 		const git = await getGit();
@@ -460,7 +451,7 @@ class GitService extends GitRepositoryOperations {
 		right: GitComparisonRef,
 	): Promise<GitComparisonFile | null> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 
 		const [leftBytes, rightBytes] = await Promise.all([

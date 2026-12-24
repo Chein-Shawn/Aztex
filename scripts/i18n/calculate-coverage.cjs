@@ -21,7 +21,16 @@ function calculateCoverage() {
 	}
 
 	const englishData = JSON.parse(fs.readFileSync(englishPath, 'utf8'));
-	const totalKeys = Object.keys(englishData).length;
+	const read = (name) => {
+		const file = path.join(translationsDir, 'locales', name);
+		return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+	};
+	// Text that Aztex added lives in its own files, on top of the shared ones.
+	const added = { 'zh-Hant': read('lab-zh-Hant.json'), zh: read('lab-zh-Hans.json') };
+	const keys = [
+		...new Set([...Object.keys(englishData), ...Object.keys(added['zh-Hant'])]),
+	];
+	const totalKeys = keys.length;
 
 	const existingConfig = loadExistingConfig();
 	const languages = [];
@@ -36,14 +45,22 @@ function calculateCoverage() {
 			continue;
 		}
 
-		const data = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+		const data = {
+			...JSON.parse(fs.readFileSync(filePath, 'utf8')),
+			...added[lang.code],
+		};
+		// Chinese has one plural form, and a name may be the same in both languages.
+		const chinese = lang.code.startsWith('zh');
+		const needed = chinese
+			? keys.filter((key) => !/_(zero|one|two|few|many)$/.test(key))
+			: keys;
 
-		const translatedKeys = Object.keys(englishData).filter((key) => {
-			return data[key] && data[key] !== englishData[key];
-		}).length;
+		const translatedKeys = needed.filter((key) =>
+			chinese ? data[key] : data[key] && data[key] !== englishData[key],
+		).length;
 
 		const coverage =
-			lang.code === 'en' ? 100 : Math.round((translatedKeys / totalKeys) * 100);
+			lang.code === 'en' ? 100 : Math.floor((translatedKeys / needed.length) * 100);
 
 		languages.push({
 			code: lang.code,
@@ -51,8 +68,8 @@ function calculateCoverage() {
 			nativeName: lang.nativeName,
 			direction: lang.direction,
 			coverage,
-			totalKeys,
-			translatedKeys,
+			totalKeys: needed.length,
+			translatedKeys: lang.code === 'en' ? needed.length : translatedKeys,
 			filePath: lang.filePath,
 		});
 	}

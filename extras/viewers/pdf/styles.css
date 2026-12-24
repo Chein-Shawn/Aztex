@@ -34,8 +34,8 @@
 .pdf-page-canvas {
 	display: block;
 	margin: 0;
-	border: 1px solid var(--accent-border, #555);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+	border: 1px solid var(--accent-border);
+	box-shadow: 0 2px 8px var(--az-shadow);
 	max-width: none;
 	max-height: none;
 	width: auto;

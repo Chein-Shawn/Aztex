@@ -456,17 +456,12 @@ export const useEditorView = (
 		(): Extension =>
 			getSyntaxHighlightingEnabled() ||
 			editorSettings.languageFeatures.lspHighlighting
-				? resolveHighlightTheme(
-						editorSettings.highlightTheme || 'auto',
-						resolvedVariant ?? currentVariant,
-					)
+				? resolveHighlightTheme(editorSettings.highlightTheme || 'auto')
 				: [],
 		[
 			getSyntaxHighlightingEnabled,
 			editorSettings.languageFeatures.lspHighlighting,
 			editorSettings.highlightTheme,
-			resolvedVariant,
-			currentVariant,
 		],
 	);
 

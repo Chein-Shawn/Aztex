@@ -89,7 +89,6 @@ interface EditorComponentProps {
 	documentSelectionChange?: number;
 	isEditingFile?: boolean;
 	onSelectDocument?: (docId: string) => void;
-	onSwitchToDocuments?: () => void;
 	linkedDocumentId?: string | null;
 	documents?: Array<{ id: string; name: string }>;
 	linkedFileInfo?: {
@@ -983,7 +982,6 @@ const Editor: React.FC<EditorComponentProps> = ({
 	documentSelectionChange = 0,
 	isEditingFile = false,
 	onSelectDocument,
-	onSwitchToDocuments,
 	linkedDocumentId,
 	documents,
 	linkedFileInfo,
@@ -1080,11 +1078,10 @@ const Editor: React.FC<EditorComponentProps> = ({
 	}, [isEditingFile, fileId]);
 
 	const handleDocumentNavigation = useCallback(() => {
-		if (linkedDocumentId && onSelectDocument && onSwitchToDocuments) {
-			onSwitchToDocuments();
+		if (linkedDocumentId && onSelectDocument) {
 			onSelectDocument(linkedDocumentId);
 		}
-	}, [linkedDocumentId, onSelectDocument, onSwitchToDocuments]);
+	}, [linkedDocumentId, onSelectDocument]);
 
 	const handleSave = async () => {
 		if (!fileId || !isEditingFile) return;

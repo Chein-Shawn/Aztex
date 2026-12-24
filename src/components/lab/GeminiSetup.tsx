@@ -25,7 +25,7 @@ export default function GeminiSetup({onConnected}:{onConnected?():void}) {
       const opened=await floating()!.requestWindow({width:380,height:560});
       for(const node of document.querySelectorAll('link[rel=stylesheet],style')){const copy=node.cloneNode(true) as HTMLElement;if(node instanceof HTMLLinkElement)copy.setAttribute('href',node.href);opened.document.head.append(copy);}
       for(const {name,value} of document.documentElement.attributes)opened.document.documentElement.setAttribute(name,value);
-      opened.document.title=t('Get a free Gemini key');opened.document.body.className='az-gemini-window';if((document.documentElement.dataset.themeMode||document.documentElement.dataset.theme)==='dark')opened.document.body.dataset.dark='';
+      opened.document.title=t('Get a free Gemini key');opened.document.body.className='az-gemini-window';
       opened.addEventListener('pagehide',()=>{smallRef.current=undefined;setSmall(undefined);},{once:true});
       smallRef.current=opened;setSmall(opened);setMessage('');
     }catch{setMessage(t('The small window could not open. Follow the steps here instead.'));}

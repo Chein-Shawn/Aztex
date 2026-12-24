@@ -5,7 +5,7 @@
 	gap: var(--ui-button-gap, var(--space-sm));
 	padding: var(--ui-button-padding, var(--space-ss) 0.8rem);
 	background-color: transparent;
-	border: 1px solid var(--accent-border, #ddd);
+	border: 1px solid var(--accent-border);
 	border-radius: var(--ui-button-radius, var(--radius-sm));
 	color: var(--text-color);
 	font-size: var(--ui-button-font-size, var(--font-size-ui));
@@ -92,7 +92,7 @@ button[data-tone="accent"],
 
 .button.primary {
 	background-color: var(--pico-primary);
-	color: var(--pico-primary-inverse, #fff);
+	color: var(--pico-primary-inverse);
 	border: none;
 }
 
@@ -102,18 +102,18 @@ button[data-tone="accent"],
 
 .button.danger {
 	background-color: var(--color-error);
-	color: white;
+	color: var(--az-surface);
 	border: none;
 }
 
 .button.danger:hover {
-	background-color: #c82333;
+	background-color: color-mix(in srgb, var(--az-bad) 85%, var(--az-ink));
 }
 
 .button.warn {
-	background-color: color-mix(in srgb, var(--color-warning) 20%, white);
+	background-color: color-mix(in srgb, var(--color-warning) 20%, var(--az-surface));
 	border-color: var(--color-warning);
-	color: color-mix(in srgb, var(--pico-secondary) 80%, black);
+	color: color-mix(in srgb, var(--pico-secondary) 80%, var(--az-ink));
 }
 
 .button.warn:hover {

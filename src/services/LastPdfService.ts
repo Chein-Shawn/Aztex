@@ -135,6 +135,27 @@ export async function storeLastPdf(
 		],
 		{ showConflictDialog: false },
 	);
+	void keepPicture(record.main, content);
+}
+
+// The home page shows this report by its first page.
+async function keepPicture(main: string, pdf: Uint8Array): Promise<void> {
+	try {
+		const project = fileStoreService.getCurrentProjectId();
+		if (!project) return;
+		const [{ rememberPage }, { repositoryName }, source] = await Promise.all([
+			import('../components/lab/reportThumbnails'),
+			import('../components/lab/cloudRuntime'),
+			read(`/${main.replace(/^\/+/, '')}`),
+		]);
+		await rememberPage(
+			repositoryName(project) || project,
+			pdf,
+			source ? new TextDecoder().decode(source) : '',
+		);
+	} catch {
+		// Only a picture; the report itself is saved.
+	}
 }
 
 export async function forgetLastPdf(): Promise<void> {

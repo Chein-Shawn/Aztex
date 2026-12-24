@@ -3,11 +3,11 @@ import type {
 	ThemePlugin,
 	ThemeVariant,
 } from '@/plugins/PluginInterface';
-import { isThemeColorId, themes } from '../shared/colors';
+import { THEMES, applyTheme } from '@/services/themeChoice';
 import './styles/index.css';
 
 const createTeXlyreCompactTheme = (): ThemePlugin => {
-	let currentThemeId = 'dark';
+	let currentThemeId = 'light';
 
 	let dockObserver: MutationObserver | null = null;
 	let resizeHandler: (() => void) | null = null;
@@ -252,33 +252,7 @@ const createTeXlyreCompactTheme = (): ThemePlugin => {
 		stylesheetPath: './styles/layout.css',
 	};
 
-	const applyThemeColors = (themeId: string) => {
-		if (!isThemeColorId(themeId)) return;
-		const colors = themes[themeId];
-
-		Object.entries(colors).forEach(([key, value]) => {
-			document.documentElement.style.setProperty(
-				`--pico-${key}`,
-				value as string,
-			);
-		});
-		document.documentElement.style.setProperty('color', colors.color);
-		document.documentElement.style.setProperty('--text-color', colors.color);
-	};
-
-	const variants: ThemeVariant[] = [
-		{ id: 'light', name: 'Light', isDark: false },
-		{ id: 'dark', name: 'Dark', isDark: true },
-		{ id: 'system', name: 'System', isDark: false },
-		{ id: 'monokai', name: 'Monokai', isDark: true },
-		{ id: 'tomorrow_night_blue', name: 'Tomorrow Night Blue', isDark: true },
-		{ id: 'nord', name: 'Nord', isDark: true },
-		{ id: 'deuteranopia', name: 'Deuteranopia', isDark: true },
-		{ id: 'protanopia', name: 'Protanopia', isDark: false },
-		{ id: 'tritanopia', name: 'Tritanopia', isDark: false },
-		{ id: 'solarized_light', name: 'Solarized Light', isDark: false },
-		{ id: 'atom_light', name: 'Atom Light', isDark: false },
-	];
+	const variants: ThemeVariant[] = THEMES;
 
 	return {
 		id: 'texlyre-compact-theme',
@@ -292,14 +266,8 @@ const createTeXlyreCompactTheme = (): ThemePlugin => {
 			if (!theme || variantId === 'system') return false;
 
 			currentThemeId = variantId;
-			applyThemeColors(variantId);
-			document.documentElement.setAttribute('data-theme', variantId);
-			// Reuse the wide theme's palette tokens/variant rules intentionally.
+			applyTheme(variantId);
 			document.documentElement.setAttribute('data-theme-plugin', 'texlyre');
-			document.documentElement.setAttribute(
-				'data-theme-mode',
-				theme.isDark ? 'dark' : 'light',
-			);
 			return true;
 		},
 

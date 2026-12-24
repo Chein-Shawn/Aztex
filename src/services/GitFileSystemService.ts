@@ -1,4 +1,5 @@
 // src/services/GitFileSystemService.ts
+import { t } from '@/i18n';
 import { toArrayBuffer } from '../utils/fileUtils';
 import { ensurePermission } from './DiskHandleStore';
 import { GitWorktreeOperations } from './GitWorktreeOperations';
@@ -56,7 +57,7 @@ class GitFileSystem extends GitWorktreeOperations {
 			!files.has('HEAD') ||
 			[...files.keys()].some((path) => !isPortableGitFile(path))
 		) {
-			throw new Error('Invalid remote Git backup');
+			throw new Error(t('Invalid remote Git backup'));
 		}
 		if (!(await this.privateExists(`${GIT_DIR}/HEAD`))) return false;
 
@@ -85,7 +86,7 @@ class GitFileSystem extends GitWorktreeOperations {
 			if (!/^refs\/(heads|tags)\/.+/.test(path)) continue;
 			const oid = new TextDecoder().decode(bytes).trim();
 			if (!/^[0-9a-f]{40}$/.test(oid))
-				throw new Error('Invalid remote Git reference');
+				throw new Error(t('Invalid remote Git reference'));
 			refs.set(path, oid);
 		}
 
@@ -198,7 +199,7 @@ class GitFileSystem extends GitWorktreeOperations {
 			!files.has('HEAD') ||
 			[...files.keys()].some((path) => !isPortableGitFile(path))
 		) {
-			throw new Error('Invalid remote Git backup');
+			throw new Error(t('Invalid remote Git backup'));
 		}
 		if (!(await this.canRestoreGitBackup())) return false;
 		try {

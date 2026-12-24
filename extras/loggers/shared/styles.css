@@ -148,7 +148,7 @@
 		var(--log-tone) 10%,
 		var(--accent-background)
 	);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+	box-shadow: 0 2px 8px var(--az-shadow);
 }
 
 .log-diagnostic-header {
@@ -269,7 +269,7 @@ button.log-filter-count:disabled {
 	font-size: var(--ui-log-meta-font-size);
 	padding: var(--space-xs) var(--space-sm);
 	border-radius: var(--radius-sm);
-	background-color: rgba(var(--pico-secondary-rgb, 108, 117, 125), 0.1);
+	background-color: var(--az-surface-2);
 	display: flex;
 	align-items: center;
 	gap: var(--space-xs);
@@ -277,7 +277,7 @@ button.log-filter-count:disabled {
 }
 
 .log-diagnostic-file:hover {
-	background-color: rgba(var(--pico-secondary-rgb, 108, 117, 125), 0.15);
+	background-color: var(--az-surface-2);
 }
 
 .log-visualizer-content::-webkit-scrollbar {

@@ -163,10 +163,7 @@ export const useEditorViewExtensions = ({
 			editorSettings.languageFeatures.lspHighlighting
 		) {
 			extensions.push(
-				resolveHighlightTheme(
-					editorSettings.highlightTheme || 'auto',
-					resolvedVariant ?? currentVariant,
-				),
+				resolveHighlightTheme(editorSettings.highlightTheme || 'auto'),
 			);
 		}
 

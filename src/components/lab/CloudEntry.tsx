@@ -1,7 +1,7 @@
 import {startOpenMeasurement} from './performance';
 import {createLocalWorkspace} from './localWorkspace';
 import {isLocalWorkspace} from './localWorkspaceIndex';
-import StartReport from './StartReport';
+import VisitorHome from './VisitorHome';
 import {activeReportDraft} from './reportDraft';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
@@ -10,7 +10,6 @@ import {authService} from '../../services/AuthService';
 import {LAB_API,cloudJSON,cloudRuntime,CloudError,repositoryName} from './cloudRuntime';
 import {enablePeerRepositories} from './peerRepository';
 import WorkspaceChrome,{WorkspaceIcon} from './WorkspaceChrome';
-import GitHubPermissionHelp from './GitHubPermissionHelp';
 import {openCloudProject} from './cloudProjects';
 import {saveWorkspaceIntent} from './workspaceFlow';
 import ReportOpeningProgress from './ReportOpeningProgress';
@@ -107,13 +106,9 @@ export default function CloudEntry() {
   if(state==='view'&&invitation)return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><SharedView token={invitation.token}/></Suspense>;
   if(state==='invite'&&invitation)return <InvitePage {...invitation} onJoined={repo=>{forgetShare();consumeGithubReturn();location.hash=`#report:${repo}`;location.reload();}}/>;
   if(state==='ready')return <Suspense fallback={<p>{t('Opening your workspace…')}</p>}><App/></Suspense>;
-  if(state==='login')return <WorkspaceChrome login actions={<a className='az-button az-primary' href={configured?`${LAB_API}/auth/start`:undefined}>{t('Sign in')}</a>}>
-    <main className='az-start-layout'>
-      {message&&<p className='az-error' role='alert'>{t(message)}</p>}
-      <StartReport onPrepared={async()=>{localFlow.current=true;try{const draft=await activeReportDraft();if(!draft)return;startOpenMeasurement(draft.template?'template':'upload');setState('loading');const id=await createLocalWorkspace(draft,setProgress);history.replaceState(null,'',`#yjs:${id}`);setState('ready');}catch(error){setMessage((error as Error).message);setState('login');}}}/>
-      <div className='az-login-help'><GitHubPermissionHelp/></div>
-    </main>
-  </WorkspaceChrome>;
+  if(state==='login')return <VisitorHome signIn={configured?`${LAB_API}/auth/start`:undefined} error={message}
+    onOpenDraft={id=>{localFlow.current=true;history.replaceState(null,'',`#yjs:${id}`);void authService.cacheLocalIdentity().then(()=>setState('ready'));}}
+    onPrepared={async()=>{localFlow.current=true;try{const draft=await activeReportDraft();if(!draft)return;startOpenMeasurement(draft.template?'template':'upload');setState('loading');const id=await createLocalWorkspace(draft,setProgress);history.replaceState(null,'',`#yjs:${id}`);setState('ready');}catch(error){setMessage((error as Error).message);setState('login');}}}/>;
   return <WorkspaceChrome login>
     <main className='az-login-content'>
       <section className='az-login-panel' data-state={state}>

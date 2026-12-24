@@ -33,7 +33,7 @@ test('a pending invitation is accepted inside Aztex and the report list refreshe
   fireEvent.click(within(panel).getByText('Join this report'));
   await waitFor(()=>expect(cloudJSON).toHaveBeenCalledWith('/invitations/909',{}));
   await waitFor(()=>expect(screen.queryByText('Join this report')).toBeNull());
-  await screen.findByText('shared');
+  await screen.findByRole('button',{name:'shared'});
 });
 test('verified authorization return automatically opens the chosen report once',async()=>{
   saveWorkspaceIntent({kind:'connect',repository:repo.full_name});history.replaceState(null,'','/?installation_id=1');const open=jest.fn();
@@ -47,7 +47,7 @@ test('return parameters cannot open an unauthorized report',async()=>{
 });
 test('failed initial opening retries the already created repository without creating a duplicate',async()=>{
   (createReportRepository as jest.Mock).mockResolvedValue(repo);(openCloudProject as jest.Mock).mockRejectedValueOnce(new Error('Network interrupted')).mockResolvedValue({id:'id'});
-  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByText('report');
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByRole('button',{name:'report'});
   fireEvent.click(screen.getByText('New report'));
   fireEvent.click(screen.getAllByText('Start editing')[0]);await screen.findByRole('alert');
   fireEvent.click(screen.getByText('Open created report'));await waitFor(()=>expect(openCloudProject).toHaveBeenCalledTimes(2));
@@ -55,7 +55,7 @@ test('failed initial opening retries the already created repository without crea
 });
 test('missing app permission leaves existing projects usable and disables creation honestly',async()=>{
   (repositoryCapabilities as jest.Mock).mockResolvedValue({canCreate:false,owner:'owner'});
-  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByText('report');fireEvent.click(screen.getByText('New report'));
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByRole('button',{name:'report'});fireEvent.click(screen.getByText('New report'));
   fireEvent.click(screen.getAllByText('Start editing')[0]);
   expect(await screen.findByText('Create private report')).toBeDisabled();expect(screen.getByText('Use an existing project')).toBeEnabled();
 });
@@ -76,7 +76,7 @@ test('a cancelled or failed report is not opened again by itself, and its files 
   (createReportRepository as jest.Mock).mockResolvedValue(repo);(openCloudProject as jest.Mock).mockRejectedValue(new OpeningCancelled());
   const {unmount}=render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findAllByText(/^Opening cancelled/);
   expect(screen.queryByText('Could not prepare report')).toBeNull();unmount();
-  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByText('report');await new Promise(done=>setTimeout(done,50));
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);await screen.findByRole('button',{name:'report'});await new Promise(done=>setTimeout(done,50));
   expect(openCloudProject).toHaveBeenCalledTimes(1);expect(createReportRepository).toHaveBeenCalledTimes(1);expect(mockDraft).toBeTruthy();
 });
 test('an empty repository asks what to put in it and fills that repository',async()=>{
@@ -85,4 +85,19 @@ test('an empty repository asks what to put in it and fills that repository',asyn
   await screen.findByLabelText('New report');fireEvent.click(screen.getAllByText('Start editing')[0]);
   await waitFor(()=>expect(openCloudProject).toHaveBeenCalledTimes(2));expect((openCloudProject as jest.Mock).mock.calls[1][0]).toBe(repo.full_name);
   expect((openCloudProject as jest.Mock).mock.calls[1][2]).toEqual(expect.any(Function));expect(createReportRepository).not.toHaveBeenCalled();
+});
+test('recent reports lie on top, the list below can be searched and sorted',async()=>{
+  const many=['alpha','beta','gamma','delta','epsilon'].map((name,index)=>({id:index+1,name,full_name:`student/${name}`,private:true,pushed_at:`2026-01-0${index+1}T00:00:00Z`}));
+  localStorage.setItem('aztex-recent:1',JSON.stringify({'student/alpha':5}));(listReportRepositories as jest.Mock).mockResolvedValue({repositories:many,installationCount:1});
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);
+  const list=await screen.findByLabelText('Your reports'),names=()=>within(list).getAllByRole('listitem').map(item=>within(item).getAllByRole('button')[0].textContent);
+  expect(names()).toEqual(['alpha','epsilon','delta','gamma','beta']);
+  expect([...document.querySelectorAll('.az-report-cards h2')].map(node=>node.textContent)).toEqual(['alpha','epsilon','delta','gamma']);
+  fireEvent.change(screen.getByLabelText('Sort reports'),{target:{value:'updated'}});expect(names()[0]).toBe('epsilon');
+  fireEvent.change(screen.getByLabelText('Search reports'),{target:{value:'gam'}});expect(names()).toEqual(['gamma']);
+});
+test('a list that could not be loaded never looks like an empty account',async()=>{
+  (listReportRepositories as jest.Mock).mockRejectedValue(new Error('No connection'));
+  render(<CloudHome onOpenProject={jest.fn()} onLogout={()=>{}}/>);
+  await screen.findByText(/Your reports could not be loaded/);expect(screen.queryByText('Start your first report')).toBeNull();
 });

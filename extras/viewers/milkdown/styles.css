@@ -187,7 +187,7 @@
 .milkdown-table-block table.children td {
 	border-width: 0.5px;
 	border-style: solid;
-	border-color: var(--accent-color, var(--crepe-color-outline, #73777f));
+	border-color: var(--accent-color, var(--crepe-color-outline));
 }
 
 .milkdown-table-block td {

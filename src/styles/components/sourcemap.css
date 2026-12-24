@@ -43,7 +43,7 @@
 
 .sourcemap-dropdown-label {
 	font-size: var(--ui-menu-control-title-font-size, var(--font-size-meta));
-	color: var(--text-muted, #888);
+	color: var(--text-muted);
 	padding-bottom: var(--space-xs);
 }
 

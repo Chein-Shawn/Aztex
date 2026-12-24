@@ -1,4 +1,5 @@
 // src/services/TypstStatisticsService.ts
+import { t } from '@/i18n';
 import { createNamedLogger } from '@/logging';
 import type { FileNode } from '../types/files';
 import { fileStoreService } from './FileStoreService';
@@ -66,12 +67,12 @@ class TypstStatisticsService {
 
 		const storedFile = await fileStoreService.getFile(mainFile.id);
 		if (!storedFile?.content) {
-			throw new Error('Main file content not found');
+			throw new Error(t('Main file content not found'));
 		}
 
 		const mainContent = this.decodeAndClean(storedFile.content);
 		if (!mainContent.trim()) {
-			throw new Error('Main file content is empty');
+			throw new Error(t('Main file content is empty'));
 		}
 
 		try {
@@ -128,7 +129,7 @@ class TypstStatisticsService {
 				!(result.output instanceof Uint8Array) ||
 				result.output.byteLength === 0
 			) {
-				throw new Error('Statistics compilation produced no output');
+				throw new Error(t('Statistics compilation produced no output'));
 			}
 
 			return result.output;

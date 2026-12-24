@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type { SecretsContextType } from '../contexts/SecretsContext';
 import type {
 	GitHistoryCredentialSource,
@@ -236,12 +237,12 @@ class GitSyncService extends GitRemoteObjectStore {
 		secrets: GitSecretWriter,
 	): Promise<void> {
 		const provider = await this.getProvider(config.providerId);
-		if (!provider) throw new Error('Git remote provider is not available');
+		if (!provider) throw new Error(t('Git remote provider is not available'));
 
 		let token = credential.token.trim();
 		let credentialSource: GitHistoryCredentialSource;
 		if (credential.source === 'new') {
-			if (!token) throw new Error('A credential is required');
+			if (!token) throw new Error(t('A credential is required'));
 			credentialSource = 'history';
 		} else {
 			credentialSource = credential.source;
@@ -327,7 +328,7 @@ class GitSyncService extends GitRemoteObjectStore {
 		secrets: GitSecretReader,
 	): Promise<ResolvedTransport> {
 		const config = this.getConfig(projectId);
-		if (!config) throw new Error('Connect a Git remote before synchronizing');
+		if (!config) throw new Error(t('Connect a Git remote before synchronizing'));
 		const provider = await this.getProvider(config.providerId);
 		if (!provider) {
 			throw new Error(
@@ -337,9 +338,7 @@ class GitSyncService extends GitRemoteObjectStore {
 		const apiConfiguration =
 			config.apiConfiguration ?? provider.getApiConfiguration?.();
 		if (!apiConfiguration) {
-			throw new Error(
-				'Reconnect this Git remote once so its API settings can be saved.',
-			);
+			throw new Error(t('Reconnect this Git remote once so its API settings can be saved.'));
 		}
 		provider.applyApiConfiguration?.(apiConfiguration);
 
@@ -355,7 +354,7 @@ class GitSyncService extends GitRemoteObjectStore {
 		);
 		const token = credential?.value?.trim();
 		if (!token)
-			throw new Error('The saved Git remote credential is unavailable');
+			throw new Error(t('The saved Git remote credential is unavailable'));
 		return { config, provider, token };
 	}
 
@@ -376,9 +375,7 @@ class GitSyncService extends GitRemoteObjectStore {
 		}
 		const localHead = await gitService.getHeadOid(projectId);
 		if (localHead && (await gitService.getChanges(projectId)).length > 0) {
-			throw new Error(
-				'Commit or restore the current changes before pulling from a remote',
-			);
+			throw new Error(t('Commit or restore the current changes before pulling from a remote'));
 		}
 		const remoteToLocal = new Map<string, string>();
 		if (transport.config.syncBase) {
@@ -441,7 +438,7 @@ class GitSyncService extends GitRemoteObjectStore {
 		fetched: GitFetchedRemote,
 	): Promise<void> {
 		if (await gitService.getHeadOid(projectId)) {
-			throw new Error('Remote adoption is only for an empty local Git history');
+			throw new Error(t('Remote adoption is only for an empty local Git history'));
 		}
 		const git = await getGit();
 		const { fileSystem, options } = this.repo(projectId);
@@ -495,12 +492,12 @@ class GitSyncService extends GitRemoteObjectStore {
 		secrets: GitSecretReader,
 	): Promise<GitPushSummary> {
 		if (!(await gitService.isInitialized(projectId))) {
-			throw new Error('Initialize Git History before pushing to a remote');
+			throw new Error(t('Initialize Git History before pushing to a remote'));
 		}
 		const localBranch = await gitService.getCurrentBranch(projectId);
 		const headOid = await gitService.getHeadOid(projectId);
 		if (!localBranch || !headOid)
-			throw new Error('Create a local commit before pushing');
+			throw new Error(t('Create a local commit before pushing'));
 
 		const transport = await this.resolveTransport(projectId, secrets);
 		const remoteHead = await transport.provider.historyTransport.getHead(
@@ -513,18 +510,14 @@ class GitSyncService extends GitRemoteObjectStore {
 		let localBaseOid: string | null = null;
 		if (syncBase) {
 			if (remoteHead !== syncBase.remoteOid) {
-				throw new Error(
-					'Remote branch changed since the last synchronization. Pull first.',
-				);
+				throw new Error(t('Remote branch changed since the last synchronization. Pull first.'));
 			}
 			localBaseOid = syncBase.localOid;
 		} else if (remoteHead) {
 			if (await this.hasCommit(projectId, remoteHead))
 				localBaseOid = remoteHead;
 			else {
-				throw new Error(
-					'Pull this remote once before pushing so TeXlyre can establish a synchronization base.',
-				);
+				throw new Error(t('Pull this remote once before pushing so Aztex can establish a synchronization base.'));
 			}
 		}
 
@@ -577,9 +570,7 @@ class GitSyncService extends GitRemoteObjectStore {
 				if (remoteParent) return remoteParent;
 				if (transport.provider.historyTransport.preservesCommitOids)
 					return parent;
-				throw new Error(
-					'Local history contains a parent that is outside the synchronized remote graph. Pull first.',
-				);
+				throw new Error(t('Local history contains a parent that is outside the synchronized remote graph. Pull first.'));
 			});
 			const created = await transport.provider.historyTransport.createCommit(
 				transport.token,
@@ -606,9 +597,7 @@ class GitSyncService extends GitRemoteObjectStore {
 					(parent, parentIndex) => parent !== parents[parentIndex],
 				)
 			) {
-				throw new Error(
-					'Remote branch changed while the push was being created. Pull before pushing again.',
-				);
+				throw new Error(t('Remote branch changed while the push was being created. Pull before pushing again.'));
 			}
 
 			const canonicalLocalOid = await this.importRemoteCommit(
@@ -622,9 +611,7 @@ class GitSyncService extends GitRemoteObjectStore {
 				canonicalLocalOid,
 			);
 			if (canonical.tree !== local.tree) {
-				throw new Error(
-					'The provider changed the pushed file tree. TeXlyre will not replace the local commit with a different snapshot.',
-				);
+				throw new Error(t('The provider changed the pushed file tree. Aztex will not replace the local commit with a different snapshot.'));
 			}
 			remoteByLocal.set(localOid, created.oid);
 			remoteToLocal.set(created.oid, canonicalLocalOid);
@@ -635,7 +622,7 @@ class GitSyncService extends GitRemoteObjectStore {
 		const canonicalOid = canonicalLocalByOriginal.get(headOid);
 		const canonicalRemoteOid = remoteByLocal.get(headOid);
 		if (!canonicalOid || !canonicalRemoteOid) {
-			throw new Error('Remote did not return the pushed HEAD commit');
+			throw new Error(t('Remote did not return the pushed HEAD commit'));
 		}
 		const confirmedRemoteHead =
 			await transport.provider.historyTransport.getHead(
@@ -644,9 +631,7 @@ class GitSyncService extends GitRemoteObjectStore {
 				transport.config.branch,
 			);
 		if (confirmedRemoteHead !== canonicalRemoteOid) {
-			throw new Error(
-				'Remote branch changed before the push completed. Pull before pushing again.',
-			);
+			throw new Error(t('Remote branch changed before the push completed. Pull before pushing again.'));
 		}
 
 		const flattenedSynchronizedMerge = missing.some(

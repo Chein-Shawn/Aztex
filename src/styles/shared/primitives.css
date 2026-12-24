@@ -1001,7 +1001,7 @@ textarea,
 	height: var(--ui-field-control-height, auto);
 	min-height: var(--ui-field-control-min-height, 0);
 	padding: var(--ui-field-control-padding, var(--space-sm));
-	border: 1px solid var(--accent-border, #ddd);
+	border: 1px solid var(--accent-border);
 	border-radius: var(--ui-field-control-radius, var(--radius-sm));
 	background-color: var(--pico-background);
 	color: var(--text-color);
@@ -1882,7 +1882,7 @@ textarea:focus,
 	padding: var(--ui-plugin-control-group-padding, var(--space-xs));
 	border: var(
 		--ui-plugin-control-group-border,
-		1px solid var(--accent-border, #444)
+		1px solid var(--accent-border)
 	);
 	border-radius: var(--ui-plugin-control-group-radius, var(--radius-md));
 	background: var(
@@ -1898,7 +1898,7 @@ textarea:focus,
 	min-height: var(--ui-plugin-control-button-size, var(--button-height-sm));
 	padding: var(--ui-plugin-control-button-padding, var(--space-ss));
 	white-space: nowrap;
-	border-color: var(--accent-border, #444);
+	border-color: var(--accent-border);
 	background: var(
 		--ui-plugin-control-button-background,
 		var(--pico-background)
@@ -2012,11 +2012,11 @@ textarea:focus,
 }
 
 .ui-toolbar[data-role="plugin"] [data-item$="-highlight"] {
-	background: rgba(255, 255, 0, 0.3);
+	background: var(--az-flash);
 }
 
 .ui-toolbar[data-role="plugin"] [data-item$="-highlight"]:hover:not(:disabled) {
-	background: rgba(255, 255, 0, 0.5);
+	background: var(--az-warn-soft);
 }
 
 .ui-toolbar,
@@ -2085,7 +2085,7 @@ textarea:focus,
 	width: 1px;
 	height: 80%;
 	margin: 0 var(--space-xs);
-	background-color: var(--text-color, #444);
+	background-color: var(--text-color);
 	flex-shrink: 0;
 }
 
@@ -2144,7 +2144,7 @@ textarea:focus,
 }
 
 .ui-icon-button[data-variant="control"] {
-	border: 1px solid var(--accent-border, #444);
+	border: 1px solid var(--accent-border);
 	background: var(--ui-icon-button-background, var(--pico-background));
 	color: var(--text-color);
 	font-size: var(
@@ -2527,7 +2527,7 @@ button.ui-badge {
 	padding: 0 var(--ui-count-badge-padding-inline, 0.35em);
 	border-radius: 999px;
 	background-color: var(--ui-count-badge-background, var(--pico-primary));
-	color: var(--ui-count-badge-color, var(--pico-primary-inverse, #fff));
+	color: var(--ui-count-badge-color, var(--pico-primary-inverse));
 	font-size: var(--ui-count-badge-font-size, 0.72em);
 	font-weight: 600;
 	line-height: 1;

@@ -14,24 +14,8 @@
 .toast {
 	pointer-events: auto;
 	transition: all var(--transition-normal);
-	backdrop-filter: blur(8px);
-}
-
-[data-theme-mode="light"] .toast {
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-}
-
-[data-theme-mode="light"] .toast.ui-message[data-tone="success"] {
-	--ui-message-background: color-mix(
-		in srgb,
-		var(--color-success) 10%,
-		var(--pico-background)
-	);
-}
-
-[data-theme-mode="dark"] .toast {
-	background-color: var(--pico-background);
-	box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+	background-color: var(--az-surface);
+	box-shadow: 0 2px 10px var(--az-shadow);
 }
 
 .toast[data-visible="true"] {

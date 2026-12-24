@@ -1,5 +1,5 @@
 /* Aztex workspace: one owner for viewport geometry, bounded secondary menus. */
-#root .az-editor-shell{--az-work-line:var(--pico-muted-border-color,#dfe5e8);--az-work-bg:var(--pico-background,#fff);--az-work-muted:var(--pico-muted-color,#64717b);height:100dvh;max-height:100dvh;overflow:hidden;padding:0;gap:0}
+#root .az-editor-shell{--az-work-line:var(--pico-muted-border-color);--az-work-bg:var(--pico-background);--az-work-muted:var(--pico-muted-color);height:100dvh;max-height:100dvh;overflow:hidden;padding:0;gap:0}
 #root .az-editor-shell>header[data-role=editor]{display:flex;width:100%;margin:0;padding:8px 16px;gap:14px;border-bottom:1px solid var(--az-work-line);background:var(--az-work-bg);min-height:60px}
 #root .az-editor-shell .header-left{flex:0 0 auto;gap:12px}
 #root .az-editor-shell .az-editor-brand{font-size:18px;letter-spacing:-.5px;gap:7px;color:var(--text-color)!important}
@@ -10,12 +10,8 @@
 #root .az-editor-shell .project-description{display:none}
 #root .az-editor-shell .header-right{overflow:visible;flex-wrap:nowrap;flex-shrink:0;gap:6px;margin:0;max-width:none}
 #root .az-editor-shell .header-compile-button{margin:0}
-#root .az-editor-shell .header-right .button{min-height:32px}
-#root .az-editor-shell .header-right .az-ai-trigger{display:inline-flex;gap:6px;align-items:center;padding-inline:10px}
-.az-ai-trigger svg{width:16px;height:16px;flex:none}
 #root .az-editor-shell>.lab-cloud-status{padding:7px 16px;min-height:42px;margin:0;border-radius:0;background:var(--az-work-bg);color:var(--text-color);border-bottom:1px solid var(--az-work-line);gap:10px}
 #root .az-editor-shell>.lab-cloud-status>strong{font-size:11px;font-weight:500}
-#root .az-editor-shell .az-local-status>span:not(.az-template-progress){display:none}
 #root .az-editor-shell .az-local-status>button{font-size:11px;min-height:28px;padding:4px 10px}
 #root .az-editor-shell>.az-editor-body{grid-row:3;display:flex;min-height:0;min-width:0;overflow:hidden}
 #root .az-editor-body>.main-content{min-height:0;min-width:0;flex:1;gap:0;overflow:hidden}
@@ -30,7 +26,7 @@
 #root .az-editor-shell .editor-main-container{min-height:0}
 #root .az-editor-shell .az-visual-tools{min-height:43px;padding:6px 10px;background:var(--az-work-bg);gap:3px;border-bottom:1px solid var(--az-work-line);scrollbar-width:thin}
 #root .az-editor-shell .az-visual-tools button,#root .az-editor-shell .az-visual-tools select{min-height:29px;border-color:transparent;border-radius:5px;background:transparent;font-size:12px}
-#root .az-editor-shell .az-visual-tools button:hover{background:var(--pico-primary-focus,#e9f2f0)}
+#root .az-editor-shell .az-visual-tools button:hover{background:var(--pico-primary-focus)}
 #root .az-editor-shell .az-visual-tools button:first-child{border-color:var(--az-work-line);font-weight:600;margin-inline-end:5px}
 #root .az-editor-shell .az-visual-tools>span{display:none}
 #root .az-editor-shell .cm-scroller{scroll-padding:20px}
@@ -41,7 +37,7 @@
 #root .az-editor-shell>footer{display:flex;min-height:32px;height:auto;margin:0;gap:8px;padding:4px 12px;border-top:1px solid var(--az-work-line);background:var(--az-work-bg);overflow:visible}
 #root .az-editor-shell>footer>.footer-status{min-width:0;overflow:hidden}
 .az-tools-trigger{white-space:nowrap;font-size:12px}
-.az-tools-popover{background:var(--pico-background,#fff);color:var(--text-color,#202b37);border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:10px;padding:12px;box-shadow:0 10px 36px #162c431f;overflow:auto;max-height:calc(100dvh - 24px)}
+.az-tools-popover{background:var(--pico-background);color:var(--text-color);border:1px solid var(--pico-muted-border-color);border-radius:10px;padding:12px;box-shadow:0 10px 36px var(--az-shadow);overflow:auto;max-height:calc(100dvh - 24px)}
 .az-tools-popover>div{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-width:0}
 .az-tools-popover .ui-toolbar-actions,.az-tools-popover .ui-button-group{flex-wrap:wrap;max-width:100%;overflow:visible}
 .az-tools-popover .plugin-toolbar{max-width:100%;overflow:auto}
@@ -49,43 +45,32 @@
 /* The AI panel belongs to the workspace row, never to body padding. */
 .az-ai-dock{display:none;min-width:0;min-height:0;overflow:hidden}
 .az-ai-dock:has(.az-ai-panel){display:flex;flex:0 0 clamp(360px,32vw,480px)}
-.az-ai-panel.is-docked{position:relative;inset:auto;width:100%;min-width:0;min-height:0;z-index:auto;box-shadow:none;overflow:hidden;border-left:1px solid var(--pico-muted-border-color,#dfe5e8)}
-.az-ai-panel>header{width:100%;margin:0;padding:13px 16px;min-height:64px;flex:none;background:var(--pico-background,#fff);color:var(--text-color);border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8)}
-.az-ai-panel>header p{margin:3px 0 0;font-size:11px;color:var(--pico-muted-color,#64717b)}
+.az-ai-panel.is-docked{position:relative;inset:auto;width:100%;min-width:0;min-height:0;z-index:auto;box-shadow:none;overflow:hidden;border-left:1px solid var(--pico-muted-border-color)}
+.az-ai-panel>header{width:100%;margin:0;padding:13px 16px;min-height:64px;flex:none;background:var(--pico-background);color:var(--text-color);border-bottom:1px solid var(--pico-muted-border-color)}
+.az-ai-panel>header p{margin:3px 0 0;font-size:11px;color:var(--pico-muted-color)}
 .az-ai-panel>header button{min-height:32px;min-width:32px}
-.az-ai-tabs{display:flex;flex:none;padding:0 12px;border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8);gap:14px}
-.az-ai-tabs button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 5px;margin:0;color:var(--pico-muted-color,#64717b);font:500 12px/1.5 system-ui;cursor:pointer}
-.az-ai-tabs button[aria-pressed=true]{color:var(--text-color);border-bottom-color:var(--lab-teal,#087f79)}
 .az-ai-panel-body{min-height:0;min-width:0;overscroll-behavior:contain;padding:16px;gap:12px}
 .az-ai-panel-body [hidden]{display:none!important}
 .az-ai-panel-body h3{font-size:13px;margin:0 0 8px}
 .az-ai-panel-body label{font-size:12px;display:block;margin-bottom:10px}
-.az-ai-panel-body textarea,.az-ai-panel-body input:not([type=checkbox]),.az-ai-panel-body select{max-width:100%;min-width:0;font-size:13px;padding:9px;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:7px;background:var(--pico-background,#fff);color:var(--text-color);margin:5px 0 0}
+.az-ai-panel-body textarea,.az-ai-panel-body input:not([type=checkbox]),.az-ai-panel-body select{max-width:100%;min-width:0;font-size:13px;padding:9px;border:1px solid var(--pico-muted-border-color);border-radius:7px;background:var(--pico-background);color:var(--text-color);margin:5px 0 0}
 .az-ai-panel-body textarea{field-sizing:fixed;resize:vertical;min-height:90px}
-.az-ai-panel-body .az-fine-print{font-size:11px;line-height:1.7;margin:9px 0;color:var(--pico-muted-color,#64717b)}
+.az-ai-panel-body .az-fine-print{font-size:11px;line-height:1.7;margin:9px 0;color:var(--pico-muted-color)}
 .az-ai-panel-body .button{font-size:12px;min-height:34px}
-.az-ai-overview{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0 16px;font-size:12px}
-.az-ai-overview .is-ready{color:var(--lab-teal,#087f79)}
-.az-ai-review-actions{flex:none;position:static;display:flex;flex-direction:column;gap:8px;margin:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--pico-muted-border-color,#dfe5e8);background:var(--pico-background,#fff)}
-.az-ai-review-actions>span{font-size:11px;color:var(--pico-muted-color,#64717b)}
+.az-ai-review-actions{flex:none;position:static;display:flex;flex-direction:column;gap:8px;margin:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid var(--pico-muted-border-color);background:var(--pico-background)}
+.az-ai-review-actions>span{font-size:11px;color:var(--pico-muted-color)}
 .az-ai-review-actions>div{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 .az-ai-review-actions .button{min-height:36px;font-size:12px;margin:0}
 .az-ai-cancel{flex:none;margin:0 16px 12px}
-.az-ai-connections>details{margin:12px 0}
-.az-ai-connections .az-ai-start{margin-top:14px}
 .az-ai-panel .az-diff-body{max-height:50dvh}
 @media(min-width:1001px) and (max-width:1599px){#root .az-editor-body:has(.az-ai-panel) .latex-output-container,#root .az-editor-body:has(.az-ai-panel) .typst-output-container,#root .az-editor-body:has(.az-ai-panel) .sidebar-container{display:none}}
-@media(max-width:1000px){.az-ai-dock:has(.az-ai-panel){flex:1}#root .az-editor-body:has(.az-ai-panel)>.main-content{display:none}#root .az-editor-shell .sidebar-container{--ui-resizable-size:180px!important;--ui-resizable-min-size:160px!important}#root .az-editor-shell .header-center{display:none}}
+@media(max-width:1000px){.az-ai-dock:has(.az-ai-panel){flex:1}#root .az-editor-body:has(.az-ai-panel)>.main-content{display:none}#root .az-editor-shell .sidebar-container{--ui-resizable-size:180px!important;--ui-resizable-min-size:160px!important}}
 @media(max-width:760px){
  #root .az-editor-shell>header[data-role=editor]{display:grid;grid-template-columns:auto 1fr;padding:8px;gap:8px}
  #root .az-editor-shell .header-left{gap:5px}
- #root .az-editor-shell .header-left>.button{display:none}
  #root .az-editor-shell .az-editor-brand{font-size:15px;gap:4px}
  #root .az-editor-shell .az-editor-brand img{width:24px;height:24px}
  #root .az-editor-shell .header-right{justify-content:flex-end;width:100%;gap:3px;min-width:0}
- #root .az-editor-shell .header-right .az-ai-trigger{padding:5px}
- #root .az-editor-shell .az-ai-trigger>span{display:none}
- #root .az-editor-shell .header-right .output-export-button,#root .az-editor-shell .header-settings-button{display:none}
  #root .az-editor-shell>.lab-cloud-status{padding:6px 8px;gap:6px;max-height:20dvh;overflow:auto}
  #root .az-editor-shell .az-local-status>strong{font-size:10px;flex:1;min-width:120px}
  #root .az-editor-shell .az-local-status>button{margin-left:auto;max-width:54%;white-space:normal;font-size:10px}
@@ -99,67 +84,69 @@
  .az-ai-panel>header{min-height:56px;padding:10px 14px}
 }
 /* About is a product page: value first, a compact feature comparison, licenses last. */
-.az-about{font:14px/1.65 system-ui,sans-serif;color:var(--text-color,#202b37)}
+.az-about{font:14px/1.65 system-ui,sans-serif;color:var(--text-color)}
 .az-about-intro{padding:8px 0 22px}
-.az-about-kicker{color:var(--lab-teal,#087f79);font-size:12px;font-weight:650;letter-spacing:.02em}
+.az-about-kicker{color:var(--lab-teal);font-size:12px;font-weight:650;letter-spacing:.02em}
 .az-about .az-about-intro h2{font-size:clamp(22px,3vw,32px);line-height:1.25;letter-spacing:-.035em;margin:8px 0 10px}
-.az-about-intro p{font-size:14px;max-width:620px;margin:0;color:var(--pico-muted-color,#64717b)}
-.az-benefit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-bottom:28px;border-top:1px solid var(--pico-muted-border-color,#dfe5e8)}
-.az-benefit-grid section{padding:18px 0;border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8)}
+.az-about-intro p{font-size:14px;max-width:620px;margin:0;color:var(--pico-muted-color)}
+.az-benefit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;margin-bottom:28px;border-top:1px solid var(--pico-muted-border-color)}
+.az-benefit-grid section{padding:18px 0;border-bottom:1px solid var(--pico-muted-border-color)}
 .az-benefit-grid h3{font-size:14px;margin:0 0 6px}
-.az-benefit-grid p{font-size:12px;line-height:1.75;margin:0;color:var(--pico-muted-color,#64717b)}
+.az-benefit-grid p{font-size:12px;line-height:1.75;margin:0;color:var(--pico-muted-color)}
 .az-about>h2{font-size:19px;margin:12px 0}
 .az-about .az-comparison{min-width:830px;font-size:11px;line-height:1.6}
-.az-about .az-comparison caption{text-align:start;font-size:12px;color:var(--pico-muted-color,#64717b);padding:0 0 12px}
-.az-about .az-comparison th,.az-about .az-comparison td{padding:12px 10px;border-color:var(--pico-muted-border-color,#dfe5e8);width:20%}
-.az-about .az-comparison thead{background:var(--pico-secondary-background,#f4f7f6)}
-.az-about .az-comparison tbody td:nth-child(2){background:color-mix(in srgb,var(--lab-teal,#087f79) 6%,transparent);font-weight:550}
-.az-about .az-comparison thead th:nth-child(2){color:var(--lab-teal,#087f79)}
-.az-about-details{padding:14px 0;border-top:1px solid var(--pico-muted-border-color,#dfe5e8);margin:14px 0 0;font-size:12px}
+.az-about .az-comparison caption{text-align:start;font-size:12px;color:var(--pico-muted-color);padding:0 0 12px}
+.az-about .az-comparison th,.az-about .az-comparison td{padding:12px 10px;border-color:var(--pico-muted-border-color);width:20%}
+.az-about .az-comparison thead{background:var(--pico-secondary-background)}
+.az-about .az-comparison tbody td:nth-child(2){background:color-mix(in srgb,var(--lab-teal) 6%,transparent);font-weight:550}
+.az-about .az-comparison thead th:nth-child(2){color:var(--lab-teal)}
+.az-about-details{padding:14px 0;border-top:1px solid var(--pico-muted-border-color);margin:14px 0 0;font-size:12px}
 .az-about-details summary{cursor:pointer;font-weight:550;color:var(--text-color)}
-.az-about-details p{line-height:1.8;margin:12px 0 0;color:var(--pico-muted-color,#64717b)}
+.az-about-details p{line-height:1.8;margin:12px 0 0;color:var(--pico-muted-color)}
 .az-about-links{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;font-size:11px;margin:16px 0 8px}
 @media(max-width:600px){.az-benefit-grid{grid-template-columns:1fr}.az-about-intro{padding-top:0}.az-benefit-grid section{padding:14px 0}}
 .az-insert-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
-.az-insert-options button{margin:0;padding:9px 12px;font-size:12px;text-align:start;min-height:36px;background:transparent;color:inherit;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:5px}
-.az-insert-options button:hover{background:var(--pico-primary-focus,#e8f2ee)}
+.az-insert-options button{margin:0;padding:9px 12px;font-size:12px;text-align:start;min-height:36px;background:transparent;color:inherit;border:1px solid var(--pico-muted-border-color);border-radius:5px}
+.az-insert-options button:hover{background:var(--pico-primary-focus)}
 @media(max-width:760px){#root .az-editor-shell .az-visual-tools{gap:2px;padding:5px 6px}#root .az-editor-shell .az-visual-tools button,#root .az-editor-shell .az-visual-tools select{padding-inline:6px;font-size:11px}}
-#root .az-ai-panel>footer.az-ai-review-actions{display:flex;flex-direction:column;position:static;inset:auto;width:100%;height:auto;min-height:88px;flex:0 0 auto;grid-row:auto;gap:8px;margin:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));box-sizing:border-box;line-height:1.5;border-top:1px solid var(--pico-muted-border-color,#dfe5e8);background:var(--pico-background,#fff);z-index:auto}
+#root .az-ai-panel>footer.az-ai-review-actions{display:flex;flex-direction:column;position:static;inset:auto;width:100%;height:auto;min-height:88px;flex:0 0 auto;grid-row:auto;gap:8px;margin:0;padding:12px 16px max(12px,env(safe-area-inset-bottom));box-sizing:border-box;line-height:1.5;border-top:1px solid var(--pico-muted-border-color);background:var(--pico-background);z-index:auto}
 #root .az-ai-review-actions .button{height:auto;min-height:36px;margin:0}
 #root .az-editor-shell .az-editor-brand{display:flex}
-.az-error-help{margin:10px 0;font-size:12px;line-height:1.7}
-.az-error-help p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
-#root .az-editor-shell .az-output-stale{flex:none;margin:0;padding:8px 12px;background:var(--pico-primary-focus,#fff4d5);color:var(--text-color);font-size:11px;line-height:1.5;border-bottom:1px solid var(--pico-muted-border-color,#dfe5e8)}
-@media(max-width:760px){#root .az-editor-shell .header-right .output-export-button{display:inline-flex}#root .az-editor-shell .header-settings-button{display:inline-flex}#root .az-editor-shell .header-right .ui-control-cluster{flex-shrink:0}}
+#root .az-editor-shell .az-output-stale{flex:none;margin:0;padding:8px 12px;background:var(--pico-primary-focus);color:var(--text-color);font-size:11px;line-height:1.5;border-bottom:1px solid var(--pico-muted-border-color)}
+@media(max-width:760px){#root .az-editor-shell .header-right .ui-control-cluster{flex-shrink:0}}
 .az-ai-panel>header [data-ai-close]{margin-inline-start:auto}
-#root .az-ai-panel .button.primary{background:var(--lab-teal,#087f79);border-color:var(--lab-teal,#087f79);color:#fff}
+#root .az-ai-panel .button.primary{background:var(--lab-teal);border-color:var(--lab-teal);color:var(--az-on-accent)}
 @media(max-width:360px){#root .az-editor-shell>header[data-role=editor]{grid-template-columns:minmax(0,1fr)}#root .az-editor-shell .header-right{justify-content:flex-start}}
-[data-theme-mode=dark] .az-about-intro p,[data-theme-mode=dark] .az-benefit-grid p,[data-theme-mode=dark] .az-about-details p,[data-theme-mode=dark] .az-about .az-comparison caption,[data-theme-mode=dark] .az-ai-panel-body .az-fine-print{color:#b6c0ca}
-.az-ai-choice-grid{display:grid;gap:12px}
-.az-ai-choice{padding:14px;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:10px;margin:0 0 12px}
-.az-ai-choice h3{font-size:14px;margin:0 0 7px}.az-ai-choice p{font-size:12px;line-height:1.7;margin:5px 0 10px}
-.az-ai-choice .button{margin:3px 8px 0 0;min-height:38px!important;padding:8px 12px!important}
-.az-ai-choice .az-fine-print{margin-bottom:12px}
 
 /* Chat: one header button opens a window holding messages and voice. */
-#root .az-editor-shell .header-right .az-chat-trigger{display:inline-flex;gap:6px;align-items:center;padding-inline:10px;position:relative}
-.az-chat-trigger svg{width:16px;height:16px;flex:none}
+#root .az-editor-shell .az-chat-trigger{position:relative}
 .az-chat-window.ui-panel[data-role=chat]{right:20px;bottom:20px;width:min(380px,calc(100vw - 24px));border-radius:12px;overflow:hidden;z-index:var(--z-dropdown,1000)}
 .az-chat-window[hidden]{display:none!important}
 .az-chat-window:focus{outline:none;box-shadow:var(--shadow-lg)}
 .az-chat-window .ui-panel-header[data-role=chat]{cursor:default;border-radius:0;padding:8px 12px}
 .az-chat-window .ui-panel-content[data-role=chat]{height:min(400px,calc(100dvh - 220px))}
 .az-chat-window .ui-field-control[data-role=chat-input]{min-height:44px}
-.az-voice{padding:10px 12px;border-bottom:1px solid var(--az-line,#e3e7ec);font-size:13px}
+.az-voice{padding:10px 12px;border-bottom:1px solid var(--az-line);font-size:13px}
 .az-voice-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .az-voice-actions strong{flex:1 1 100%;font-weight:600}
 .az-voice p{margin:8px 0 0;font-size:12px;line-height:1.5}
 .az-voice audio{width:100%;height:32px;margin-top:6px}
-.az-voice .az-leave{color:#a12b2b;border-color:currentColor}
-@media(max-width:1000px){#root .az-editor-shell .az-chat-trigger>span:not(.ui-badge){display:none}}
-.cm-tooltip .az-image-hover,.cm-tooltip.az-image-hover{padding:8px;max-width:376px;background:#fff;color:#202b37}
+.az-voice .az-leave{color:var(--az-bad);border-color:currentColor}
+.cm-tooltip .az-image-hover,.cm-tooltip.az-image-hover{padding:8px;max-width:376px;background:var(--az-surface);color:var(--az-ink)}
 .az-image-hover :is(img,canvas){display:block;max-width:360px;max-height:280px;width:auto;height:auto;margin:0 auto 6px;object-fit:contain}
 .az-image-hover-caption{font:12px/1.5 system-ui,sans-serif;overflow-wrap:anywhere}
+
+/* Naming someone with @. */
+.az-chat-window .ui-toolbar[data-role=chat-input]{position:relative}
+.az-chat-names{position:absolute;inset:auto 12px calc(100% + 4px);margin:0;padding:5px;list-style:none;border:1px solid var(--az-line);border-radius:10px;background:var(--az-surface);box-shadow:0 8px 24px var(--az-shadow)}
+.az-chat-names li{margin:0;padding:7px 10px;border-radius:6px;list-style:none;color:var(--az-ink);font-size:14px;cursor:pointer}.az-chat-names li:is(:hover,[aria-selected=true]){background:var(--az-accent-soft)}
+.az-chat-window .message-timestamp{color:inherit;opacity:.75}
+.chat-message.is-for-me .message-content{background:var(--az-warn-soft)!important;color:var(--az-ink)!important;box-shadow:inset 3px 0 0 var(--az-warn)}
+.ui-badge[data-role=chat-count][data-tone=mention]{--ui-count-badge-background:var(--az-bad);--ui-count-badge-color:var(--az-surface)}
+.az-chat-call{position:fixed;right:20px;top:60px;z-index:var(--z-dropdown,1000);display:flex;align-items:flex-start;width:min(340px,calc(100vw - 32px));border:1px solid var(--az-line);border-radius:12px;background:var(--az-surface);box-shadow:0 10px 30px var(--az-shadow);overflow:hidden}
+.az-chat-call button{margin:0;padding:12px 14px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--az-ink);font:14px/1.5 system-ui,-apple-system,'Noto Sans TC',sans-serif;text-align:start;cursor:pointer}.az-chat-call button:hover{background:var(--az-hover)}
+.az-chat-call button:first-child{flex:1;min-width:0}.az-chat-call button:last-child{padding:12px;color:var(--az-muted)}.az-chat-call svg{width:16px;height:16px}
+.az-chat-call span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--az-muted);overflow-wrap:anywhere}.az-chat-call strong{display:block}
 
 /* AI panel: one path from an error to a fix. */
 .az-ai-header-actions{display:flex;align-items:center;gap:6px;margin-inline-start:auto}
@@ -169,53 +156,90 @@
 .az-ai-panel-body .az-check{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px}
 .az-check input[type=checkbox]{flex:none;margin:0}
 .az-ai-explanation{font-size:14px;line-height:1.7;margin:0}
-.az-ai-selection{border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:10px;padding:12px;font-size:12px}
+.az-ai-selection{border:1px solid var(--pico-muted-border-color);border-radius:10px;padding:12px;font-size:12px}
 .az-ai-selection pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;margin:8px 0}
 .az-ai-message{font-size:13px;line-height:1.7;margin:0}
-.az-ai-message.is-busy::before{content:'';display:inline-block;width:12px;height:12px;margin-inline-end:8px;vertical-align:-1px;border:2px solid var(--lab-teal,#087f79);border-right-color:transparent;border-radius:50%;animation:az-turn 1s linear infinite}
+.az-ai-message.is-busy::before{content:'';display:inline-block;width:12px;height:12px;margin-inline-end:8px;vertical-align:-1px;border:2px solid var(--lab-teal);border-right-color:transparent;border-radius:50%;animation:az-turn 1s linear infinite}
 @keyframes az-turn{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.az-ai-message.is-busy::before{animation-duration:4s}}
-.az-file-preview{padding:10px;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:10px;background:var(--pico-background,#fff);color:var(--text-color);box-shadow:var(--shadow-lg);max-width:min(400px,calc(100vw - 24px))}
+.az-file-preview{padding:10px;border:1px solid var(--pico-muted-border-color);border-radius:10px;background:var(--pico-background);color:var(--text-color);box-shadow:var(--shadow-lg);max-width:min(400px,calc(100vw - 24px))}
 .az-file-preview .az-image-hover{padding:0;border:0;box-shadow:none;background:none}
 /* Notices stay clear of the panel titles and close buttons. */
 .toast-container{--ui-toast-top:auto;bottom:44px;left:50%!important;right:auto!important;transform:translateX(-50%)}
-.az-editor-context-menu kbd{padding:2px 6px;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:5px;background:var(--pico-secondary-background,#f3f6f8)!important;color:var(--pico-muted-color,#5f6b79)!important;box-shadow:none}
+.az-editor-context-menu kbd{padding:2px 6px;border:1px solid var(--pico-muted-border-color);border-radius:5px;background:var(--pico-secondary-background)!important;color:var(--pico-muted-color)!important;box-shadow:none}
 .az-ai-panel>header [data-ai-close]{width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:0;display:grid;place-items:center;font-size:20px;line-height:1}
-.cm-line.az-jump-flash{outline:2px solid #ffc107;outline-offset:-1px;border-radius:4px;background:#ffeb3b40;animation:az-jump-flash 2s ease-out}
-@keyframes az-jump-flash{0%{background:#ffeb3bb0}60%{outline-color:#ffc107}100%{outline-color:#ffc10700;background:#ffeb3b00}}
+.cm-line.az-jump-flash{outline:2px solid var(--az-focus);outline-offset:-1px;border-radius:4px;background:transparent;animation:az-jump-flash 2s ease-out}
+@keyframes az-jump-flash{0%{background:var(--az-flash)}60%{outline-color:var(--az-focus)}100%{outline-color:transparent;background:transparent}}
 @media (prefers-reduced-motion:reduce){.cm-line.az-jump-flash{animation:none}}
 
-/* Editor buttons share the home page's look: a lower edge that gives way. */
-#root .az-editor-shell :is(.header-right,.lab-cloud-status) :is(button,.button):not(.icon-only):not(:disabled){border-radius:8px;transition:transform .09s,box-shadow .09s,background-color .15s}
-#root .az-editor-shell :is(.header-right,.lab-cloud-status) :is(.button,.az-button):not(.icon-only):not(:disabled):active{transform:translateY(1px)}
-#root .az-editor-shell .compile-button{min-height:34px;padding:6px 14px;font:600 13.5px/1.3 system-ui,sans-serif;background:var(--lab-teal);color:#fff}
-#root .az-editor-shell .compile-button:hover:not(:disabled){background:#12755f}
-#root .az-editor-shell .compile-button svg{width:15px;height:15px}
-#root .az-editor-shell .lab-cloud-status .az-button.az-primary{background:var(--lab-teal);border-color:var(--lab-teal);color:#fff}
-@media(prefers-reduced-motion:reduce){#root .az-editor-shell :is(button,.button){transition:none}}
-#root .az-editor-shell :has(>.compile-button),#root .az-editor-shell .header-compile-button{align-items:center}
-#root .az-editor-shell .az-output-stale[data-kind=errors]{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fdf0dc;color:#5c3a10;font-size:13px}
-#root .az-editor-shell .az-output-stale[data-kind=errors] .button{flex:none;min-height:30px;border-color:#b9814f;background:#fff;color:#5c3a10;font-size:13px}
+/* The bar on top: the report on the left, what to do with it on the right. All controls are one height. */
+#root .az-editor-shell>header[data-role=editor]{--bar:34px;min-height:52px;padding:7px 14px}
+#root .az-editor-shell .header-right{gap:6px}
+#root .az-editor-shell .header-right :is(.button,.ui-split-button>button,.ui-icon-button){box-sizing:border-box;height:var(--bar);min-height:var(--bar);margin:0;border-radius:8px;font:600 13.5px/1.2 system-ui,-apple-system,'Noto Sans TC',sans-serif}
+#root .az-editor-shell .header-right .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 11px;border:1px solid var(--az-line);background:var(--az-surface);color:var(--az-ink);white-space:nowrap}
+#root .az-editor-shell .header-right .button:hover:not(:disabled){background:var(--az-hover);border-color:var(--az-line-strong)}
+#root .az-editor-shell .header-right .button.primary{border-color:var(--az-accent);background:var(--az-accent-soft);color:var(--az-accent-hover)}
+#root .az-editor-shell .header-right svg{width:16px;height:16px;flex:none}
+#root .az-editor-shell .header-right .ui-split-button{border:0;gap:0}
+#root .az-editor-shell .header-right .ui-split-button>button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:var(--bar);padding:0 9px;border:1px solid var(--az-line);background:var(--az-surface);color:var(--az-ink)}
+#root .az-editor-shell .header-right .ui-split-button>button:hover:not(:disabled){background:var(--az-hover)}
+#root .az-editor-shell .header-right .ui-split-button>button:first-child:not(:last-child){border-radius:8px 0 0 8px}
+#root .az-editor-shell .header-right .ui-split-button>button:last-child:not(:first-child){margin-inline-start:-1px;border-radius:0 8px 8px 0}
+#root .az-editor-shell .header-right .header-compile-button .ui-split-button>button{border-color:var(--az-accent);background:var(--az-accent);color:var(--az-on-accent)}
+#root .az-editor-shell .header-right .header-compile-button .ui-split-button>button:hover:not(:disabled){background:var(--az-accent-hover);border-color:var(--az-accent-hover)}
+#root .az-editor-shell .header-right .header-compile-button .ui-split-button>button:last-child{border-inline-start-color:color-mix(in srgb,var(--az-on-accent) 40%,var(--az-accent))}
+#root .az-editor-shell .header-right .compile-button{min-width:96px;padding-inline:13px}
+#root .az-editor-shell .header-right .compile-button .loading-spinner{width:17px;height:17px;--spinner-thickness:2px;border-color:color-mix(in srgb,currentColor 35%,transparent);border-top-color:currentColor;color:inherit}
+#root .az-editor-shell .header-right .compile-button .loading-spinner-progress{display:none}
+.az-compile-ring{position:relative;display:grid;place-items:center;width:20px;height:20px}
+.az-compile-ring::before{content:'';position:absolute;inset:0;border:2px solid color-mix(in srgb,currentColor 30%,transparent);border-top-color:currentColor;border-radius:50%;animation:az-turn .9s linear infinite}
+#root .az-editor-shell .header-right .az-compile-ring svg{width:8px;height:8px}
+#root .az-editor-shell .header-right .header-settings-button{width:var(--bar);padding:0}
+#root .az-editor-shell .header-right :is(button,.button):active:not(:disabled){transform:translateY(1px)}
+
+.az-report-name{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:min(320px,26vw);height:34px;margin:0;padding:0 8px 0 10px;border:0;border-radius:8px;background:none;box-shadow:none;color:var(--az-ink);font:650 15px/1.3 system-ui,-apple-system,'Noto Sans TC',sans-serif;cursor:pointer}
+.az-report-name:hover,.az-report-name[aria-expanded=true]{background:var(--az-hover);color:var(--az-ink)}
+.az-report-name>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.az-report-name svg{flex:none;width:14px;height:14px}
+#root .az-editor-shell .project-title-container{padding:0;background:none;cursor:default}
+#root .az-editor-shell .project-title-header{display:flex;align-items:center;gap:8px;min-width:0;max-width:none}
+.az-report-status{display:flex;align-items:center;gap:8px;min-width:0}
+.az-report-status:empty{display:none}
+.az-backup-state{display:inline-flex;align-items:center;gap:6px;height:28px;margin:0;padding:0 8px;border:0;border-radius:7px;background:none;box-shadow:none;color:var(--az-muted);font:500 12.5px/1.3 system-ui,-apple-system,'Noto Sans TC',sans-serif;white-space:nowrap;cursor:pointer}
+.az-backup-state:hover:not(:disabled){background:var(--az-hover);color:var(--az-ink)}.az-backup-state:disabled{opacity:1;cursor:default}
+.az-backup-state svg{width:14px;height:14px;color:var(--az-good)}.az-backup-state.is-pending svg{color:var(--az-warn)}.az-backup-state .az-spinner{width:12px;height:12px;margin:0}
+.az-menu{min-width:210px;padding:6px!important;border:1px solid var(--az-line);border-radius:10px;background:var(--az-surface);box-shadow:0 10px 30px var(--az-shadow);z-index:var(--z-dropdown,1000)}
+.az-menu :is(button,a){display:flex;align-items:center;justify-content:flex-start;gap:10px;box-sizing:border-box;width:100%;margin:0;padding:8px 12px;border:0;border-radius:7px;background:none;box-shadow:none;color:var(--az-ink);font:500 14px/1.4 system-ui,-apple-system,'Noto Sans TC',sans-serif;text-align:start;text-decoration:none;cursor:pointer}
+.az-menu :is(button,a):is(:hover,:focus-visible){background:var(--az-hover);color:var(--az-ink)}.az-menu svg{width:16px;height:16px;flex:none;color:var(--az-muted)}
+#root .az-editor-shell>.lab-cloud-status p{display:flex;align-items:center;gap:10px;font-size:13px}#root .az-editor-shell>.lab-cloud-status p.is-calm{color:var(--az-ink)}
+.az-unfiled{margin-top:10px;padding-top:8px;border-top:1px solid var(--az-line)}.az-unfiled h4{margin:0 0 4px;padding:0 10px;color:var(--az-muted);font:600 12px/1.5 system-ui,-apple-system,'Noto Sans TC',sans-serif}
+@media(max-width:1240px){#root .az-editor-shell .header-right :is(.az-share-trigger,.az-chat-trigger,.az-ai-trigger)>span:not(.ui-badge){display:none}#root .az-editor-shell .header-right :is(.az-share-trigger,.az-chat-trigger,.az-ai-trigger){width:var(--bar);padding:0}}
+@media(max-width:1000px){#root .az-editor-shell .header-center{display:flex}.az-report-status .az-peer>span,.az-backup-state>span[role=status]{display:none}}
+@media(max-width:760px){#root .az-editor-shell>header[data-role=editor]{grid-template-columns:auto minmax(0,1fr);gap:4px 8px}#root .az-editor-shell .header-right{grid-column:1/-1}.az-report-name{max-width:52vw}#root .az-editor-shell .header-right .compile-button{flex:1}}
+@media(prefers-reduced-motion:reduce){#root .az-editor-shell :is(button,.button){transition:none}.az-compile-ring::before{animation-duration:4s}}
+#root .az-editor-shell .az-output-stale[data-kind=errors]{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--az-warn-soft);color:var(--az-warn);font-size:13px}
+#root .az-editor-shell .az-output-stale[data-kind=errors] .button{flex:none;min-height:30px;border-color:var(--az-warn);background:var(--az-surface);color:var(--az-warn);font-size:13px}
 
 /* Places in the source, and the review of repairs. */
 .az-places{display:inline-flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
-.az-place{display:inline;width:auto;margin:0;padding:1px 7px;border:0;border-radius:5px;background:color-mix(in srgb,var(--lab-teal,#087f79) 13%,transparent);color:inherit;font:inherit;font-size:.93em;line-height:1.6;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:2px;overflow-wrap:anywhere;text-align:start}
-.az-place:hover{background:color-mix(in srgb,var(--lab-teal,#087f79) 26%,transparent)}
-.az-place-none{font-size:12px;color:var(--text-muted,var(--pico-muted-color,#5b6872))}
-.az-repair-result{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0;padding:10px 12px;border-radius:9px;font-size:14px;background:color-mix(in srgb,var(--color-warning,#b26a00) 12%,transparent)}
-.az-repair-result.is-good{background:color-mix(in srgb,var(--lab-teal,#087f79) 14%,transparent)}
+.az-place{display:inline;width:auto;margin:0;padding:1px 7px;border:0;border-radius:5px;background:color-mix(in srgb,var(--lab-teal) 13%,transparent);color:inherit;font:inherit;font-size:.93em;line-height:1.6;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);text-underline-offset:2px;overflow-wrap:anywhere;text-align:start}
+.az-place:hover{background:color-mix(in srgb,var(--lab-teal) 26%,transparent)}
+.az-place-none{font-size:12px;color:var(--text-muted,var(--pico-muted-color))}
+.az-repair-result{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:0;padding:10px 12px;border-radius:9px;font-size:14px;background:color-mix(in srgb,var(--color-warning) 12%,transparent)}
+.az-repair-result.is-good{background:color-mix(in srgb,var(--lab-teal) 14%,transparent)}
 .az-repair-result small{flex-basis:100%;font-size:11px;opacity:.8}
-.az-repair{flex:none;margin:0;border:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:10px;overflow:hidden}
+.az-repair{flex:none;margin:0;border:1px solid var(--pico-muted-border-color);border-radius:10px;overflow:hidden}
 .az-repair>header{display:flex;align-items:center;gap:8px;padding:8px 12px 0;margin:0}
 .az-repair>header .az-check{margin:0!important;font-weight:600}
 .az-repair.is-off{opacity:.6}
 .az-repair-why{margin:0;padding:6px 12px 10px;font-size:13px;line-height:1.7}
-.az-repair-caution{margin:0 12px 10px;font-size:12px;line-height:1.6;color:var(--color-error,#b42318)}
-.az-repair .az-diff{border:0;border-top:1px solid var(--pico-muted-border-color,#dfe5e8);border-radius:0}
+.az-repair-caution{margin:0 12px 10px;font-size:12px;line-height:1.6;color:var(--color-error)}
+.az-repair .az-diff{border:0;border-top:1px solid var(--pico-muted-border-color);border-radius:0}
 .az-ai-panel .az-diff.is-compact .az-diff-body{max-height:260px}
-.az-repair-yours{border-inline-start:3px solid var(--color-warning,#b26a00);padding:2px 0 2px 12px}
+.az-repair-yours{border-inline-start:3px solid var(--color-warning);padding:2px 0 2px 12px}
 .az-repair-yours>div+div,.az-repair-left li+li{margin-top:12px}
 .az-repair-yours p,.az-repair-left p{margin:0 0 6px;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
 .az-repair-left ul{margin:0;padding:0;list-style:none}.az-repair-left li{list-style:none;margin:0}
 .az-repair-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .az-upload-missing .button{margin:0;min-height:32px;font-size:12px}
+.az-visual-fragment :is(td,th){background:none;color:var(--az-ink)}
+@media(max-width:760px){#root .az-editor-shell :is(.az-editor-brand,.header-left>.button){font-size:0;gap:0}#root .az-editor-shell .header-left>.button{width:34px;height:34px;padding:0;justify-content:center}}

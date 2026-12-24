@@ -24,10 +24,11 @@ import { createNamedLogger } from '@/logging';
 import './i18n';
 import App from './App';
 import CloudEntry from './components/lab/CloudEntry';
+import { startTheme } from './services/themeChoice';
+import './styles/themes.css';
 import { authService } from './services/AuthService';
 import { isMobileUserAgent } from './utils/browserUtils';
 import { FORCED_DEFAULTS_KEY } from './utils/userDataUtils';
-import { applyStoredViewport } from './utils/viewportUtils';
 
 const moduleLog = createNamedLogger('main');
 
@@ -251,7 +252,7 @@ async function startApp() {
 	);
 }
 
-applyStoredViewport();
+startTheme();
 setupDirection();
 setupGuestCleanup();
 startApp();

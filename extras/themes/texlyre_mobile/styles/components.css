@@ -97,7 +97,7 @@
 .mobile-nav-button:hover,
 .mobile-nav-button.active {
 	color: var(--pico-primary);
-	background-color: rgba(var(--pico-primary-rgb, 16, 149, 193), 0.1);
+	background-color: var(--az-accent-soft);
 }
 
 .mobile-nav-button svg {

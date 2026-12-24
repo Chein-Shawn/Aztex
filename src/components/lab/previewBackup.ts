@@ -38,3 +38,10 @@ export async function restorePreview(base:string,current:()=>boolean):Promise<bo
   const {mark,...rest}=record;await storeLastPdf(rest,content,positions);sent.set(base,mark);
   document.dispatchEvent(new CustomEvent(previewReadyEvent));return true;
 }
+/** The newest saved PDF of a report that is not open, for its picture on the home page. */
+export async function newestPdf(base:string,limit=8*1024*1024):Promise<Uint8Array|null>{
+  try{
+    const file=(await github(`${base}/git/trees/${PREVIEW_BRANCH}`)).tree.find((entry:{path:string;sha:string;size:number})=>entry.path==='preview.pdf');
+    return file&&file.size<=limit?await blob(base,file.sha):null;
+  }catch(error){if(missing(error))return null;throw error;}
+}

@@ -84,7 +84,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 	}, [projectId, getSetting]);
 
 	const sendMessage = useCallback(
-		(content: string) => {
+		(content: string, mentions: string[] = []) => {
 			if (!content.trim() || !user || !messagesArrayRef.current) return;
 
 			const message: ChatMessage = {
@@ -92,6 +92,7 @@ export const ChatProvider: React.FC<ChatProviderProps> = ({
 				user: user.username,
 				content: content.trim(),
 				timestamp: Date.now(),
+				...(mentions.length ? { mentions } : {}),
 			};
 
 			messagesArrayRef.current.push([message]);

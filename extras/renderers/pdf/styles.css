@@ -32,7 +32,7 @@
 	line-height: var(--ui-note-line-height, 1.25);
 	color: var(--text-color);
 	background: var(--pico-secondary-background);
-	border: 1px solid var(--accent-border, #444);
+	border: 1px solid var(--accent-border);
 	border-radius: var(--radius-sm);
 	box-shadow: 0 2px 8px var(--color-shadow);
 }
@@ -53,7 +53,7 @@
 	line-height: var(--ui-note-line-height, 1.25);
 	color: var(--text-color);
 	background: var(--pico-background);
-	border: 1px solid var(--accent-border, #444);
+	border: 1px solid var(--accent-border);
 	border-radius: var(--radius-sm);
 	box-shadow: 0 2px 8px var(--color-shadow);
 }

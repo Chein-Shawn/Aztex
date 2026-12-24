@@ -72,7 +72,7 @@ class TypstService {
 			const check = () => {
 				if (this.status === 'ready') resolve();
 				else if (this.status === 'error')
-					reject(new Error('Typst worker failed to load'));
+					reject(new Error(t('Typst worker failed to load')));
 				else setTimeout(check, 100);
 			};
 			check();

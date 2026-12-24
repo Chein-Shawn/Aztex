@@ -159,7 +159,7 @@
 	transform: scale(0.95);
 	cursor: grabbing;
 	z-index: 100;
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+	box-shadow: 0 4px 12px var(--az-shadow);
 }
 
 .editor-tab.drag-over {
@@ -275,7 +275,7 @@
 
 .editor-tab-context-menu {
 	position: fixed;
-	box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+	box-shadow: 0 4px 12px var(--az-shadow);
 	z-index: var(--z-focus);
 	min-width: 180px;
 	padding: var(--space-xs) 0;

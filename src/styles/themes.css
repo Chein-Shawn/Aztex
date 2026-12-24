@@ -1,0 +1,336 @@
+/* Every colour of Aztex. Style sheets use these names and never a colour of their own,
+   so a page looks right in each theme. tests/unit/themes.test.ts measures the contrast. */
+:root,
+[data-theme-variant="light"] {
+	color-scheme: light;
+	--az-bg: #f4f7f5;
+	--az-surface: #ffffff;
+	--az-surface-2: #eef3f0;
+	--az-hover: #e4ece8;
+	--az-ink: #17241f;
+	--az-muted: #52625b;
+	--az-line: #d9e2dd;
+	--az-line-strong: #7d8d85;
+	--az-accent: #0f6552;
+	--az-accent-hover: #0a4a3c;
+	--az-on-accent: #ffffff;
+	--az-accent-soft: #dcede6;
+	--az-hero: #123f35;
+	--az-hero-deep: #0c2f28;
+	--az-hero-ink: #eef6f2;
+	--az-hero-muted: #b9d0c5;
+	--az-cta: #e3b184;
+	--az-cta-hover: #efc39b;
+	--az-cta-edge: #b9814f;
+	--az-on-cta: #2b1a0a;
+	--az-good: #1a6b2f;
+	--az-good-soft: #def3e4;
+	--az-good-mark: #a9e3b8;
+	--az-warn: #7a4d00;
+	--az-warn-soft: #fdf0d5;
+	--az-bad: #a8261b;
+	--az-bad-soft: #fde8e6;
+	--az-bad-mark: #f9bfb9;
+	--az-info: #0a5a9c;
+	--az-info-soft: #e0eefb;
+	--az-flash: #ffe27a;
+	--az-shadow: #10283324;
+}
+
+[data-theme-variant="dark"] {
+	color-scheme: dark;
+	--az-bg: #101513;
+	--az-surface: #181f1c;
+	--az-surface-2: #202925;
+	--az-hover: #2a3530;
+	--az-ink: #e6ede9;
+	--az-muted: #a6b5ae;
+	--az-line: #303c37;
+	--az-line-strong: #73857d;
+	--az-accent: #5cc7a6;
+	--az-accent-hover: #7dd9bd;
+	--az-on-accent: #08201a;
+	--az-accent-soft: #1c3b32;
+	--az-hero: #0f2f28;
+	--az-hero-deep: #0a201b;
+	--az-hero-ink: #e6f1ec;
+	--az-hero-muted: #a9c2b7;
+	--az-cta: #e3b184;
+	--az-cta-hover: #efc39b;
+	--az-cta-edge: #b9814f;
+	--az-on-cta: #2b1a0a;
+	--az-good: #83dfa0;
+	--az-good-soft: #12321e;
+	--az-good-mark: #1f5c35;
+	--az-warn: #f0c56a;
+	--az-warn-soft: #38290c;
+	--az-bad: #ffa097;
+	--az-bad-soft: #3f1b18;
+	--az-bad-mark: #7a2f29;
+	--az-info: #8fc6ff;
+	--az-info-soft: #15304a;
+	--az-flash: #6b5410;
+	--az-shadow: #00000080;
+}
+
+[data-theme-variant="high_contrast"] {
+	color-scheme: dark;
+	--az-bg: #000000;
+	--az-surface: #000000;
+	--az-surface-2: #141414;
+	--az-hover: #2b2b2b;
+	--az-ink: #ffffff;
+	--az-muted: #dadada;
+	--az-line: #8c8c8c;
+	--az-line-strong: #ffffff;
+	--az-accent: #ffd60a;
+	--az-accent-hover: #ffe566;
+	--az-on-accent: #000000;
+	--az-accent-soft: #332b00;
+	--az-hero: #000000;
+	--az-hero-deep: #000000;
+	--az-hero-ink: #ffffff;
+	--az-hero-muted: #e0e0e0;
+	--az-cta: #ffd60a;
+	--az-cta-hover: #ffe566;
+	--az-cta-edge: #ffffff;
+	--az-on-cta: #000000;
+	--az-good: #7dff9f;
+	--az-good-soft: #00290d;
+	--az-good-mark: #00591d;
+	--az-warn: #ffd60a;
+	--az-warn-soft: #2e2600;
+	--az-bad: #ff9d9d;
+	--az-bad-soft: #3a0000;
+	--az-bad-mark: #7a0000;
+	--az-info: #8fd0ff;
+	--az-info-soft: #00263f;
+	--az-flash: #5c4d00;
+	--az-shadow: #00000000;
+}
+
+[data-theme-variant="paper"] {
+	color-scheme: light;
+	--az-bg: #f3ead8;
+	--az-surface: #fbf5e9;
+	--az-surface-2: #f1e7d3;
+	--az-hover: #e7dac0;
+	--az-ink: #33291d;
+	--az-muted: #655540;
+	--az-line: #dccdb0;
+	--az-line-strong: #8f7a59;
+	--az-accent: #81441a;
+	--az-accent-hover: #653311;
+	--az-on-accent: #fff9ee;
+	--az-accent-soft: #eedcbf;
+	--az-hero: #4a3826;
+	--az-hero-deep: #35281b;
+	--az-hero-ink: #f8eedd;
+	--az-hero-muted: #dac9ae;
+	--az-cta: #e3b184;
+	--az-cta-hover: #efc39b;
+	--az-cta-edge: #b9814f;
+	--az-on-cta: #2b1a0a;
+	--az-good: #36601b;
+	--az-good-soft: #e3ebcb;
+	--az-good-mark: #bcd392;
+	--az-warn: #744700;
+	--az-warn-soft: #f7e3b5;
+	--az-bad: #97291a;
+	--az-bad-soft: #f7dcd0;
+	--az-bad-mark: #eeb3a0;
+	--az-info: #285a7d;
+	--az-info-soft: #dfe6e2;
+	--az-flash: #f6d36b;
+	--az-shadow: #4a382626;
+}
+
+[data-theme-variant="color_safe"] {
+	color-scheme: light;
+	--az-bg: #f3f6fa;
+	--az-surface: #ffffff;
+	--az-surface-2: #ebf0f6;
+	--az-hover: #dde6f0;
+	--az-ink: #16202b;
+	--az-muted: #4c5b6a;
+	--az-line: #d3dce6;
+	--az-line-strong: #738394;
+	--az-accent: #005a9c;
+	--az-accent-hover: #00426f;
+	--az-on-accent: #ffffff;
+	--az-accent-soft: #d9e9f7;
+	--az-hero: #0b3558;
+	--az-hero-deep: #072640;
+	--az-hero-ink: #eef5fc;
+	--az-hero-muted: #b6cbdf;
+	--az-cta: #f0b35a;
+	--az-cta-hover: #f7c77f;
+	--az-cta-edge: #b87812;
+	--az-on-cta: #231500;
+	--az-good: #00558f;
+	--az-good-soft: #d9ecfb;
+	--az-good-mark: #a3d0f3;
+	--az-warn: #665300;
+	--az-warn-soft: #f7efc6;
+	--az-bad: #963b00;
+	--az-bad-soft: #fde6d5;
+	--az-bad-mark: #f9bd92;
+	--az-info: #5a3f8c;
+	--az-info-soft: #ebe5f7;
+	--az-flash: #ffe27a;
+	--az-shadow: #0b355824;
+}
+
+/* Code and storage charts need more hues than the interface. */
+:root,
+[data-theme-mode="light"] {
+	--cm-color-keyword: #6b3fc0;
+	--cm-color-def-keyword: #b0243a;
+	--cm-color-atom: #0b57a8;
+	--cm-color-property: #9a4a00;
+	--cm-color-string: #0a4a78;
+	--cm-color-number: #0b57a8;
+	--cm-color-variable: #6b3fc0;
+	--cm-color-operator: #b0243a;
+	--cm-color-ctrl: #1a3fb8;
+	--cm-color-env: #0f6a1c;
+	--cm-color-env-name: #9c1c1c;
+	--cm-color-math: #00697f;
+	--cm-color-meta: #b0243a;
+	--cm-color-link: #0b57a8;
+	--cm-color-argument: #b01040;
+	--color-storage-projects: #2563eb;
+	--color-storage-typesetter: #d97706;
+	--color-storage-leftover: #dc2626;
+	--color-storage-app: #7c3aed;
+	--color-storage-offline: #0891b2;
+	--color-storage-overhead: #64748b;
+	--color-storage-other: #94a3b8;
+}
+
+[data-theme-mode="dark"] {
+	--cm-color-keyword: #c4a7f5;
+	--cm-color-def-keyword: #ff9aa2;
+	--cm-color-atom: #8cc4ff;
+	--cm-color-property: #ffbd80;
+	--cm-color-string: #9fd0ff;
+	--cm-color-number: #8cc4ff;
+	--cm-color-variable: #c4a7f5;
+	--cm-color-operator: #ff9aa2;
+	--cm-color-ctrl: #8cc4ff;
+	--cm-color-env: #8fe3a0;
+	--cm-color-env-name: #ff9aa2;
+	--cm-color-math: #7fdcec;
+	--cm-color-meta: #ff9aa2;
+	--cm-color-link: #8cc4ff;
+	--cm-color-argument: #ffb3ab;
+	--color-storage-projects: #60a5fa;
+	--color-storage-typesetter: #fbbf24;
+	--color-storage-leftover: #f87171;
+	--color-storage-app: #a78bfa;
+	--color-storage-offline: #22d3ee;
+	--color-storage-overhead: #94a3b8;
+	--color-storage-other: #64748b;
+}
+
+/* The names used by Pico and by the TeXlyre style sheets, all taken from the set above. */
+:root[data-theme][data-theme-mode] {
+	color: var(--az-ink);
+	--accent-background: var(--az-surface-2);
+	--accent-bg: var(--az-surface-2);
+	--accent-border: var(--az-line);
+	--accent-color: var(--az-hover);
+	--background-color: var(--az-surface);
+	--background-primary: var(--az-surface);
+	--border-color: var(--az-line);
+	--color-error: var(--az-bad);
+	--color-info: var(--az-info);
+	--color-secondary: var(--az-muted);
+	--color-shadow: var(--az-shadow);
+	--color-success: var(--az-good);
+	--color-warning: var(--az-warn);
+	--editor-background: var(--az-surface);
+	--editor-text: var(--az-ink);
+	--lab-ink: var(--az-ink);
+	--lab-teal: var(--az-accent);
+	--primary-color: var(--az-accent);
+	--shadow-lg: 0 8px 24px var(--az-shadow);
+	--shadow-md: 0 4px 8px var(--az-shadow);
+	--shadow-sm: 0 2px 4px var(--az-shadow);
+	--sidebar-background: var(--az-bg);
+	--sidebar-border: var(--az-line);
+	--text-color: var(--az-ink);
+	--text-muted: var(--az-muted);
+	--text-on-accent: var(--az-on-accent);
+	--text-secondary: var(--az-muted);
+	--text-secondary-color: var(--az-muted);
+
+	--cm-color-atom-bg: var(--az-info-soft);
+	--cm-color-brace: var(--az-ink);
+	--cm-color-comment: var(--az-muted);
+	--cm-color-editor-text: var(--az-ink);
+	--cm-color-punctuation: var(--az-muted);
+
+	--pico-background: var(--az-surface);
+	--pico-background-color: var(--az-surface);
+	--pico-border-color: var(--az-line);
+	--pico-card-background-color: var(--az-surface);
+	--pico-card-border-color: var(--az-line);
+	--pico-card-sectioning-background-color: var(--az-surface-2);
+	--pico-code-background-color: var(--az-surface-2);
+	--pico-code-color: var(--az-ink);
+	--pico-color: var(--az-ink);
+	--pico-contrast: var(--az-ink);
+	--pico-contrast-inverse: var(--az-surface);
+	--pico-del-color: var(--az-bad);
+	--pico-dropdown-background-color: var(--az-surface);
+	--pico-dropdown-border-color: var(--az-line);
+	--pico-dropdown-color: var(--az-ink);
+	--pico-dropdown-hover-background-color: var(--az-hover);
+	--pico-form-element-active-background-color: var(--az-surface);
+	--pico-form-element-active-border-color: var(--az-accent);
+	--pico-form-element-background-color: var(--az-surface);
+	--pico-form-element-border-color: var(--az-line-strong);
+	--pico-form-element-color: var(--az-ink);
+	--pico-form-element-focus-color: var(--az-accent);
+	--pico-form-element-placeholder-color: var(--az-muted);
+	--pico-form-element-selected-background-color: var(--az-accent-soft);
+	--pico-h1-color: var(--az-ink);
+	--pico-h2-color: var(--az-ink);
+	--pico-h3-color: var(--az-ink);
+	--pico-h4-color: var(--az-ink);
+	--pico-h5-color: var(--az-ink);
+	--pico-h6-color: var(--az-ink);
+	--pico-ins-color: var(--az-good);
+	--pico-mark-background-color: var(--az-flash);
+	--pico-mark-color: var(--az-ink);
+	--pico-modal-overlay-background-color: var(--az-scrim);
+	--pico-muted-border-color: var(--az-line);
+	--pico-muted-color: var(--az-muted);
+	--pico-primary: var(--az-accent);
+	--pico-primary-background: var(--az-accent);
+	--pico-primary-border: var(--az-accent);
+	--pico-primary-focus: var(--az-accent-soft);
+	--pico-primary-hover: var(--az-accent-hover);
+	--pico-primary-hover-background: var(--az-accent-hover);
+	--pico-primary-inverse: var(--az-on-accent);
+	--pico-primary-underline: var(--az-accent);
+	--pico-secondary: var(--az-muted);
+	--pico-secondary-background: var(--az-surface-2);
+	--pico-secondary-border: var(--az-line);
+	--pico-secondary-hover: var(--az-ink);
+	--pico-secondary-inverse: var(--az-surface);
+	--pico-table-border-color: var(--az-line);
+	--pico-table-row-stripped-background-color: var(--az-surface-2);
+	--pico-text-selection-color: var(--az-accent-soft);
+}
+
+:root {
+	--az-focus: var(--az-accent);
+	--az-scrim: rgb(0 0 0 / 0.55);
+	--radius-xs: 3px;
+}
+
+::selection {
+	background-color: var(--az-accent-soft);
+}

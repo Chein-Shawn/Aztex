@@ -196,7 +196,7 @@ body:has([data-layout="texlyre-mobile"]) .texlyre-mobile-nav {
 	border-top: 1px solid var(--accent-border);
 	display: flex;
 	z-index: var(--mobile-z-navigation);
-	box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.1);
+	box-shadow: 0 -2px 12px var(--az-shadow);
 	padding-left: max(0px, env(safe-area-inset-left));
 	padding-right: max(0px, env(safe-area-inset-right));
 }

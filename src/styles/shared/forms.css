@@ -14,7 +14,7 @@ input[type="radio"] {
 	max-height: 16px;
 	padding: 0;
 	margin: 0 var(--space-sm) 0 0;
-	border: 1.5px solid var(--accent-border, #ddd);
+	border: 1.5px solid var(--accent-border);
 	border-radius: var(--radius-sm);
 	background-color: var(--pico-background);
 	box-shadow: none;
@@ -71,7 +71,7 @@ input[type="range"] {
 
 input[type="range"]::-webkit-slider-runnable-track {
 	height: 6px;
-	background: var(--accent-border, #ddd);
+	background: var(--accent-border);
 	border-radius: var(--radius-sm);
 }
 
@@ -90,7 +90,7 @@ input[type="range"]::-webkit-slider-thumb {
 
 input[type="range"]::-moz-range-track {
 	height: 6px;
-	background: var(--accent-border, #ddd);
+	background: var(--accent-border);
 	border-radius: var(--radius-sm);
 }
 

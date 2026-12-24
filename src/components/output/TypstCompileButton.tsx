@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { t } from '@/i18n';
 import { createNamedLogger } from '@/logging';
-import PopoutViewerToggleButton from './PopoutViewerToggleButton';
 import PositionedDropdown from '../common/PositionedDropdown';
 import { usePersistentState } from '../../hooks/usePersistentState';
 import { useCollab } from '../../hooks/useCollab';
@@ -549,12 +548,6 @@ const TypstCompileButton: React.FC<TypstCompileButtonProps> = ({
 						<PlayIcon />
 					)}
 				</button>
-
-				<PopoutViewerToggleButton
-					className='popout-viewer-button'
-					projectId={projectId || 'default'}
-					title={t('Open output in new window')}
-				/>
 
 				<button
 					type='button'

@@ -31,8 +31,6 @@ interface FileDocumentControllerProps {
 	documents: Document[];
 	selectedDocId: string | null;
 	onSelectDocument: (id: string) => void;
-	onCreateDocument: () => void;
-	onRenameDocument: (id: string, newName: string) => void;
 	onUpdateContent: (content: string) => void;
 	content: string;
 	docUrl: YjsDocUrl;
@@ -44,8 +42,6 @@ const FileDocumentControllerContent: React.FC<FileDocumentControllerProps> = ({
 	documents,
 	selectedDocId,
 	onSelectDocument,
-	onCreateDocument,
-	onRenameDocument,
 	onUpdateContent,
 	content,
 	docUrl,
@@ -98,6 +94,13 @@ const FileDocumentControllerContent: React.FC<FileDocumentControllerProps> = ({
 			moduleLog.error('Error loading project for export:', error);
 		}
 	};
+
+	// "Download source files" in the menu under the report's name.
+	useEffect(() => {
+		const download = () => void handleExportCurrentProject(docUrl.slice(4));
+		document.addEventListener('aztex-download-source', download);
+		return () => document.removeEventListener('aztex-download-source', download);
+	}, [docUrl]);
 
 	const handleSwitchToHistory = useCallback(() => {
 		setGitDiffView(null);
@@ -228,11 +231,6 @@ const FileDocumentControllerContent: React.FC<FileDocumentControllerProps> = ({
 				documents={documents}
 				selectedDocId={selectedDocId}
 				onSelectDocument={navigation.handleUserDocumentSelect}
-				onCreateDocument={onCreateDocument}
-				onRenameDocument={onRenameDocument}
-				onUpdateContent={onUpdateContent}
-				content={content}
-				docUrl={docUrl}
 				collabProjectId={collabProjectId}
 				docsWithPeers={docsWithPeers}
 				onFileSelect={navigation.handleUserFileSelect}
@@ -313,7 +311,6 @@ const FileDocumentControllerContent: React.FC<FileDocumentControllerProps> = ({
 								}
 								isEditingFile={navigation.isEditingFile}
 								onSelectDocument={navigation.handleDocumentSelect}
-								onSwitchToDocuments={navigation.handleSwitchToDocuments}
 								linkedDocumentId={
 									navigation.isEditingFile
 										? navigation.linkedDocumentId

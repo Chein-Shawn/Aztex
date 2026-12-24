@@ -9,6 +9,7 @@ import deTranslations from '../translations/locales/de.json';
 import itTranslations from '../translations/locales/it.json';
 import esTranslations from '../translations/locales/es.json';
 import arTranslations from '../translations/locales/ar.json';
+import labZhHansTranslations from '../translations/locales/lab-zh-Hans.json';
 import zhCNTranslations from '../translations/locales/zh-CN.json';
 
 // Brand only static translation resources, never interpolated user names or report text.
@@ -32,11 +33,8 @@ i18next.use(initReactI18next).init({
 		ar: {
 			translation: aztexCopy(arTranslations),
 		},
-		// 'zh-CN': {
-		//     translation: zhCNTranslations,
-		// },
 		zh: {
-			translation: aztexCopy({...zhHantTranslations,...labZhHantTranslations}),
+			translation: aztexCopy({...zhCNTranslations,...labZhHansTranslations}),
 		},
 	},
 	lng: 'en',

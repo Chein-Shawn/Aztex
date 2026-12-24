@@ -4,13 +4,13 @@
 	display: flex;
 	min-height: var(--ui-panel-header-min-height, var(--button-height-md));
 	background-color: var(--pico-secondary-background);
-	border-bottom: 1px solid var(--accent-border, #333);
+	border-bottom: 1px solid var(--accent-border);
 	z-index: 10;
 	flex-shrink: 0;
 	overflow-x: auto;
 	overflow-y: hidden;
 	scrollbar-width: thin;
-	scrollbar-color: rgba(100, 100, 100, 0.5) transparent;
+	scrollbar-color: var(--az-line-strong) transparent;
 }
 
 .renderer-toolbar-content {
@@ -88,11 +88,11 @@
 }
 
 .renderer-content.fullscreen:hover {
-	scrollbar-color: rgba(100, 100, 100, 0.5) transparent;
+	scrollbar-color: var(--az-line-strong) transparent;
 }
 
 .renderer-content.fullscreen:hover::-webkit-scrollbar-thumb {
-	background: rgba(100, 100, 100, 0.5);
+	background: var(--az-line-strong);
 }
 
 .renderer-page-highlight {

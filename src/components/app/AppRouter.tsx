@@ -38,6 +38,8 @@ import CloudHome from '../lab/CloudHome';
 import {cloudRuntime,cloudJSON} from '../lab/cloudRuntime';
 import {confirmLeavingReports} from '../lab/peerRepository';
 import {forgetBlobs} from '../lab/blobStore';
+import {forgetPages} from '../lab/reportThumbnails';
+import {localWorkspaces} from '../lab/localWorkspaceIndex';
 import PrivacyModal from '../common/PrivacyModal';
 import ShareTargetModal from '../project/ShareTargetModal';
 
@@ -425,6 +427,7 @@ const AppRouter: React.FC = () => {
 		}
 		localStorage.removeItem('aztex-signed-in');
 		await forgetBlobs();
+		await forgetPages(localWorkspaces().map(draft=>draft.id));
 		checkedProjectRef.current = null;
 		await logout();
 		setDocUrl(null);

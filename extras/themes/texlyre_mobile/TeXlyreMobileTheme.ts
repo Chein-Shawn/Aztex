@@ -17,11 +17,7 @@ import {
 	OutputIcon,
 	ChatIcon,
 } from '@/components/common/Icons';
-import {
-	applyDesktopViewport,
-	applyMobileViewport,
-} from '@/utils/viewportUtils';
-import { isThemeColorId, themes } from '../shared/colors';
+import { THEMES, applyTheme } from '@/services/themeChoice';
 import './styles/index.css';
 
 const renderIcon = (IconComponent: React.FC<any>, props = {}) => {
@@ -29,7 +25,7 @@ const renderIcon = (IconComponent: React.FC<any>, props = {}) => {
 };
 
 const createTeXlyreMobileTheme = (): ThemePlugin => {
-	let currentThemeId = 'dark';
+	let currentThemeId = 'light';
 	let currentView: ThemeView = 'editor';
 	const nav = document.createElement('div');
 	nav.className = 'mobile-bottom-nav texlyre-mobile-nav';
@@ -52,20 +48,6 @@ const createTeXlyreMobileTheme = (): ThemePlugin => {
 			maximize: true,
 			returnToEditorOnNavigate: true,
 		},
-	};
-
-	const applyThemeColors = (themeId: string) => {
-		if (!isThemeColorId(themeId)) return;
-		const colors = themes[themeId];
-
-		Object.entries(colors).forEach(([key, value]) => {
-			document.documentElement.style.setProperty(
-				`--pico-${key}`,
-				value as string,
-			);
-		});
-		document.documentElement.style.setProperty('color', colors.color);
-		document.documentElement.style.setProperty('--text-color', colors.color);
 	};
 
 	const isProjectsView = () => {
@@ -305,38 +287,17 @@ const createTeXlyreMobileTheme = (): ThemePlugin => {
 		name: 'Aztex Mobile Theme',
 		version: '1.0.0',
 		type: 'theme',
-		themes: [
-			{ id: 'light', name: 'Light', isDark: false },
-			{ id: 'dark', name: 'Dark', isDark: true },
-			{ id: 'system', name: 'System', isDark: false },
-			{ id: 'monokai', name: 'Monokai', isDark: true },
-			{
-				id: 'tomorrow_night_blue',
-				name: 'Tomorrow Night Blue',
-				isDark: true,
-			},
-			{ id: 'nord', name: 'Nord', isDark: true },
-			{ id: 'deuteranopia', name: 'Deuteranopia', isDark: true },
-			{ id: 'protanopia', name: 'Protanopia', isDark: false },
-			{ id: 'tritanopia', name: 'Tritanopia', isDark: false },
-			{ id: 'solarized_light', name: 'Solarized Light', isDark: false },
-			{ id: 'atom_light', name: 'Atom Light', isDark: false },
-		],
+		themes: THEMES,
 
 		applyTheme(variantId: string): boolean {
 			const theme = this.themes.find((t) => t.id === variantId);
 			if (!theme || variantId === 'system') return false;
 
 			currentThemeId = variantId;
-			applyThemeColors(variantId);
-			document.documentElement.setAttribute('data-theme', variantId);
+			applyTheme(variantId);
 			document.documentElement.setAttribute(
 				'data-theme-plugin',
 				'texlyre-mobile',
-			);
-			document.documentElement.setAttribute(
-				'data-theme-mode',
-				theme.isDark ? 'dark' : 'light',
 			);
 
 			if (isLoggedIn()) {
@@ -368,8 +329,6 @@ const createTeXlyreMobileTheme = (): ThemePlugin => {
 				}, 500);
 			}
 
-			applyMobileViewport();
-
 			return true;
 		},
 
@@ -399,7 +358,6 @@ const createTeXlyreMobileTheme = (): ThemePlugin => {
 
 		cleanup(): void {
 			cleanupMobileNavigation();
-			applyDesktopViewport();
 			if (loginCheckInterval) {
 				clearInterval(loginCheckInterval);
 				loginCheckInterval = null;

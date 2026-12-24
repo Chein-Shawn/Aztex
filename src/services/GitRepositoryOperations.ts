@@ -1,4 +1,5 @@
 // src/services/GitRepositoryOperations.ts
+import { t } from '@/i18n';
 import { Buffer } from 'buffer';
 
 import type { User } from '../types/auth';
@@ -513,9 +514,9 @@ export class GitRepositoryOperations {
 		}
 
 		const trimmedMessage = message.trim();
-		if (!trimmedMessage) throw new Error('Commit message is required');
+		if (!trimmedMessage) throw new Error(t('Commit message is required'));
 		if ((await this.getChanges(projectId)).length === 0) {
-			throw new Error('There are no changes to commit');
+			throw new Error(t('There are no changes to commit'));
 		}
 
 		const git = await getGit();
@@ -537,7 +538,7 @@ export class GitRepositoryOperations {
 		user: User | null,
 	): Promise<GitRestoreResult> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 
 		let safetyCommitOid: string | null = null;
@@ -548,9 +549,7 @@ export class GitRepositoryOperations {
 		}
 
 		if ((await this.getWorktreeChanges(projectId)).length > 0) {
-			throw new Error(
-				'Project files changed while preparing the restore. Please try again.',
-			);
+			throw new Error(t('Project files changed while preparing the restore. Please try again.'));
 		}
 
 		const git = await getGit();
@@ -578,10 +577,10 @@ export class GitRepositoryOperations {
 
 	async createBranch(projectId: string, name: string): Promise<void> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 		const branchName = name.trim();
-		if (!branchName) throw new Error('Branch name is required');
+		if (!branchName) throw new Error(t('Branch name is required'));
 
 		const git = await getGit();
 		const { fileSystem, options } = this.repo(projectId);
@@ -589,7 +588,7 @@ export class GitRepositoryOperations {
 			throw new Error(`Branch "${branchName}" already exists`);
 		}
 		if (!(await this.getHeadOid(projectId))) {
-			throw new Error('Create the first commit before creating a branch');
+			throw new Error(t('Create the first commit before creating a branch'));
 		}
 
 		await git.branch({ ...options, ref: branchName, checkout: false });
@@ -598,14 +597,12 @@ export class GitRepositoryOperations {
 
 	async deleteBranch(projectId: string, name: string): Promise<void> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 		const branchName = name.trim();
 		const currentBranch = await this.getCurrentBranch(projectId);
 		if (branchName === currentBranch) {
-			throw new Error(
-				'Switch to another branch before deleting the current branch',
-			);
+			throw new Error(t('Switch to another branch before deleting the current branch'));
 		}
 
 		const git = await getGit();
@@ -620,12 +617,10 @@ export class GitRepositoryOperations {
 
 	async checkout(projectId: string, ref: string): Promise<void> {
 		if (!(await this.isInitialized(projectId))) {
-			throw new Error('Git is not initialized for this project');
+			throw new Error(t('Git is not initialized for this project'));
 		}
 		if ((await this.getChanges(projectId)).length > 0) {
-			throw new Error(
-				'Commit or restore the current changes before switching branches',
-			);
+			throw new Error(t('Commit or restore the current changes before switching branches'));
 		}
 
 		const git = await getGit();
@@ -634,9 +629,7 @@ export class GitRepositoryOperations {
 			throw new Error(`Branch "${ref}" does not exist`);
 		}
 		if ((await this.getChanges(projectId)).length > 0) {
-			throw new Error(
-				'Project files changed while preparing the branch switch. Please try again.',
-			);
+			throw new Error(t('Project files changed while preparing the branch switch. Please try again.'));
 		}
 
 		await this.applyWorktreeMutation(projectId, () =>

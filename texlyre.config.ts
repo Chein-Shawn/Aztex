@@ -70,7 +70,7 @@ const config: TexlyreConfig = {
         bibliography: ['zotero', 'openalex'], // 'jabref'
         lsp: [],
         backup: ['github', 'gitlab', 'forgejo', 'gitea'],
-        themes: ['texlyre_slim', 'texlyre_wide', 'texlyre_compact', 'texlyre_mobile'],
+        themes: ['texlyre_compact', 'texlyre_mobile'],
     },
 
     // Overwrite priority is default < local < mobile for corresponding configs

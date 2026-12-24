@@ -16,7 +16,7 @@
 	max-width: 90%;
 	box-shadow:
 		var(--shadow-lg),
-		0 0 0 1px rgba(224, 224, 224, 0.3);
+		0 0 0 1px var(--az-line);
 	padding: var(--space-lg);
 	margin-bottom: var(--space-xs);
 }
@@ -34,58 +34,13 @@
 	animation: logo-subtle-pulse 3s infinite ease-in-out;
 }
 
-.auth-logo-wrapper::before,
-.auth-logo-wrapper::after {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 100%;
-	height: 100%;
-	border-radius: 50%;
-	background: radial-gradient(
-		circle,
-		rgba(64, 185, 255, 0.6) 0%,
-		rgba(0, 120, 255, 0) 70%
-	);
-	z-index: 1;
-	opacity: 0;
-	pointer-events: none;
-	animation: pulse-glow 3s infinite ease-in-out;
-}
-
-.auth-logo-wrapper::after {
-	animation-delay: 1.5s;
-	background: radial-gradient(
-		circle,
-		rgba(120, 64, 255, 0.5) 0%,
-		rgba(120, 0, 255, 0) 70%
-	);
-}
-
-@keyframes pulse-glow {
-	0% {
-		transform: scale(0.8);
-		opacity: 0;
-	}
-
-	50% {
-		opacity: 0.8;
-	}
-
-	100% {
-		transform: scale(1.2);
-		opacity: 0;
-	}
-}
-
 @keyframes logo-subtle-pulse {
 	0% {
 		filter: brightness(1);
 	}
 
 	50% {
-		filter: brightness(1.1) drop-shadow(0 0 10px rgba(120, 64, 255, 0.5));
+		filter: brightness(1.1) ;
 	}
 
 	100% {
@@ -93,15 +48,9 @@
 	}
 }
 
-.auth-logo-wrapper:hover::before,
-.auth-logo-wrapper:hover::after {
-	animation-play-state: paused;
-	opacity: 0.8;
-}
-
 .auth-logo-wrapper:hover .auth-logo {
 	animation-play-state: paused;
-	filter: brightness(1.1) drop-shadow(0 0 10px rgba(120, 64, 255, 0.5));
+	filter: brightness(1.1) ;
 }
 
 .auth-header {

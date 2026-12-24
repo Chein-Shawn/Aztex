@@ -6,7 +6,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '@/i18n';
 import {cloudRuntime} from '../lab/cloudRuntime';
 import { createNamedLogger } from '@/logging';
-import PopoutViewerToggleButton from './PopoutViewerToggleButton';
 import PositionedDropdown from '../common/PositionedDropdown';
 import { usePersistentState } from '../../hooks/usePersistentState';
 import { useCollab } from '../../hooks/useCollab';
@@ -760,7 +759,9 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 					}
 				>
 					{isCompiling ? (
-						<StopIcon />
+						<span className='az-compile-ring'>
+							<StopIcon />
+						</span>
 					) : isInitializing ? (
 						<div
 							className={`loading-spinner${downloadProgress != null ? ' has-progress' : ''}`}
@@ -779,14 +780,8 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 					) : (
 						<PlayIcon />
 					)}
-					<span className='lab-compile-label' title={isCompiling?attemptLabel:undefined}>{t(isCompiling ? 'Stop compilation' : isInitializing ? 'Loading engine…' : 'Compile PDF')}</span>
+					<span className='lab-compile-label' title={isCompiling?attemptLabel:undefined}>{t(isCompiling ? 'Stop' : isInitializing ? 'Loading engine…' : 'Compile')}</span>
 				</button>
-
-				<PopoutViewerToggleButton
-					className='popout-viewer-button'
-					projectId={projectId || 'default'}
-					title={t('Open output in new window')}
-				/>
 
 				<button
 					type='button'
@@ -794,8 +789,10 @@ const LaTeXCompileButton: React.FC<LaTeXCompileButtonProps> = ({
 					onClick={toggleDropdown}
 					disabled={isChangingEngine}
 					title={t('Compilation Options')}
+					aria-label={t('Compilation Options')}
+					aria-expanded={isDropdownOpen}
 				>
-					<ChevronDownIcon />
+					<OptionsIcon />
 				</button>
 			</div>
 

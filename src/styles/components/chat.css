@@ -98,7 +98,7 @@
 	);
 	--ui-count-badge-color: var(
 		--ui-chat-count-color,
-		var(--pico-primary-inverse, #fff)
+		var(--pico-primary-inverse)
 	);
 }
 

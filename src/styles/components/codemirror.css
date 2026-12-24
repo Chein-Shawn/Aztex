@@ -1,53 +1,4 @@
 /* ============================================================
-   Syntax highlighting token variables
-   ============================================================ */
-
-:root {
-	--cm-color-keyword: #6f42c1;
-	--cm-color-def-keyword: #d73a49;
-	--cm-color-comment: var(--pico-secondary, #6a737d);
-	--cm-color-atom: #0366d6;
-	--cm-color-atom-bg: rgba(3, 102, 214, 0.1);
-	--cm-color-property: #e36209;
-	--cm-color-string: #032f62;
-	--cm-color-number: #005cc5;
-	--cm-color-variable: #6f42c1;
-	--cm-color-operator: #d73a49;
-	--cm-color-punctuation: var(--pico-secondary, #586069);
-	--cm-color-brace: var(--text-color, #24292e);
-	--cm-color-ctrl: #0000cc;
-	--cm-color-env: #008800;
-	--cm-color-env-name: #990000;
-	--cm-color-math: #0086b3;
-	--cm-color-meta: #d73a49;
-	--cm-color-link: #0366d6;
-	--cm-color-argument: #dd1144;
-	--cm-color-editor-text: var(--editor-text, var(--text-color));
-}
-
-[data-theme-mode="dark"] {
-	--cm-color-keyword: #b392f0;
-	--cm-color-def-keyword: #ff7b86;
-	--cm-color-comment: #7d8590;
-	--cm-color-atom: #58a6ff;
-	--cm-color-atom-bg: rgba(88, 166, 255, 0.15);
-	--cm-color-property: #ffa657;
-	--cm-color-string: #79c0ff;
-	--cm-color-number: #79c0ff;
-	--cm-color-variable: #b392f0;
-	--cm-color-operator: #ff7b86;
-	--cm-color-punctuation: #8b949e;
-	--cm-color-brace: #f0f6fc;
-	--cm-color-ctrl: #79c0ff;
-	--cm-color-env: #7ee787;
-	--cm-color-env-name: #ff7b86;
-	--cm-color-math: #79c0ff;
-	--cm-color-meta: #ff7b86;
-	--cm-color-link: #58a6ff;
-	--cm-color-argument: #ffa198;
-}
-
-/* ============================================================
    Editor layout
    ============================================================ */
 
@@ -136,10 +87,10 @@
    ============================================================ */
 
 .codemirror-editor-container .cm-foldPlaceholder {
-	background-color: var(--pico-secondary-background, #e1e4e8);
-	border: 1px solid var(--accent-border, #d1d5da);
+	background-color: var(--pico-secondary-background);
+	border: 1px solid var(--accent-border);
 	border-radius: var(--radius-xs);
-	color: var(--pico-secondary, #6a737d);
+	color: var(--pico-secondary);
 	font-size: var(--font-size-caption);
 	margin: 0 2px;
 	padding: 0 var(--space-xs);
@@ -861,13 +812,13 @@
    ============================================================ */
 
 .codemirror-editor-container .cm-ySelection {
-	background-color: rgba(250, 129, 0, 0.5);
+	background-color: var(--az-warn-soft);
 }
 
 .codemirror-editor-container .cm-ySelectionCaret {
 	position: relative;
-	border-left: 1px solid black;
-	border-right: 1px solid black;
+	border-left: 1px solid var(--az-ink);
+	border-right: 1px solid var(--az-ink);
 	margin-left: -1px;
 	margin-right: -1px;
 }
@@ -906,14 +857,14 @@
    ============================================================ */
 
 .codemirror-editor-container .cm-comment-content {
-	background-color: var(--comment-highlight-bg, rgba(255, 220, 100, 0.2));
+	background-color: var(--az-warn-soft);
 	border-radius: var(--radius-xs);
 	padding: 0 2px;
 	position: relative;
 }
 
 .codemirror-editor-container .cm-comment-content:hover {
-	background-color: var(--comment-highlight-hover-bg, rgba(255, 220, 100, 0.3));
+	background-color: var(--az-flash);
 }
 
 .codemirror-editor-container .cm-comment-content::after {
@@ -938,7 +889,7 @@ body:has(.cm-panel.cm-search) .floating-comment-button {
 .codemirror-editor-container .comment-selection-active {
 	background-color: var(
 		--comment-highlight-active-bg,
-		rgba(100, 200, 255, 0.2)
+		var(--az-info-soft)
 	);
 	border-radius: var(--radius-xs);
 }
@@ -946,11 +897,11 @@ body:has(.cm-panel.cm-search) .floating-comment-button {
 @keyframes comment-pulse {
 	0%,
 	100% {
-		background-color: rgba(255, 220, 100, 0.2);
+		background-color: var(--az-warn-soft);
 	}
 
 	50% {
-		background-color: rgba(255, 220, 100, 0.4);
+		background-color: var(--az-flash);
 	}
 }
 
@@ -1116,7 +1067,7 @@ math-field {
 
 .cm-math-preview-overlay:hover {
 	transform: scale(1.02);
-	box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+	box-shadow: 0 6px 24px var(--az-shadow);
 }
 
 .cm-math-preview-field {
@@ -1250,7 +1201,7 @@ math-field {
 }
 
 .cm-symbol-canvas {
-	border: 1px solid var(--accent-border, #ccc);
+	border: 1px solid var(--accent-border);
 	border-radius: var(--radius-sm);
 	cursor: crosshair;
 	background-color: var(--pico-background);

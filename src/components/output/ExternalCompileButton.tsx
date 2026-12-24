@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { t } from '@/i18n';
 import PositionedDropdown from '../common/PositionedDropdown';
-import PopoutViewerToggleButton from './PopoutViewerToggleButton';
 import { useExternalTypesetter } from '../../hooks/useExternalTypesetter';
 import { useFileTree } from '../../hooks/useFileTree';
 import { useSettings } from '../../hooks/useSettings';
@@ -433,12 +432,6 @@ const ExternalCompileButton: React.FC<ExternalCompileButtonProps> = ({
 					{isCompiling ? <StopIcon /> : <PlayIcon />}
 					{/* <span>{provider.label}</span> */}
 				</button>
-
-				<PopoutViewerToggleButton
-					className='popout-viewer-button'
-					projectId={projectId || 'default'}
-					title={t('Open output in new window')}
-				/>
 
 				<button
 					type='button'

@@ -1,4 +1,5 @@
 // src/services/LaTeXStatisticsService.ts
+import { t } from '@/i18n';
 import { WasmToolsEngine } from '../extensions/wasm-tools/WasmToolsEngine';
 import type { FileNode } from '../types/files';
 import { fileStoreService } from './FileStoreService';
@@ -99,7 +100,7 @@ class LaTeXStatisticsService {
 	private async ensureContent(file: FileNode): Promise<void> {
 		if (file.content) return;
 		const stored = await fileStoreService.getFile(file.id);
-		if (!stored?.content) throw new Error('File content not found');
+		if (!stored?.content) throw new Error(t('File content not found'));
 		file.content = stored.content;
 	}
 

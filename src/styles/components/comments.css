@@ -1,5 +1,5 @@
 .highlight-comment {
-	background-color: rgba(var(--pico-primary-rgb, 16, 149, 193), 0.2) !important;
+	background-color: var(--az-accent-soft) !important;
 	transition: background-color 0.3s ease;
 }
 

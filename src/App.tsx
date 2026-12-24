@@ -18,6 +18,7 @@
 // src/App.tsx
 import {aztexLanguage} from './utils/aztexLanguage';
 import '@picocss/pico/css/pico.min.css';
+import './styles/themes.css';
 import i18next from 'i18next';
 import { useEffect, useState } from 'react';
 
@@ -133,10 +134,7 @@ function App() {
 							<ChelysProvider>
 								<PropertiesProvider>
 									<RecordsProvider>
-										<ThemeProvider
-											defaultThemeId='texlyre-theme'
-											defaultVariant='system'
-										>
+										<ThemeProvider>
 											<AppBootstrap />
 											<SecretsProvider>
 												<FileSystemBackupProvider>

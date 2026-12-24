@@ -41,3 +41,15 @@ test('a report kept on this device explains how to chat instead of accepting mes
   render(<ChatPanel projectId='r' local/>);await userEvent.click(screen.getByRole('button',{name:'Chat'}));
   expect(screen.getByRole('textbox')).toBeDisabled();expect(window_()).toHaveTextContent('Connect GitHub');
 });
+test('@ lists members, Enter picks one, and the message records who is named',async()=>{
+  mockChat.messages=[{id:'1',user:'anna',content:'hello',timestamp:1},{id:'2',user:'bob',content:'hi',timestamp:2}];
+  render(<ChatPanel projectId='r'/>);await userEvent.click(screen.getByRole('button',{name:/Chat/}));
+  const box=screen.getByRole('textbox');await userEvent.type(box,'see @a');expect(screen.getAllByRole('option').map(item=>item.textContent)).toEqual(['@anna']);
+  await userEvent.keyboard('{Enter}');expect(box).toHaveValue('see @anna ');expect(mockChat.sendMessage).not.toHaveBeenCalled();
+  await userEvent.type(box,'please{Enter}');expect(mockChat.sendMessage).toHaveBeenCalledWith('see @anna please',['anna']);
+});
+test('someone who is named is told so, and can open the chat from there',async()=>{
+  localStorage.setItem('aztex-chat-seen:r','1000');mockChat.messages=[{id:'1',user:'anna',content:'@me look',timestamp:2000,mentions:['me']},{id:'2',user:'anna',content:'and more',timestamp:2100}];
+  render(<ChatPanel projectId='r'/>);expect(document.querySelector('[data-role=chat-count]')).toHaveTextContent('@');
+  await userEvent.click(screen.getByText('@me look'));expect(window_()).toBeVisible();expect(document.querySelector('.az-chat-call')).toBeNull();expect(document.querySelectorAll('.is-for-me')).toHaveLength(1);
+});

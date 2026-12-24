@@ -6,14 +6,13 @@ import SidebarHeaderActions from '../common/SidebarHeaderActions';
 import type { Document } from '../../types/documents';
 import type { EditorSidebarView } from '../../types/editor';
 import type { ProjectType } from '../../types/projects';
-import type { YjsDocUrl } from '../../types/yjs';
-import { FileIcon, HistoryIcon, SearchIcon, UsersIcon } from '../common/Icons';
+import { FileIcon, HistoryIcon, SearchIcon } from '../common/Icons';
 import ResizablePanel from '../common/ResizablePanel';
 import GitHistoryPanel from '../history/GitHistoryPanel';
 import type { GitDiffView } from '../history/GitDiffViewer';
-import DocumentExplorer from './DocumentExplorer';
 import FileExplorer from './FileExplorer';
 import SearchPanel from './SearchPanel';
+import UnfiledTexts from './UnfiledTexts';
 
 interface EditorSidebarProps {
 	activeView: EditorSidebarView;
@@ -39,11 +38,6 @@ interface EditorSidebarProps {
 	documents: Document[];
 	selectedDocId: string | null;
 	onSelectDocument: (id: string) => void;
-	onCreateDocument: () => void;
-	onRenameDocument: (id: string, newName: string) => void;
-	onUpdateContent: (content: string) => void;
-	content: string;
-	docUrl: YjsDocUrl;
 	collabProjectId?: string;
 	docsWithPeers: Set<string>;
 	onFileSelect: (fileId: string) => Promise<void>;
@@ -73,11 +67,6 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
 	documents,
 	selectedDocId,
 	onSelectDocument,
-	onCreateDocument,
-	onRenameDocument,
-	onUpdateContent,
-	content,
-	docUrl,
 	collabProjectId,
 	docsWithPeers,
 	onFileSelect,
@@ -98,13 +87,6 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
 					icon: <FileIcon />,
 					active: activeView === 'files',
 					onClick: () => onViewChange('files'),
-				},
-				{
-					key: 'documents',
-					label: t('Collab'),
-					icon: <UsersIcon />,
-					active: activeView === 'documents',
-					onClick: () => onViewChange('documents'),
 				},
 				{
 					key: 'search',
@@ -159,19 +141,6 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
 					{viewToggle}
 					{activeView === 'search' ? (
 						<SearchPanel onNavigateToResult={onNavigateToSearchResult} />
-					) : activeView === 'documents' ? (
-						<DocumentExplorer
-							documents={documents}
-							selectedDocId={selectedDocId}
-							onSelectDocument={onSelectDocument}
-							onCreateDocument={onCreateDocument}
-							onRenameDocument={onRenameDocument}
-							onUpdateContent={onUpdateContent}
-							content={content}
-							docUrl={docUrl}
-							collabProjectId={collabProjectId}
-							docsWithPeers={docsWithPeers}
-						/>
 					) : (
 						<FileExplorer
 							onFileSelect={onFileSelect}
@@ -182,7 +151,13 @@ const EditorSidebar: React.FC<EditorSidebarProps> = ({
 							projectType={projectType}
 							collabProjectId={collabProjectId}
 							docsWithPeers={docsWithPeers}
-						/>
+						>
+							<UnfiledTexts
+								documents={documents}
+								selectedDocId={selectedDocId}
+								onSelectDocument={onSelectDocument}
+							/>
+						</FileExplorer>
 					)}
 				</ResizablePanel>
 			)}

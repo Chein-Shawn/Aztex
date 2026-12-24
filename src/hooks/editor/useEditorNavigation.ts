@@ -136,7 +136,7 @@ export const useEditorNavigation = ({
 	);
 
 	const openDocumentById = useCallback(
-		(docId: string, view: 'documents' | 'files', preserveView = false) => {
+		(docId: string, preserveView = false) => {
 			const document = documents.find((doc) => doc.id === docId);
 			if (!document) return false;
 
@@ -144,7 +144,7 @@ export const useEditorNavigation = ({
 			lastOpenedFilePathRef.current =
 				docToFileMapRef.current.get(docId)?.filePath ?? null;
 
-			if (!preserveView) setActiveView(view);
+			if (!preserveView) setActiveView('files');
 
 			setIsEditingFile(false);
 			onSelectDocument(docId);
@@ -156,10 +156,8 @@ export const useEditorNavigation = ({
 				setLinkedFileInfo(linkedFile);
 				setLinkedDocumentId(docId);
 				setOutputForFileName(linkedFile.fileName);
-				if (view === 'files') {
-					selectFile(linkedFile.fileId);
-					if (!preserveView) selectFileInExplorer(linkedFile);
-				}
+				selectFile(linkedFile.fileId);
+				if (!preserveView) selectFileInExplorer(linkedFile);
 			} else {
 				setLinkedFileInfo({});
 				setLinkedDocumentId(null);
@@ -225,7 +223,7 @@ export const useEditorNavigation = ({
 					fileId: file.id,
 					mimeType: file.mimeType,
 				});
-				return openDocumentById(file.documentId, 'files', preserveView);
+				return openDocumentById(file.documentId, preserveView);
 			}
 
 			if (file.content === undefined) return false;
@@ -307,7 +305,7 @@ export const useEditorNavigation = ({
 
 	const handleDocumentSelect = useCallback(
 		(id: string) => {
-			openDocumentById(id, 'files');
+			openDocumentById(id);
 			const linkedFile = docToFileMapRef.current.get(id);
 			pushEditorRoute(id, linkedFile?.filePath);
 		},
@@ -316,15 +314,11 @@ export const useEditorNavigation = ({
 
 	const handleUserDocumentSelect = useCallback(
 		(id: string) => {
-			openDocumentById(id, 'documents');
+			openDocumentById(id);
 			pushEditorRoute(id, undefined);
 		},
 		[openDocumentById, pushEditorRoute],
 	);
-
-	const handleSwitchToDocuments = useCallback(() => {
-		setActiveView('documents');
-	}, []);
 
 	const handleTabSwitch = useCallback(
 		async (tabId: string) => {
@@ -332,7 +326,7 @@ export const useEditorNavigation = ({
 			if (!targetTab) return;
 
 			if (targetTab.type === 'document' && targetTab.documentId) {
-				openDocumentById(targetTab.documentId, 'documents');
+				openDocumentById(targetTab.documentId);
 				pushEditorRoute(targetTab.documentId, undefined);
 				return;
 			}
@@ -361,7 +355,7 @@ export const useEditorNavigation = ({
 
 			if (isLinkedDocument && documentId) {
 				if (!(await getFile(fileId))) return;
-				openDocumentById(documentId, 'files', true);
+				openDocumentById(documentId, true);
 				gotoEditor(
 					{ kind: 'document', documentId },
 					{ line, column },
@@ -584,7 +578,7 @@ export const useEditorNavigation = ({
 		}
 
 		if (targetDocumentAvailable) {
-			openDocumentById(targetDocId, targetFilePath ? 'files' : 'documents');
+			openDocumentById(targetDocId);
 		}
 		setBootstrapResolved(true);
 	}, [targetDocId, targetFilePath, docToFileMapReady, targetDocumentAvailable]);
@@ -629,7 +623,7 @@ export const useEditorNavigation = ({
 	useEffect(() => {
 		const handleDocumentLinked = (event: Event) => {
 			const { documentId } = (event as CustomEvent).detail;
-			if (documentId) openDocumentById(documentId, 'files');
+			if (documentId) openDocumentById(documentId);
 		};
 
 		document.addEventListener('document-linked', handleDocumentLinked);
@@ -744,7 +738,6 @@ export const useEditorNavigation = ({
 		handleUserFileSelect,
 		handleDocumentSelect,
 		handleUserDocumentSelect,
-		handleSwitchToDocuments,
 		handleTabSwitch,
 		handleSearchResultNavigate,
 		handleUpdateContent,

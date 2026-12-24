@@ -84,6 +84,8 @@ import ServiceStatusBanner from '../common/ServiceStatusBanner';
 import QuotaBanner from '../common/QuotaBanner';
 import ReportGuide from '../lab/ReportGuide';
 import CloudBar from '../lab/CloudBar';
+import ReportMenu from '../lab/ReportMenu';
+import ShareButton from '../lab/ShareButton';
 import AIAssistant from '../lab/AIAssistant';
 import {cloudProject} from '../lab/cloudRuntime';
 
@@ -137,6 +139,7 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 	const [showShareModal, setShowShareModal] = useState(false);
 	const [showGuestUpgradeModal, setShowGuestUpgradeModal] = useState(false);
 	const [isEditingMetadata, setIsEditingMetadata] = useState(false);
+	const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [localDocId, setLocalDocId] = useState<string>('');
 	const externalAutoCompiledRef = useRef<string | null>(null);
@@ -265,43 +268,12 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 		setShowGuestUpgradeModal(false);
 	};
 
-	const handleCreateDocument = () => {
-		changeDoc((d) => {
-			if (!d.documents) {
-				d.documents = [];
-			}
-			const newDocId = Math.random().toString(36).substring(2, 15);
-			const newDocName = `Document ${d.documents.length + 1}`;
-			d.documents.push({
-				id: newDocId,
-				name: newDocName,
-				content: '',
-				createdAt: Date.now(),
-			});
-			d.currentDocId = newDocId;
-		});
-		if (doc?.documents) {
-			setLocalDocId(doc.documents[doc.documents.length - 1].id);
-		}
-	};
-
 	const handleSelectDocument = useCallback((docId: string) => {
 		setLocalDocId(docId);
 	}, []);
 
 	const handleUpdateContent = (content: string) => {
 		updateContent(localDocId, content);
-	};
-
-	const handleRenameDocument = (docId: string, newName: string) => {
-		changeDoc((d) => {
-			if (d.documents) {
-				const docIndex = d.documents.findIndex((doc) => doc.id === docId);
-				if (docIndex !== -1) {
-					d.documents[docIndex].name = newName;
-				}
-			}
-		});
 	};
 
 	const persistProjectMetadata = useCallback(
@@ -825,26 +797,11 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 					</button>
 				</div>
 				<div className='header-center'>
-					<div
-						className='project-title-container'
-						onClick={() => setIsEditingMetadata(true)}
-					>
+					<div className='project-title-container'>
 						<div className='project-title-header'>
-							<h3 className='project-title'>{projectName}</h3>
-							<button
-								type='button'
-								className='ui-icon-button'
-								data-variant='subtle'
-								data-size='sm'
-								title={t('Edit Project Details')}
-								onClick={(e) => {
-									e.stopPropagation();
-									setIsEditingMetadata(true);
-								}}
-							>
-								<EditIcon />
-							</button>
-							{(provider?.awareness || user?.id) && (
+							<ReportMenu name={projectName} cloudId={cloudProject(docUrl)?docUrl.slice(4):undefined} onRename={()=>setIsEditingMetadata(true)}/>
+							<div className='az-report-status' ref={setStatusSlot}/>
+							{!cloudProject(docUrl) && (provider?.awareness || user?.id) && (
 								<div
 									className='project-awareness'
 									onClick={(event) => event.stopPropagation()}
@@ -867,28 +824,28 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 				</div>
 				<div className='header-right scroll-x ui-actions' ref={headerRightRef}>
 					{CompileButtons()}
-					<AIAssistant id={docUrl.slice(4)}/>
+					{(cloudProject(docUrl)||isLocalWorkspace(docUrl.slice(4)))&&<ShareButton id={docUrl.slice(4)} local={!cloudProject(docUrl)}/>}
 					<ChatPanel key={docUrl} projectId={docUrl.slice(4)} voice={Boolean(cloudProject(docUrl))} local={isLocalWorkspace(docUrl.slice(4))} />
-
+					<AIAssistant id={docUrl.slice(4)}/>
 					<SettingsButton className='header-settings-button' />
-					<WorkspaceMenu label={t('Workspace options')} compact>
-					{!cloudProject(docUrl) && !isLocalWorkspace(docUrl.slice(4)) && <ShareProjectButton
+					{!cloudProject(docUrl)&&<WorkspaceMenu label={t('Workspace options')} compact>
+					{!isLocalWorkspace(docUrl.slice(4)) && <ShareProjectButton
 						className='header-share-button'
 						onOpenShareModal={() => setShowShareModal(true)}
 					/>}
 
-					{!isGuest && !cloudProject(docUrl) && (
+					{!isGuest && (
 						<BackupStatusIndicator
 							className='header-backup-indicator'
 							currentProjectId={sessionStorage.getItem('currentProjectId')}
 							isInEditor={true}
 						/>
 					)}
-					{!cloudProject(docUrl) && !isLocalWorkspace(docUrl.slice(4)) && <CollabStatusIndicator
+					{!isLocalWorkspace(docUrl.slice(4)) && <CollabStatusIndicator
 						className='header-collab-status'
 						docUrl={docUrl}
 					/>}
-					{cloudProject(docUrl) ? <button className='button' onClick={onLogout}>{t('Sign out')}</button> : <UserDropdown
+					{<UserDropdown
 						username={user?.username==='This device'?t('This device'):user?.username || ''}
 						onLogout={onLogout}
 						onOpenProfile={(tab) => {
@@ -900,10 +857,10 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 						onOpenUpgrade={() => setShowGuestUpgradeModal(true)}
 						isGuest={isGuest}
 					/>}
-					</WorkspaceMenu>
+					</WorkspaceMenu>}
 				</div>
 			</header>
-			{cloudProject(docUrl) ? <CloudBar id={docUrl.slice(4)}/> : isLocalWorkspace(docUrl.slice(4)) ? <LocalWorkspaceBar id={docUrl.slice(4)}/> : <ReportGuide editor onShare={() => setShowShareModal(true)} />}
+			{cloudProject(docUrl) ? <CloudBar id={docUrl.slice(4)} slot={statusSlot}/> : isLocalWorkspace(docUrl.slice(4)) ? <LocalWorkspaceBar id={docUrl.slice(4)}/> : <ReportGuide editor onShare={() => setShowShareModal(true)} />}
 
 			<div className='az-editor-body'>
 			{doc?.documents && (
@@ -911,8 +868,6 @@ const EditorAppView: React.FC<EditorAppProps> = ({
 					documents={doc?.documents || []}
 					selectedDocId={localDocId}
 					onSelectDocument={handleSelectDocument}
-					onCreateDocument={handleCreateDocument}
-					onRenameDocument={handleRenameDocument}
 					onUpdateContent={handleUpdateContent}
 					content={selectedDocument?.content || ''}
 					docUrl={docUrl}

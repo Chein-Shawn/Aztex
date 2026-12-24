@@ -25,7 +25,7 @@
 .media-seek-bar {
 	padding: var(--space-sm) var(--space-md);
 	background-color: var(--pico-secondary-background);
-	border-top: 1px solid var(--accent-border, #333);
+	border-top: 1px solid var(--accent-border);
 }
 
 .media-seek {
@@ -61,10 +61,10 @@
 	justify-content: center;
 	gap: var(--space-md);
 	padding: var(--space-xl) 2.5rem;
-	border: 1px solid var(--accent-border, #333);
+	border: 1px solid var(--accent-border);
 	border-radius: 12px;
 	background-color: var(--pico-secondary-background);
-	box-shadow: 0 4px 16px var(--color-shadow, rgba(0, 0, 0, 0.15));
+	box-shadow: 0 4px 16px var(--color-shadow);
 	max-width: 90%;
 	min-width: 280px;
 	box-sizing: border-box;
@@ -79,7 +79,7 @@
 	height: 72px;
 	border-radius: 50%;
 	background-color: var(--pico-background);
-	border: 1px solid var(--accent-border, #444);
+	border: 1px solid var(--accent-border);
 	color: var(--pico-primary);
 	cursor: pointer;
 	padding: 0;

@@ -26,15 +26,15 @@
 	align-items: center;
 	justify-content: center;
 	gap: var(--space-sd);
-	background: var(--background-primary, #ffffff);
-	color: var(--text-secondary, #6b7280);
+	background: var(--background-primary);
+	color: var(--text-secondary);
 }
 
 .tikz-spinner {
 	width: 2rem;
 	height: 2rem;
-	border: 3px solid var(--border-color, #d1d5db);
-	border-top-color: var(--accent-color, #3b82f6);
+	border: 3px solid var(--border-color);
+	border-top-color: var(--accent-color);
 	border-radius: 50%;
 	animation: tikz-spin 0.9s linear infinite;
 }

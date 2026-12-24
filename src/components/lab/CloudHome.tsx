@@ -1,12 +1,15 @@
 import StartReport from './StartReport';
 import {activeReportDraft,clearReportDraft,seedDraft,type ReportDraft} from './reportDraft';
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import {cloudJSON,cloudRuntime,LAB_API} from './cloudRuntime';
 import {openCloudProject} from './cloudProjects';
 import {createReportRepository,listReportRepositories,listSelectableRepositories,reportTitle,repositoryCapabilities,type RepositoryCapabilities,type WorkspaceRepository} from './repositoryService';
 import {pauseWorkspaceIntent,saveWorkspaceIntent,readWorkspaceIntent,clearWorkspaceIntent,consumeGithubReturn,githubInstallationUrl,safeRepository} from './workspaceFlow';
 import WorkspaceChrome,{WorkspaceIcon} from './WorkspaceChrome';
+import HomeDesk,{ReportCards} from './HomeDesk';
+import {useReportPages} from './homePages';
+import {localWorkspaces} from './localWorkspaceIndex';
 import Modal from '../common/Modal';
 import GitHubPermissionHelp from './GitHubPermissionHelp';
 import ReportOpeningProgress from './ReportOpeningProgress';
@@ -16,12 +19,15 @@ interface Props {onOpenProject:(url:string,name?:string,description?:string,type
 const recentKey=()=>`aztex-recent:${cloudRuntime.user?.id}`;
 const recentReports=():Record<string,number>=>{try{return JSON.parse(localStorage.getItem(recentKey())||'{}');}catch{return {};}};
 
+// A draft that only exists here opens without the GitHub session, like after a reload.
+const openLocal=(id:string)=>{history.replaceState(null,'',`#yjs:${id}`);location.reload();};
+
 export default function CloudHome({onOpenProject,onLogout}:Props){
   const {t}=useTranslation();
   const [repos,setRepos]=useState<WorkspaceRepository[]>([]),[selectable,setSelectable]=useState<WorkspaceRepository[]>([]);
-  const [loading,setLoading]=useState(true),[opening,setOpening]=useState(''),[creating,setCreating]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[opening,setOpening]=useState(''),[creating,setCreating]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
   const [dialog,setDialog]=useState<'create'|'connect'|null>(null),[title,setTitle]=useState(''),[repository,setRepository]=useState(''),[selectionSearch,setSelectionSearch]=useState('');
-  const [search,setSearch]=useState(''),[filter,setFilter]=useState<'all'|'recent'>('all'),[sort,setSort]=useState('updated');
+  const [search,setSearch]=useState(''),[sort,setSort]=useState('opened');
   const [capability,setCapability]=useState<RepositoryCapabilities|null>(null),[permissionError,setPermissionError]=useState(false);
   const [installationCount,setInstallationCount]=useState(0);
   const [progress,setProgress]=useState<ReportProgress>();
@@ -53,7 +59,7 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
     setLoading(true);
     try{
       const [catalog,cap]=await Promise.all([listReportRepositories(),repositoryCapabilities(cloudRuntime.user!.appSlug).catch(()=>null)]);
-      setRepos(catalog.repositories);setInstallationCount(catalog.installationCount);setCapability(cap);
+      setRepos(catalog.repositories);setFailed(false);setInstallationCount(catalog.installationCount);setCapability(cap);
       if(!restored.current){
         restored.current=true;const returned=consumeGithubReturn(),intent=readWorkspaceIntent(),source=await activeReportDraft();setDraft(source);
         if(returned)setNotice('GitHub access updated. Continue with your report below.');
@@ -64,7 +70,7 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
         if(source&&(returned||waiting)){const name=intent?.title||source.name;setDialog('create');setTitle(name);if(cap?.canCreate){void create(source,name,catalog.installationCount);return;}}
         if(intent&&waiting){setDialog(intent.kind);setTitle(intent.title||source?.name||'');setRepository(intent.repository||'');}
       }
-    }catch(error){setError((error as Error).message);}finally{setLoading(false);}
+    }catch(error){setFailed(true);setError((error as Error).message);}finally{setLoading(false);}
   },[]);
   useEffect(()=>{void refresh();const focus=()=>void refresh();window.addEventListener('focus',focus);return()=>window.removeEventListener('focus',focus);},[refresh]);
   // Invitations are accepted here, so nobody has to go to GitHub to join a report.
@@ -73,10 +79,10 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
   useEffect(()=>{loadInvitations();const focus=()=>loadInvitations();window.addEventListener('focus',focus);return()=>window.removeEventListener('focus',focus);},[loadInvitations]);
   const acceptInvitation=useCallback(async(invitation:{id:number;full_name:string})=>{
     setJoining(invitation.id);setError('');
-    try{await cloudJSON(`/invitations/${invitation.id}`,{});setInvitations(list=>list.filter(entry=>entry.id!==invitation.id));await refresh();setNotice(`已加入 ${invitation.full_name}，可以開啟了。`);}
+    try{await cloudJSON(`/invitations/${invitation.id}`,{});setInvitations(list=>list.filter(entry=>entry.id!==invitation.id));await refresh();setNotice(t('You joined {{name}}. You can open it now.',{name:invitation.full_name}));}
     catch(e){setError((e as Error).message||'Could not accept the invitation.');}
     finally{setJoining(0);}
-  },[refresh]);
+  },[refresh,t]);
   useEffect(()=>{if(dialog!=='connect')return;let active=true;void listSelectableRepositories().then(repos=>{if(active)setSelectable(repos);}).catch(()=>{if(active)setSelectable(repos);});return()=>{active=false;};},[dialog]);
   function authorize(kind:'create'|'connect'){
     saveWorkspaceIntent({kind,title,repository});
@@ -96,32 +102,58 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
   }
   const recent=recentReports();
   const createdRepository=readWorkspaceIntent()?.createdRepository;
-  const displayed=repos.filter(repo=>(filter==='all'||recent[repo.full_name])&&`${reportTitle(repo)} ${repo.full_name}`.toLowerCase().includes(search.toLowerCase())).sort((a,b)=>sort==='name'?reportTitle(a).localeCompare(reportTitle(b)):filter==='recent'?(recent[b.full_name]||0)-(recent[a.full_name]||0):0);
+  const opened=(repo:WorkspaceRepository)=>recent[repo.full_name]||0,changed=(repo:WorkspaceRepository)=>Date.parse(repo.pushed_at||repo.updated_at||'')||0;
+  const latest=(a:WorkspaceRepository,b:WorkspaceRepository)=>opened(b)-opened(a)||changed(b)-changed(a);
+  const displayed=repos.filter(repo=>`${reportTitle(repo)} ${repo.full_name}`.toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>sort==='name'?reportTitle(a).localeCompare(reportTitle(b)):sort==='updated'?changed(b)-changed(a):latest(a,b));
+  const cards=[...repos].sort(latest).slice(0,4),cardKey=cards.map(repo=>`${repo.full_name} ${reportTitle(repo)}`).join('\n');
+  const {ready,pages,page}=useReportPages(cards.map(repo=>repo.full_name),true);
+  const items=useMemo(()=>cards.map(repo=>({id:repo.id,title:reportTitle(repo),detail:changed(repo)?t('Updated {{date}}',{date:new Date(changed(repo)).toLocaleDateString()}):t('New'),label:t('Open {{name}}',{name:reportTitle(repo)}),...page(repo.full_name,reportTitle(repo))})),[cardKey,ready,pages,t]);
+  const drafts=localWorkspaces(),start=useRef<HTMLDivElement>(null);
+  // A choice made on the page is a new report, unless an empty repository is waiting to be filled.
+  const prepared=()=>{
+    if(dialog!=='create')clearWorkspaceIntent();
+    void activeReportDraft().then(source=>{if(!source)return;setDraft(source);setTitle(source.name);setDialog('create');if(capability?.canCreate)void create(source,source.name);});
+  };
   const choices=(selectable.length?selectable:repos).filter(repo=>`${reportTitle(repo)} ${repo.full_name}`.toLowerCase().includes(selectionSearch.toLowerCase()));
-  return <WorkspaceChrome onLogout={onLogout} onHome={()=>{setDialog(null);setSearch('');setFilter('all');window.scrollTo({top:0,behavior:'smooth'});}}>
-    <header className='az-page-header'><div><span className='az-breadcrumb'>Aztex / {t('Workspace')}</span><h1>{t('Reports')}</h1></div><div className='az-header-actions'><button className='az-button' onClick={()=>{setDialog('connect');setError('');}}><WorkspaceIcon name='github'/>{t('Connect an existing project')}</button><button className='az-button az-primary' onClick={()=>{if(!draft)clearWorkspaceIntent();setDialog('create');setError('');}}><WorkspaceIcon name='plus'/>{t('New report')}</button></div></header>
-    <div className='az-page-content'>
-      {notice&&<div className='az-notice' role='status'><WorkspaceIcon name='check'/>{t(notice)}<button aria-label={t('Dismiss')} onClick={()=>setNotice('')}>×</button></div>}
-      {error&&!dialog&&<div className='az-error' role='alert'>{t(error)}</div>}
-      {setupFailure&&!dialog&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository,setupFailure.source)} onTakeover={()=>void open(setupFailure.repository,setupFailure.source,true)}/>}
-      <div className='az-summary'><span><WorkspaceIcon name='report'/>{t('{{count}} linked reports',{count:repos.length})}</span><span><WorkspaceIcon name='lock'/>{t('Private on your GitHub')}</span><span className='az-muted'>{t('Compilation on this device')}</span></div>
-      {invitations.length>0&&<section className='az-invitations' aria-label={t('Report invitations')}>
-        <h2>{t('You were invited to a report')}</h2>
-        {invitations.map(invitation=><div className='az-option-card' key={invitation.id}>
-          <WorkspaceIcon name='report'/>
-          <div><strong>{invitation.full_name}</strong><p>{t('Invited by {{login}}',{login:invitation.inviter})}</p></div>
-          <button className='az-button az-primary' disabled={Boolean(joining)} onClick={()=>void acceptInvitation(invitation)}>{t(joining===invitation.id?'Joining…':'Join this report')}</button>
-        </div>)}
-      </section>}
-      <section className='az-report-panel' aria-label={t('Your reports')}>
-        <div className='az-list-toolbar'><div className='az-tabs'><button className={filter==='all'?'is-active':''} onClick={()=>setFilter('all')}>{t('All reports')}</button><button className={filter==='recent'?'is-active':''} onClick={()=>setFilter('recent')}>{t('Recently opened')}</button></div><div className='az-list-tools'><label className='az-search'><WorkspaceIcon name='search'/><input aria-label={t('Search reports')} placeholder={t('Search reports')} value={search} onChange={e=>setSearch(e.target.value)}/></label><select aria-label={t('Sort reports')} value={sort} onChange={e=>setSort(e.target.value)}><option value='updated'>{t('Last updated')}</option><option value='name'>{t('Report name')}</option></select><button className='az-icon-button' aria-label={t('Refresh list')} disabled={loading} onClick={()=>void refresh()}><WorkspaceIcon name='refresh'/></button></div></div>
-        {loading&&!repos.length?<div className='az-empty' role='status'><span className='az-spinner'/><p>{t('Loading your reports…')}</p></div>:displayed.length?<div className='az-report-list'>
-          <div className='az-report-columns'><span>{t('Report name')}</span><span>{t('Storage')}</span><span>{t('Last updated')}</span><span/></div>
-          {displayed.map(repo=><article className='az-report-row' key={repo.id}><div className='az-report-title'><span className='az-file-icon'><WorkspaceIcon name='report'/></span><div><button disabled={busy} onClick={()=>void open(repo)}>{reportTitle(repo)}</button><span>{repo.full_name}</span></div></div><span className='az-private'><WorkspaceIcon name='lock'/>{t('Private')}</span><time>{repo.pushed_at||repo.updated_at?new Date(repo.pushed_at||repo.updated_at!).toLocaleDateString():t('New')}</time><button className='az-button az-open-button' disabled={busy} onClick={()=>void open(repo)}>{t('Open')}<WorkspaceIcon name='arrow'/></button></article>)}
-        </div>:<div className='az-empty'><span className='az-empty-icon'><WorkspaceIcon name='report'/></span><h2>{t(search?'No matching reports':'No reports yet')}</h2><p>{t(search?'Try another report name.':'Create a private report, or connect an existing LaTeX project.')}</p>{!search&&<button className='az-button az-primary' onClick={()=>setDialog('create')}><WorkspaceIcon name='plus'/>{t('New report')}</button>}</div>}
-      </section>
-      <p className='az-storage-note'>{t('Report files and version history are stored in your GitHub account.')}</p>
-    </div>
+  return <WorkspaceChrome onLogout={onLogout} onHome={()=>{setDialog(null);setSearch('');document.querySelector('.az-main')?.scrollTo?.({top:0,behavior:'smooth'});}}>
+    <main className='az-home'>
+      <HomeDesk title={t(repos.length||loading||failed?'Continue writing':'Start your first report')} text={repos.length||loading||failed?undefined:t('Upload your files or choose a template. Each report gets its own private place in your GitHub account.')} actions={<>
+        <button className='az-button az-primary' onClick={()=>{setDialog(null);setError('');start.current?.scrollIntoView?.({behavior:'smooth',block:'start'});}}><WorkspaceIcon name='plus'/>{t('New report')}</button>
+        <button className='az-button az-quiet' onClick={()=>{setDialog('connect');setError('');}}><WorkspaceIcon name='github'/>{t('Connect an existing project')}</button></>}>
+        {repos.length?<ReportCards items={items} busy={busy} moving={ready} onOpen={index=>void open(cards[index])}/>
+          :loading?<div className='az-papers' role='status' aria-label={t('Loading your reports…')}>{[0,1,2,3].map(index=><div className='az-paper is-blank' key={index}><span className='az-sheet'><i/></span></div>)}</div>
+          :failed?<p>{t('Your reports could not be loaded.')} <button className='az-button az-quiet' onClick={()=>{setError('');void refresh();}}>{t('Try again')}</button></p>
+          :<div ref={start}><StartReport look='desk' moving onPrepared={prepared}/></div>}
+      </HomeDesk>
+      <div className='az-home-section'>
+        {notice&&<div className='az-notice' role='status'><WorkspaceIcon name='check'/>{t(notice)}<button aria-label={t('Dismiss')} onClick={()=>setNotice('')}>×</button></div>}
+        {error&&!dialog&&<div className='az-error' role='alert'>{t(error)}</div>}
+        {setupFailure&&!dialog&&<ReportSetupFailure error={setupFailure.error} onRetry={()=>void open(setupFailure.repository,setupFailure.source)} onTakeover={()=>void open(setupFailure.repository,setupFailure.source,true)}/>}
+        {invitations.length>0&&<section className='az-invitations' aria-label={t('Report invitations')}>
+          <h2>{t('You were invited to a report')}</h2>
+          {invitations.map(invitation=><div className='az-option-card' key={invitation.id}>
+            <WorkspaceIcon name='report'/>
+            <div><strong>{invitation.full_name}</strong><p>{t('Invited by {{login}}',{login:invitation.inviter})}</p></div>
+            <button className='az-button az-primary' disabled={Boolean(joining)} onClick={()=>void acceptInvitation(invitation)}>{t(joining===invitation.id?'Joining…':'Join this report')}</button>
+          </div>)}
+        </section>}
+        {repos.length>0&&<section aria-label={t('Your reports')}>
+          <div className='az-list-head'><h2>{t('All reports')}</h2>
+            <label className='az-search'><WorkspaceIcon name='search'/><input aria-label={t('Search reports')} placeholder={t('Search reports')} value={search} onChange={e=>setSearch(e.target.value)}/></label>
+            <select aria-label={t('Sort reports')} value={sort} onChange={e=>setSort(e.target.value)}><option value='opened'>{t('Recently opened')}</option><option value='updated'>{t('Last updated')}</option><option value='name'>{t('Report name')}</option></select>
+            <button className='az-icon-button' aria-label={t('Refresh list')} title={t('Refresh list')} disabled={loading} onClick={()=>void refresh()}><WorkspaceIcon name='refresh'/></button></div>
+          {displayed.length?<ul className='az-reports'>{displayed.map(repo=><li key={repo.id}>
+            <WorkspaceIcon name='report'/><div><button disabled={busy} onClick={()=>void open(repo)}>{reportTitle(repo)}</button><span>{repo.full_name}</span></div>
+            <time>{changed(repo)?new Date(changed(repo)).toLocaleDateString():t('New')}</time>
+            <button className='az-button' disabled={busy} onClick={()=>void open(repo)}>{t('Open')}</button></li>)}</ul>
+            :<p className='az-nothing'>{t('No matching reports')}</p>}
+          <p className='az-home-note'>{t('Report files and version history are stored in your GitHub account.')}</p>
+        </section>}
+        {drafts.length>0&&<section><div className='az-list-head'><h2>{t('Drafts on this device')}</h2></div>
+          <ul className='az-reports'>{drafts.map(item=><li key={item.id}><WorkspaceIcon name='report'/><div><button disabled={busy} onClick={()=>openLocal(item.id)}>{item.name}</button><span>{t('Not backed up to GitHub')}</span></div><time>{new Date(item.created).toLocaleDateString()}</time><button className='az-button' disabled={busy} onClick={()=>openLocal(item.id)}>{t('Open')}</button></li>)}</ul></section>}
+        {repos.length>0&&<div className='az-start-section' ref={start}><h2>{t('Start a new report')}</h2><StartReport onPrepared={prepared}/></div>}
+      </div>
+    </main>
     <Modal isOpen={dialog!==null&&!opening} onClose={()=>{if(!creating){setDialog(null);setError('');clearWorkspaceIntent();}}} title={t(dialog==='create'?'New report':'Connect an existing project')} size='medium'>
       <div className='az-dialog'><ol className='az-steps'><li className='is-done'><span>1</span>{t('GitHub sign-in')}</li><li className='is-current'><span>2</span>{t(dialog==='create'?'Create report':'Choose project')}</li><li><span>3</span>{t('Open editor')}</li></ol>
       {notice&&<p className='az-notice'>{t(notice)}</p>}
@@ -130,7 +162,7 @@ export default function CloudHome({onOpenProject,onLogout}:Props){
         {draft?<>
           <label className='az-field'>{t('Report name')}<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={100} disabled={creating||Boolean(createdRepository)}/></label>
           <div className='az-option-card'><WorkspaceIcon name='report'/><div><strong>{draft.name}</strong><p>{draft.files?t('{{count}} files selected',{count:draft.files.length}):t('Selected template')}</p><small>{t('Only you and invited collaborators can access it.')}</small></div></div>
-        </>:<StartReport compact onPrepared={()=>{void activeReportDraft().then(source=>{if(!source)return;setDraft(source);setTitle(source.name);if(capability?.canCreate)void create(source,source.name);});}}/>}
+        </>:<StartReport look='dialog' onPrepared={prepared}/>}
         {capability?.canCreate===false&&<div className='az-notice' role='status'>{t('In-app repository creation has not been enabled by the site administrator yet. You can still connect an existing private project.')}{capability.owner===cloudRuntime.user?.login&&<div><p>{t('Site owner: enable Repository creation as Read and write, save, then approve the installation permission update.')}</p><a href={`https://github.com/settings/apps/${cloudRuntime.user?.appSlug}/permissions`}>{t('Review app creation permission')}</a> · <a href='https://github.com/settings/installations'>{t('Review installation update')}</a></div>}</div>}
         {error&&<div className='az-error' role='alert'>{t(error)}</div>}
         {permissionError&&<button type='button' className='az-button' onClick={()=>authorize('create')}>{t('Review GitHub authorization')}</button>}

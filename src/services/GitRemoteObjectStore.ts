@@ -1,3 +1,4 @@
+import { t } from '@/i18n';
 import type {
 	GitRemoteCommitChange,
 	GitRemoteConfig,
@@ -236,16 +237,12 @@ export class GitRemoteObjectStore {
 	): Promise<LocalPushCommit[]> {
 		if (localBaseOid) {
 			if (!(await this.hasCommit(projectId, localBaseOid))) {
-				throw new Error(
-					'The local synchronization base is no longer available. Pull the remote again before pushing.',
-				);
+				throw new Error(t('The local synchronization base is no longer available. Pull the remote again before pushing.'));
 			}
 			if (
 				!(await this.localCommitIsAncestor(projectId, localBaseOid, headOid))
 			) {
-				throw new Error(
-					'Local history no longer descends from the last synchronized remote state. Pull before pushing.',
-				);
+				throw new Error(t('Local history no longer descends from the last synchronized remote state. Pull before pushing.'));
 			}
 			if (localBaseOid === headOid) return [];
 		}
@@ -265,17 +262,13 @@ export class GitRemoteObjectStore {
 						current = localBaseOid;
 						continue;
 					}
-					throw new Error(
-						'This provider API cannot create a multi-parent Git commit without flattening history. Push a linear branch or merge on the remote instead.',
-					);
+					throw new Error(t('This provider API cannot create a multi-parent Git commit without flattening history. Push a linear branch or merge on the remote instead.'));
 				}
 				reversed.push({ oid: current });
 				current = commit.parents[0] ?? null;
 			}
 			if (localBaseOid && current !== localBaseOid) {
-				throw new Error(
-					'Local branch is not based on the last synchronized remote state. Pull first.',
-				);
+				throw new Error(t('Local branch is not based on the last synchronized remote state. Pull first.'));
 			}
 			return reversed.reverse();
 		}

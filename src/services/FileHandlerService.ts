@@ -78,7 +78,7 @@ const handleTarget = (handle: FileSystemFileHandle): DiskTarget => ({
 	},
 	async write(content) {
 		if (!(await ensurePermission(handle, 'readwrite', false))) {
-			throw new Error('Write permission was not granted');
+			throw new Error(t('Write permission was not granted'));
 		}
 		const writable = await handle.createWritable();
 		await writable.write(content);

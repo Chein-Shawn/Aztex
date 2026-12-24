@@ -23,8 +23,8 @@
 .search-highlight {
 	padding: 0 1px;
 	border-radius: 2px;
-	background: yellow;
-	color: black;
+	background: var(--az-flash);
+	color: var(--az-ink);
 }
 
 .setting-with-highlight[data-nested="true"] {

@@ -4,8 +4,7 @@
 	left: 0;
 	width: 100vw;
 	height: 100vh;
-	background: #1a1a1a;
-	/* Start with dark background to avoid flash */
+	background: var(--az-bg);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -38,7 +37,7 @@
 .splash-title {
 	font-size: var(--font-size-display-xl);
 	font-weight: 300;
-	color: #ffffff;
+	color: var(--az-ink);
 	margin: var(--space-md) 0 var(--space-xl) 0;
 	letter-spacing: 0.1em;
 	transition: color 0.3s ease-out;
@@ -56,7 +55,7 @@
 }
 
 .splash-loading p {
-	color: #b0b0b0;
+	color: var(--az-muted);
 	font-size: var(--font-size-ui);
 	margin: 0;
 	transition: color 0.3s ease-out;

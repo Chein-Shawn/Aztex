@@ -1,6 +1,6 @@
 // src/components/chat/ChatPanel.tsx
 import type React from 'react';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { t } from '@/i18n';
@@ -14,6 +14,8 @@ import { ChatIcon, CloseIcon } from '../common/Icons';
 import VoiceCall from '../lab/VoiceCall';
 import AgentPanel from '../agent/AgentPanel';
 import ChatMessage from './ChatMessage';
+import { matchingMembers, mentionBefore, mentioned } from './mentions';
+import { useMembers } from './useMembers';
 
 interface ChatPanelProps {
 	projectId: string;
@@ -55,12 +57,18 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 		localStorage.setItem(seenKey, String(now));
 		return now;
 	});
-	const unread = isOpen
-		? 0
+	const namesMe = (message: (typeof messages)[number]) =>
+		Boolean(user?.username && message.mentions?.includes(user.username));
+	const fresh = isOpen
+		? []
 		: messages.filter(
 				(message) =>
 					message.timestamp > seenAt && message.user !== user?.username,
-			).length;
+			);
+	const unread = fresh.length;
+	const calling = fresh.filter(namesMe).at(-1);
+	const [hiddenCall, setHiddenCall] = useState('');
+	const { members, load: loadMembers } = useMembers(projectId, user?.username, messages, voice);
 	const canSend = isConnected && !isCollabOfflineMode && !local;
 
 	// Everything shown while the window is open counts as read.
@@ -97,6 +105,36 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 	};
 	const [inputValue, setInputValue] = useState('');
 	const messagesEndRef = useRef<HTMLDivElement>(null);
+	const [cursor, setCursor] = useState(0);
+	const [picked, setPicked] = useState(0);
+	const [noList, setNoList] = useState(false);
+	const naming = noList ? undefined : mentionBefore(inputValue, cursor);
+	const choices = naming ? matchingMembers(members, naming.query) : [];
+	const isNaming = Boolean(naming);
+	useEffect(() => {
+		if (isNaming) void loadMembers().catch(() => {});
+	}, [isNaming, loadMembers]);
+	const placeCursor = useRef<number>(undefined);
+	/* biome-ignore lint/correctness/useExhaustiveDependencies: runs once the chosen name is in the field. */
+	useLayoutEffect(() => {
+		if (placeCursor.current === undefined) return;
+		inputRef.current?.focus();
+		inputRef.current?.setSelectionRange(placeCursor.current, placeCursor.current);
+		placeCursor.current = undefined;
+	}, [inputValue]);
+	const typed = (element: HTMLTextAreaElement) => {
+		setInputValue(element.value);
+		setCursor(element.selectionStart ?? element.value.length);
+		setPicked(0);
+		setNoList(false);
+	};
+	const name = (member: string) => {
+		if (!naming) return;
+		const before = `${inputValue.slice(0, naming.from)}@${member} `;
+		setInputValue(before + inputValue.slice(cursor).replace(/^ /, ''));
+		setCursor(before.length);
+		placeCursor.current = before.length;
+	};
 
 	// Docking the agent closes this window, which would cover the side
 	// panel's input; moving it back opens it here.
@@ -117,11 +155,31 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
 	const handleSendMessage = () => {
 		if (!inputValue.trim()) return;
-		sendMessage(inputValue);
+		sendMessage(inputValue, mentioned(inputValue, members));
 		setInputValue('');
 	};
 
 	const handleKeyDown = (e: React.KeyboardEvent) => {
+		// Enter also ends a word in Chinese and Japanese input.
+		if (e.nativeEvent.isComposing) return;
+		if (choices.length) {
+			const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+			if (step) {
+				e.preventDefault();
+				setPicked((picked + step + choices.length) % choices.length);
+				return;
+			}
+			if (e.key === 'Enter' || e.key === 'Tab') {
+				e.preventDefault();
+				name(choices[Math.min(picked, choices.length - 1)]);
+				return;
+			}
+			if (e.key === 'Escape') {
+				e.stopPropagation();
+				setNoList(true);
+				return;
+			}
+		}
 		if (e.key === 'Enter' && !e.shiftKey) {
 			e.preventDefault();
 			handleSendMessage();
@@ -137,7 +195,11 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 				className={`button az-chat-trigger${inCall ? ' primary' : ''}`}
 				aria-expanded={isOpen}
 				aria-label={
-					unread ? t('Chat, {{count}} unread', { count: unread }) : label
+					calling
+						? t('{{name}} mentioned you in the chat', { name: calling.user })
+						: unread
+							? t('Chat, {{count}} unread', { count: unread })
+							: label
 				}
 				title={t('Message or talk with your teammates')}
 				onClick={() => (isOpen ? close() : setIsOpen(true))}
@@ -149,11 +211,30 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 						className='ui-badge'
 						data-role='chat-count'
 						data-variant='count'
+						data-tone={calling ? 'mention' : undefined}
 					>
-						{unread}
+						{calling ? '@' : unread}
 					</span>
 				)}
 			</button>
+			{calling && calling.id !== hiddenCall &&
+				createPortal(
+					<div className='az-chat-call' role='status'>
+						<button type='button' onClick={() => setIsOpen(true)}>
+							<strong>{t('{{name}} mentioned you', { name: calling.user })}</strong>
+							<span>{calling.content.slice(0, 140)}</span>
+						</button>
+						<button
+							type='button'
+							aria-label={t('Dismiss')}
+							title={t('Dismiss')}
+							onClick={() => setHiddenCall(calling.id)}
+						>
+							<CloseIcon />
+						</button>
+					</div>,
+					document.body,
+				)}
 			{createPortal(
 		<div
 			ref={windowRef}
@@ -247,6 +328,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 									key={message.id}
 									message={message}
 									isOwnMessage={message.user === user?.username}
+									forMe={namesMe(message)}
 								/>
 							))
 						)}
@@ -254,12 +336,33 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 					</div>
 
 					<div className='ui-toolbar' data-role='chat-input'>
+						{choices.length > 0 && (
+							<ul className='az-chat-names' role='listbox' id='az-chat-names' aria-label={t('People you can mention')}>
+								{choices.map((member, index) => (
+									<li
+										key={member}
+										role='option'
+										id={`az-chat-name-${index}`}
+										aria-selected={index === picked}
+										onMouseDown={(event) => {
+											event.preventDefault();
+											name(member);
+										}}
+									>
+										@{member}
+									</li>
+								))}
+							</ul>
+						)}
 						<textarea
 							ref={inputRef}
 							value={inputValue}
-							onChange={(e) => setInputValue(e.target.value)}
+							onChange={(e) => typed(e.currentTarget)}
+							onSelect={(e) => setCursor(e.currentTarget.selectionStart ?? 0)}
 							onKeyDown={handleKeyDown}
-							placeholder={t('Type a message...')}
+							placeholder={t('Type a message, @ to mention someone')}
+							aria-controls={choices.length ? 'az-chat-names' : undefined}
+							aria-activedescendant={choices.length ? `az-chat-name-${Math.min(picked, choices.length - 1)}` : undefined}
 							className='ui-field-control'
 							data-role='chat-input'
 							disabled={!canSend}

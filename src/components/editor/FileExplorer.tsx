@@ -91,6 +91,7 @@ interface FileExplorerProps {
 	projectType?: ProjectType;
 	collabProjectId?: string;
 	docsWithPeers?: Set<string>;
+	children?: React.ReactNode;
 }
 
 const FileExplorer: React.FC<FileExplorerProps> = ({
@@ -102,6 +103,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 	projectType,
 	collabProjectId,
 	docsWithPeers,
+	children,
 }) => {
 	const {
 		fileTree,
@@ -1497,6 +1499,7 @@ const FileExplorer: React.FC<FileExplorerProps> = ({
 							)}
 						</div>
 					)}
+					{children}
 				</div>
 			</div>
 

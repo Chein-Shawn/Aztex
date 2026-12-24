@@ -1,9 +1,11 @@
 // src/extensions/codemirror/HighlightThemeExtension.ts
 import {
+	HighlightStyle,
 	defaultHighlightStyle,
 	syntaxHighlighting,
 } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
+import { tags } from '@lezer/highlight';
 import { oneDark } from '@codemirror/theme-one-dark';
 import {
 	abcdef,
@@ -52,21 +54,31 @@ import {
 
 import type { HighlightTheme } from '../../types/editor';
 
-const APP_THEME_MAP: Record<string, HighlightTheme> = {
-	dark: 'dark',
-	light: 'light',
-	monokai: 'monokai',
-	tomorrow_night_blue: 'tomorrowNightBlue',
-	nord: 'nord',
-	deuteranopia: 'duotoneDark',
-	protanopia: 'duotoneLight',
-	tritanopia: 'xcodeLight',
-	solarized_light: 'solarizedLight',
-	atom_light: 'githubLight',
-};
+// The colours come from src/styles/themes.css, so code follows the app's theme.
+const color = (name: string) => ({ color: `var(--cm-color-${name})` });
+const appHighlightStyle = HighlightStyle.define([
+	{ tag: [tags.keyword, tags.modifier, tags.self], ...color('keyword') },
+	{ tag: [tags.definitionKeyword, tags.moduleKeyword], ...color('def-keyword') },
+	{ tag: tags.comment, ...color('comment'), fontStyle: 'italic' },
+	{ tag: [tags.atom, tags.bool, tags.null], ...color('atom') },
+	{ tag: [tags.propertyName, tags.attributeName], ...color('property') },
+	{ tag: [tags.string, tags.special(tags.string), tags.regexp], ...color('string') },
+	{ tag: [tags.number, tags.unit], ...color('number') },
+	{ tag: tags.definition(tags.variableName), ...color('variable') },
+	{ tag: [tags.operator, tags.escape], ...color('operator') },
+	{ tag: [tags.typeName, tags.className, tags.namespace], ...color('math') },
+	{ tag: [tags.tagName, tags.labelName], ...color('env') },
+	{ tag: [tags.meta, tags.processingInstruction], ...color('meta') },
+	{ tag: [tags.link, tags.url], ...color('link'), textDecoration: 'underline' },
+	{ tag: tags.heading, fontWeight: 'bold' },
+	{ tag: tags.strong, fontWeight: 'bold' },
+	{ tag: tags.emphasis, fontStyle: 'italic' },
+	{ tag: tags.strikethrough, textDecoration: 'line-through' },
+	{ tag: tags.invalid, ...color('argument') },
+]);
 
 const THEME_EXTENSION_MAP: Record<HighlightTheme, Extension> = {
-	auto: syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+	auto: syntaxHighlighting(appHighlightStyle, { fallback: true }),
 	light: syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
 	dark: oneDark,
 	abcdef: abcdef,
@@ -113,17 +125,6 @@ const THEME_EXTENSION_MAP: Record<HighlightTheme, Extension> = {
 	xcodeLight: xcodeLight,
 };
 
-export function resolveHighlightTheme(
-	theme: HighlightTheme,
-	appVariant?: string,
-): Extension {
-	if (theme === 'auto') {
-		const appTheme =
-			appVariant ?? document.documentElement.getAttribute('data-theme') ?? '';
-		const mapped = APP_THEME_MAP[appTheme];
-		return mapped
-			? THEME_EXTENSION_MAP[mapped]
-			: syntaxHighlighting(defaultHighlightStyle, { fallback: true });
-	}
-	return THEME_EXTENSION_MAP[theme];
+export function resolveHighlightTheme(theme: HighlightTheme): Extension {
+	return THEME_EXTENSION_MAP[theme] ?? THEME_EXTENSION_MAP.auto;
 }
