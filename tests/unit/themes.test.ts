@@ -28,6 +28,10 @@ describe.each(themes)('%s',id=>{
   test.each(TEXT.flatMap(([ink,grounds])=>grounds.map(ground=>[ink,ground])))('%s is readable on %s',(ink,ground)=>{
     expect(contrast(colors[ink],colors[ground])).toBeGreaterThanOrEqual(4.5);
   });
+  // The cursor is a thin line: it must show on every ground a line of source can have.
+  test.each(['surface','surface-2','hover','accent-soft','good-soft','bad-soft','good-mark','bad-mark','flash'])('the text cursor can be seen on %s',ground=>{
+    expect(contrast(colors.caret,colors[ground])).toBeGreaterThanOrEqual(3);
+  });
   test('outlines of controls can be seen',()=>expect(contrast(colors['line-strong'],colors.surface)).toBeGreaterThanOrEqual(3));
   test('code is readable',()=>{
     const mode=THEMES.find(theme=>theme.id===id)!.isDark?'dark':'light',block=css.slice(css.indexOf('/* Code and storage')).split(`[data-theme-mode="${mode}"]`)[1].split('}')[0];

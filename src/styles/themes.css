@@ -35,6 +35,7 @@
 	--az-info-soft: #e0eefb;
 	--az-flash: #ffe27a;
 	--az-shadow: #10283324;
+	--az-caret: #0f6552;
 }
 
 [data-theme-variant="dark"] {
@@ -71,6 +72,7 @@
 	--az-info-soft: #15304a;
 	--az-flash: #6b5410;
 	--az-shadow: #00000080;
+	--az-caret: #7dd9bd;
 }
 
 [data-theme-variant="high_contrast"] {
@@ -107,6 +109,7 @@
 	--az-info-soft: #00263f;
 	--az-flash: #5c4d00;
 	--az-shadow: #00000000;
+	--az-caret: #ffd60a;
 }
 
 [data-theme-variant="paper"] {
@@ -143,6 +146,7 @@
 	--az-info-soft: #dfe6e2;
 	--az-flash: #f6d36b;
 	--az-shadow: #4a382626;
+	--az-caret: #9a430c;
 }
 
 [data-theme-variant="color_safe"] {
@@ -179,6 +183,7 @@
 	--az-info-soft: #ebe5f7;
 	--az-flash: #ffe27a;
 	--az-shadow: #0b355824;
+	--az-caret: #005a9c;
 }
 
 /* Code and storage charts need more hues than the interface. */
@@ -333,4 +338,19 @@
 
 ::selection {
 	background-color: var(--az-accent-soft);
+}
+
+/* The text cursor. CodeMirror draws its own, which stays black unless told otherwise
+   and was lost against the dark themes. Ordinary inputs follow their text colour. */
+:root[data-theme-variant] .cm-editor :is(.cm-cursor, .cm-dropCursor) {
+	border-left: 2px solid var(--az-caret);
+	margin-left: -1px;
+}
+
+:root[data-theme-variant] .cm-content {
+	caret-color: var(--az-caret);
+}
+
+math-field {
+	--caret-color: var(--az-caret);
 }

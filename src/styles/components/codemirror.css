@@ -821,6 +821,8 @@
 	border-right: 1px solid var(--az-ink);
 	margin-left: -1px;
 	margin-right: -1px;
+	/* Someone else's colour is random: this edge keeps dark and pale ones visible. */
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--az-ink) 45%, transparent);
 }
 
 .codemirror-editor-container .cm-ySelectionInfo {
