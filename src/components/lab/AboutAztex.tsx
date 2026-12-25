@@ -57,7 +57,7 @@ export default function AboutAztex(){
         <ul className='az-suits'>{suits.map(([tool,why])=><li key={tool}><strong>{t(tool)}</strong> {t(why)}</li>)}</ul>
         <details className='az-about-details'><summary>{t('Good to know')}</summary><p>{t('The first compile downloads about 30 MB of LaTeX files, which stay on your device. Without a GitHub backup, a report exists only in this browser: connect GitHub or download a copy.')}</p></details>
         <details className='az-about-details'><summary>{t('Open source and licenses')}</summary><p>{t('Aztex builds on TeXlyre, an open-source collaborative editor, and is licensed under AGPL-3.0-or-later. Copyright notices are preserved in the source.')}</p>
-          <div className='az-about-links'><a href={`${__BASE_PATH__}/source.zip`}>{t('Download corresponding source')}</a><a href='https://github.com/Chein-Shawn/Aztex' {...out}>{t('Project and support')}</a><a href='https://github.com/Chein-Shawn/Aztex/blob/main/LICENSE' {...out}>{t('License')}</a><a href='https://github.com/TeXlyre/texlyre' {...out}>TeXlyre</a></div></details>
+          <div className='az-about-links'><a href='https://github.com/Chein-Shawn/Aztex' {...out}>{t('Source on GitHub')}</a><a href='https://github.com/Chein-Shawn/Aztex/blob/main/LICENSE' {...out}>{t('License')}</a><a href='https://github.com/TeXlyre/texlyre' {...out}>TeXlyre</a></div></details>
       </div>
     </Modal></>;
 }

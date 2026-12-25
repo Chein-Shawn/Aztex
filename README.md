@@ -1,318 +1,198 @@
 # Aztex
 
-A report-focused TeXlyre fork. See [VocalDive setup](VOCALDIVE.md) and [architecture / resource ownership](docs/VOCALDIVE_ARCHITECTURE.md). The static editor and peer API are deployed. Interactive OAuth and in-app repository creation still require final account configuration and live validation. The upstream project documentation is preserved below; not every upstream integration is enabled in this fork.
+在瀏覽器裡寫 LaTeX 報告：打開網頁就能編輯和排版，接上自己的 GitHub 後可以備份、分享和即時共編。
 
-# TeXlyre (upstream)
+線上版本：<https://www.vocaldive.com/AzTex/>
 
-A **[local-first](https://www.inkandswitch.com/essay/local-first/)** real-time [LaTeX](https://www.latex-project.org/) and [Typst](https://typst.app) collaboration platform with offline editing capabilities. Built with React, TypeScript, and Yjs for collaborative document editing.
+![左邊打字，右邊的 PDF 跟著更新](public/demo/live-zh.webp)
 
-[![TeXlyre](https://img.shields.io/website?url=https%3A%2F%2Ftexlyre.org%2Ftexlyre%2F&label=TeXlyre&up_message=%F0%9F%9F%A2%20online&down_message=%F0%9F%94%B4%20offline&up_color=555&down_color=555)](https://texlyre.github.io/texlyre/)
-[![Uptime](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FTeXlyre%2Fupptime%2FHEAD%2Fapi%2Ftexlyre-app%2Fuptime.json)](https://texlyre.github.io/upptime/)
+> **In English:** Aztex is a report-focused, modified version of [TeXlyre](https://github.com/TeXlyre/texlyre). LaTeX is compiled in the browser, reports are stored in the user's own private GitHub repository, and a small Cloudflare Worker handles sign-in, sharing and peer connection setup. This README explains how it relates to TeXlyre, how it is built, and how to deploy your own copy. AGPL-3.0-or-later.
 
-[![Tests](https://img.shields.io/github/actions/workflow/status/texlyre/texlyre/test.yml?label=tests)](https://github.com/texlyre/texlyre/actions)
-[![Crowdin](https://badges.crowdin.net/texlyre/localized.svg)](https://crowdin.com/project/texlyre)
-[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
-[![TypeScript](https://img.shields.io/badge/%3C%2F%3E-TypeScript-%230074c1.svg)](https://www.typescriptlang.org/)
-[![React](https://img.shields.io/badge/React-19+-61DAFB.svg)](https://react.dev/)
+## 和 TeXlyre 的關係
 
-![Main editor interface showing split view with LaTeX code on left, compiled PDF on right](showcase/main_showcase_dark.png)
+Aztex 是 [TeXlyre](https://github.com/TeXlyre/texlyre) 的修改版，起點是 TeXlyre 0.15.0（上游提交 [`323467e`](https://github.com/TeXlyre/texlyre/commit/323467e66957b99c3c43215f02eb0b55c003bae0)，2026-12-08），自 2026-12-19 起修改。本儲存庫的 Git 歷史從一份原始碼快照開始，不含上游的提交紀錄。
 
-## Features
+Aztex 是獨立維護的版本，不是 TeXlyre 官方發行版。Aztex 的問題請回報到本儲存庫，不要回報給上游。
 
-### Real-time Collaboration
+**沿用自 TeXlyre**：React／TypeScript 編輯器、CodeMirror 原始碼與視覺編輯、PDF 檢視與雙向跳轉、BusyTeX（WebAssembly 版 TeX Live）、Yjs 即時協作、外掛架構（`extras/`）和各國語言翻譯。
 
-TeXlyre enables multi-user editing with live cursors and selections visible across all connected clients. The platform uses **[Yjs](https://github.com/yjs/yjs) CRDTs** for conflict-free synchronization, ensuring that changes from multiple users are automatically merged without conflicts. Communication happens through **WebRTC** peer-to-peer connections, providing low-latency collaboration without requiring a central server. An integrated chat system allows collaborators to communicate directly within the editing environment.
+**Aztex 新增或改寫**：
 
-<p align="center">
-<img src="showcase/collab_cursor_zoomed.png" alt="Multiple users editing simultaneously with different colored cursors" >
-</p>
+- 首頁與登入：報告存放在使用者自己的私人 GitHub 儲存庫（`src/components/lab/`）。
+- 後端：沒有報告或使用者資料庫的 Cloudflare Worker（`cloud/src/peer/`）。
+- 即時預覽與編譯加速：停在 `\begin{document}` 的引擎快照、精簡 TeX 資料（[做法](docs/LIVE_ENGINE.md)）。
+- 錯誤清單、一鍵除錯，以及使用者自備金鑰的 AI 修正。
+- 編輯連結與檢視連結、介面主題、繁體中文。
 
-TeXlyre provides comment and chat features for real-time exchanges, reviews, and discussions among collaborators.
+上游的其他功能（例如 Typst、LSP、外部儲存與代理）有些程式仍在，但沒有在 Aztex 驗收過。完整功能說明請看[上游的 README](https://github.com/TeXlyre/texlyre#readme)。
 
-<p align="center">
-<img src="showcase/chat_zoomed.png" alt="Collaborators using the chat panel to discuss progress">
-</p>
+## 架構
 
-TeXlyre also includes embedded diagram editors including [Draw.io](https://www.drawio.com/) and [TikZ Editor](https://tikz.dev), enabling collaborators to create and edit diagrams in real-time directly within a project.
+```mermaid
+flowchart LR
+  subgraph B[使用者的瀏覽器]
+    UI[編輯器 React]
+    TEX[TeX 引擎 WebAssembly Worker]
+    UI <--> TEX
+  end
+  UI <-->|讀寫報告與備份| GH[(使用者的私人 GitHub 儲存庫)]
+  UI -->|登入 分享 連線介紹| W[Cloudflare Worker]
+  W <--> GH
+  UI <-->|WebRTC 即時文字 游標 聊天| P[其他成員的瀏覽器]
+  TEX -->|下載公開的引擎與套件| S[靜態檔案主機]
+  UI -->|使用者自己的金鑰| AI[Gemini 或 OpenRouter]
+```
 
-<p align="center">
-<img src="showcase/collab_cursor_drawio.png" alt="Collaborators editing a draw.io diagram simultaneously within a TeXlyre project">
-</p>
+| 資料或工作 | 在哪裡 | 經過 Aztex 的伺服器嗎 |
+|---|---|---|
+| 排版與即時預覽 | 瀏覽器 | 否 |
+| 報告原始檔與版本 | 使用者的 GitHub 儲存庫 | 否，瀏覽器直接讀寫 |
+| 上次編譯的 PDF | 同一儲存庫的 `aztex-preview` 分支 | 否 |
+| 即時共編 | 成員瀏覽器之間（WebRTC） | 只有連線介紹 |
+| GitHub 登入 | 加密的 HttpOnly cookie；網頁使用的權杖只放在記憶體 | 是，Worker 負責換發 |
+| 編輯連結 | 加密的連結加上儲存庫裡的一個 Git ref | 只處理邀請 |
+| 檢視連結 | 讀者不需登入 | **是**，Worker 轉送檔案，不保存 |
+| AI 修正 | 瀏覽器直接呼叫供應商 | 否 |
 
-### Comments and Review
+### 目錄
 
-TeXlyre supports inline **comments** and **tracked changes** for collaborative review. Comments can be discussed and resolved, while tracked insertions and deletions appear in the review panel where they can be accepted, rejected, or discussed.
+| 路徑 | 內容 |
+|---|---|
+| `src/components/lab/` | Aztex 的首頁、GitHub 儲存、分享、AI 與除錯介面 |
+| `src/extensions/texlyre-busytex/` | 編譯流程、即時預覽、引擎下載 |
+| `src/` 其他部分、`extras/` | 編輯器本體與外掛（多數來自 TeXlyre） |
+| `cloud/src/peer/` | 正式使用的 Worker。`cloud/src/index.ts`、`room.ts` 是早期的集中式版本，只供測試 |
+| `cloud/engine/` | 引擎靜態主機的設定與檔案清單 |
+| `templates/` | 內建範本 |
+| `scripts/` | 建置與引擎打包；`scripts/dev/` 是不需真實帳號的測試工具 |
 
-<p align="center">
-<img src="showcase/review_comment_panel.png" alt="TeXlyre editor with tracked edits and the review panel open">
-</p>
+`src/plugins/` 是建置時由 `extras/` 產生的，請改 `extras/`。更多細節見[架構文件](docs/VOCALDIVE_ARCHITECTURE.md)。
 
-### LaTeX Compilation
+## 部署
 
-The platform integrates **[SwiftLaTeX](https://github.com/SwiftLaTeX/SwiftLaTeX (TeX Live 2020)) and [BusyTeX (TeX Live 2026)](https://github.com/busytex/busytex) WASM engines** to provide in-browser LaTeX compilation without server dependencies. Currently supports **pdfTeX**, **XeTeX**, and **LuaTeX** engines for document processing. TeXlyre supports real-time syntax highlighting and error detection, with an integrated PDF viewer that offers zoom, navigation, and side-by-side editing capabilities.
+需要 Node 24.13.1 以上（內含 Corepack，使用 pnpm 10.20.0）。建置時會從 GitHub Releases 下載約 1 GB 的引擎與字型素材，`dist/` 約 900 MB。
 
-<p align="center">
-<img src="showcase/error_parser_zoomed_latex.png" alt="LaTeX compilation in progress with error panel and PDF output" width="600">
-</p>
-
-**[SyncTeX](https://github.com/jlaurens/synctex)** (source mapping between the LaTeX source and the compiled PDF) is supported **only with BusyTeX engines**. Clicking the SyncTeX button in the PDF viewer highlights the corresponding region in the output, making it easier to locate where a given source line is rendered. Reverse SyncTeX is also supported, allowing you to jump from a location in the compiled PDF back to the matching line in the source.
-
-<p align="center">
-  <img src="showcase/synctex_highlight_zoomed.svg"
-       alt="SyncTeX highlighting the header in the compiled PDF after clicking the SyncTeX button">
-</p>
-
-### Typst Compilation
-
-The platform integrates **[typst.ts](https://github.com/Myriad-Dreamin/typst.ts)** to provide in-browser [Typst](https://github.com/typst/typst) compilation without server dependencies. Currently supports PDF, SVG, and canvas compilation, however, SVG and HTML compilation are experimental, and are not guaranteed to work as expected at the time being.  
-
-<p align="center">
-<img src="showcase/error_parser_zoomed_typst.png" alt="Typst compilation in progress" width="600">
-</p>
-
-### File Management and Synchronization
-
-The platform includes a file explorer supporting drag-and-drop operations for various file types including LaTeX sources, Typst sources, images, and data files. **Document linking** creates connections between collaborative documents and static files, enabling seamless editing workflows. **[FilePizza](https://github.com/kern/filepizza) integration** provides secure peer-to-peer file sharing between collaborators, allowing large file transfers without intermediary servers.
-
-![Project dashboard with file explorer and project cards](showcase/project_viewer_zoomed.png)
-
-### Editor Tools
-
-TeXlyre includes editor-level tools designed to improve mathematical authoring and document quality. These tools operate entirely in the browser, work offline, and remain synchronized across collaborators in real time.
-
-TeXlyre provides built-in document statistics to help authors track progress while writing. Word counts are computed using **[TeXcount](https://app.uio.no/ifi/texcount/)** for LaTeX documents and **[typst-wordometer](https://github.com/Jollywatt/typst-wordometer)** for Typst documents, delivering accurate statistics that reflect the structure of each language rather than raw text length.
-
-<p align="center">
-  <img src="showcase/statistics_modal.svg"
-       alt="Statistics modal showing word counts, with arrow pointing to the statistics button">
-</p>
-
-To maintain clean and readable source files, TeXlyre includes formatting tools for both LaTeX and Typst. LaTeX documents are formatted using **[tex-fmt](https://github.com/WGUNDERWOOD/tex-fmt)**, while Typst documents use **[typstyle](https://github.com/typstyle-rs/typstyle)**, applying consistent indentation and line separation without altering document semantics.
-
-<p align="center">
-  <img src="showcase/format_latex_before_after.svg"
-       alt="Source code before and after formatting, with arrow pointing to the formatting button">
-</p>
-
-Mathematical expressions can be edited interactively using inline previews powered by **[MathLive](https://github.com/arnog/mathlive)**. When hovering over or placing the cursor inside a math expression, TeXlyre renders the formula directly and allows it to be edited using the MathLive virtual keyboard, making equations easier to create and modify.
-
-<p align="center">
-  <img src="showcase/mathlive_hover_edit_before_after.svg"
-       alt="Inline math preview on hover, with arrow pointing to the edit button that opens the MathLive editor">
-</p>
-
-### Language Server Protocol (LSP)
-
-TeXlyre offers limited LSP support over WebSocket. The CodeMirror editor acts as a client for LSP servers deployed locally. As an example, TeXlyre integrates with a locally-run `ltex-ls-plus` grammar and spell checker (see the [LTeX LS Plus recipe](https://texlyre.github.io/docs/supported-lsp/ltx-ls-plus) for instructions on how to deploy and integrate the server with TeXlyre).
-
-<p align="center">
-  <img src="showcase/harper_ls_zoomed.png"
-       alt="TeXlyre LSP client receiving grammar and spell-checking actions over WebSocket from the Harper LS server">
-</p>
-
-### External LSP, Typesetters, Storage, and AI Agents
-
-TeXlyre can connect to external language servers and typesetters running outside the browser. These tools can be deployed alongside a self-hosted instance using [Chelys recipes](https://github.com/TeXlyre/texlyre-infrastructure#chelys-recipes), or managed locally through [Chelys](https://github.com/TeXlyre/chelys#local-tooling), the TeXlyre desktop companion.
-
-The infrastructure recipes supportL
-
-- **language servers** such as **[LTeX LS Plus](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/lsp/ltex-ls-plus)**, **[Harper LS](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/lsp/harper-ls)**, **[TexLab](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/lsp/texlab)**, **[Tinymist](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/lsp/tinymist-lsp)**, and **[JabRef LSP](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/lsp/jabref-ls)**,
-- **typesetters** including **[SILE](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/sile)**, **[ConTeXt LMTX](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/context)**, **[PreTeXt](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/pretext)**, **[TeX Live](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/texlive)**, **[Tinymist](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/tinymist)**, **[Asciidoctor](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/asciidoctor)**, **[Quarto](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/quarto)**, **[LilyPond](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/lilypond)**, **[Slidev](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/slidev)**, and **[Sphinx](https://github.com/TeXlyre/chelys-recipes/tree/main/recipes/typesetter/sphinx)**,
-- **storage** compatible with S3 like **Garage**, and
-- **AI agents** such as **CLAUDE** over MCP.
-
-[Chelys](https://github.com/TeXlyre/chelys) provides local language-server, typesetter, storage, and AI agent setup through its recipe UI.
-
-
-## Quick Start
-
-
-For detailed installation instructions, advanced configuration, and development workflows, see the [installation documentation](https://texlyre.org/docs/installation). 
-
-For configuring TeXlyre's theme, properties, and supported plugins, see the [configuration documentation](https://texlyre.org/docs/configuration#configuration-files). 
-
-Installation requires Node.js 20+ and a modern browser with File System Access API support:
+### 1. 建置前端
 
 ```bash
-git clone https://github.com/TeXlyre/texlyre.git
-cd texlyre
-npm install
-npm run start
+corepack enable
 ```
 
-Navigate to `http://localhost:4173` to access the application. Create a new project to begin editing, or open an existing project by sharing its URL with collaborators. The URL format `http://localhost:4173/#yjs:abc123def456` enables instant collaboration access.
-
-Moreover, you can start your project from a template and share the link with your collaborators.
-
-<p align="center">
-<img src="showcase/templates_zoomed.png" alt="Getting started with a template">
-</p>
-
-## Architecture
-
-TeXlyre's architecture emphasizes **local-first principles** while enabling real-time collaboration. The React frontend communicates with Yjs documents stored in IndexedDB, providing offline-first functionality. WebRTC establishes direct peer connections for real-time synchronization, while **[SwiftLaTeX](https://github.com/SwiftLaTeX/SwiftLaTeX),[texlyre-busytex](https://github.com/TeXlyre/texlyre-busytex)** and **[typst.ts](https://github.com/Myriad-Dreamin/typst.ts)** handle LaTeX and Typst compilation entirely in the browser.
-
-The **plugin system** allows extensibility through custom viewers, renderers, and backup providers. Core plugins handle PDF rendering, Bibliography cleaning, LaTeX and Typst log visualization, embedded **[Milkdown](https://milkdown.dev/)** markdown editor, **[TikZ](https://tikz.dev)** and **[Draw.io](https://drawio.com)** diagram editors with collaborative support, **[Zotero](https://www.zotero.org/)** and **[OpenAlex](https://www.openalex.org/)** reference search, import, and update panel, file system backups, and repository backups to/from GitHub, GitLab, Gitea, and Codeberg (Forgejo). Theme plugins also provide customizable layouts and visual styles.
-
-<p align="center">
-  <img src="showcase/zotero_bib_panel.png"
-       alt="Bib Editor plugin integrated into the TeXlyre app along with Zotero integration panel">
-</p>
-
-
-## File Synchronization
-
-### Local File System
-
-The File System Access API enables direct synchronization with local folders, supporting cross-device workflows through cloud storage providers like Dropbox or Google Drive. Users can connect TeXlyre projects to existing file system structures, maintaining compatibility with traditional LaTeX and Typst workflows.
-
-### Peer-to-peer Sharing
-
-**[FilePizza](https://github.com/kern/filepizza) integration** facilitates secure file sharing between collaborators over WebRTC. Large files, images, and other non-collaborative text files can be transferred directly between browsers, maintaining privacy and reducing dependency on external services. This protocol, although completely independent of the Yjs WebRTC connection, still uses Yjs to manage file metadata and synchronization state, ensuring that all collaborators have access to the latest versions of shared files. Yjs facilitates real-time collaboration (e.g., live updates to file lists, shared metadata, cursor tracking, real-time document editing) while FilePizza handles the file transfer of non-collaborative files.
-
-## Plugin Development
-
-The plugin architecture supports custom functionality through typed interfaces:
-
-```typescript
-interface ViewerPlugin extends Plugin {
-  type: 'viewer';
-  canHandle: (fileType: string, mimeType?: string) => boolean;
-  renderViewer: React.ComponentType<ViewerProps>;
-}
+```bash
+pnpm install --frozen-lockfile
 ```
 
-Plugins can extend TeXlyre with custom file viewers, LaTeX/Typst log processors, backup providers, and theme variations (including a mobile theme). The plugin registry automatically discovers and loads compatible plugins during application initialization.
+```bash
+node scripts/build-vocaldive.mjs
+```
 
-Once a plugin is developed, it can be registered in the `plugins.config.ts` by simply adding its path (excluding the '/extras' prefix). All plugins must be placed in the 'extras' directory to be recognized by the system. 
+把 `dist/` 放到任何支援 HTTPS 的靜態主機，網址路徑是 `/AzTex/`。GitHub Pages 的網站上限是 1 GB，空間很緊。
 
-Configuration may be overriden by the `texlyre.config.ts` depending on your installation. **ALWAYS** set the plugin path as well in `texlyre.config.ts` for guaranteed persistence of the config (see the [configuration documentation](https://texlyre.org/docs/configuration#configuration-files))
+只做到這一步就能使用範本、上傳、編輯和排版；**GitHub 登入、備份、分享和共編需要下面的後端**。
 
-## Browser Compatibility
+要換路徑或網域，修改 `texlyre.config.ts` 的 `url` 與 `baseUrl`，建置時會更新 `vite.config.ts`、`public/sw.js` 和 manifest。
 
-TeXlyre requires modern browser features for optimal functionality.
+建置指令會改寫幾個受版本控制的檔案（例如 `public/sw.js`），提交前請先檢查差異。
 
-* **Chrome and Edge** provide full feature support, including the File System Access API and WebRTC.
-* **Firefox** supports core collaboration features but has limited file system integration.
-* **Safari** offers partial compatibility with reduced file system access capabilities.
+### 2. 部署後端（GitHub 功能）
 
-The File System API was not thoroughly tested with mobile device browsers; therefore, use the file system backup feature on TeXlyre with caution.
+需要 Cloudflare 帳戶和一個由 Cloudflare 管理的網域。**網頁和 API 必須在同一個註冊網域下**（例如 `www.example.com` 和 `api.example.com`），因為登入 cookie 使用 `SameSite=Lax`；放在 `github.io` 配 `workers.dev` 會無法登入。
 
-WebRTC support is required for real-time collaboration, while the File System Access API enables backup and synchronization features in supported browsers.
+**a. 建立自己的 GitHub App。** 先把 `cloud/scripts/register-github-app.mjs` 裡 `manifest` 的名稱（在 GitHub 上不能重複）和所有網址換成你的，再執行：
 
-## PWA Support
+```bash
+node cloud/scripts/register-github-app.mjs
+```
 
-TeXlyre can be installed as a Progressive Web App (PWA), allowing it to run like a native app on supported devices. After installing the PWA (for example, on Android phones), you can share files directly to TeXlyre to open them, including regular files, ZIP archives, and TeXlyre project ZIP files.
+打開 <http://127.0.0.1:8788/> 依畫面建立。App 要求的權限是儲存庫 `contents: write`、`administration: write`（邀請協作者用）和 `metadata: read`。密鑰會寫進 `cloud/app.secrets.json`，這個檔案已被 `.gitignore` 排除，**請勿提交**。
 
-PWA support on iOS may have platform-specific limitations compared to desktop or Android browsers, including reduced file-sharing capabilities.
+**b. 修改 `cloud/wrangler.jsonc`**：`account_id`、`routes` 的網域、`APP_ORIGIN`、`API_ORIGIN`、`APP_PATH`。
 
----
+**c. 部署 Worker 並上傳密鑰**，在 `cloud/` 資料夾執行：
 
-## Privacy & Data
+```bash
+npm ci
+```
 
-TeXlyre is privacy-focused by design:
+```bash
+npm run check && npm test
+```
 
-- **Local-first**: All your data stays in your browser
-- **Direct connections**: Peer-to-peer collaboration without server intermediaries  
-- **No tracking**: No analytics, cookies, or data collection
+```bash
+npx wrangler login
+```
 
-When you collaborate, IP addresses are temporarily processed through signaling servers to establish direct connections. No project content is transmitted through our servers.
+```bash
+npx wrangler deploy
+```
 
-### Repository Backup Integration
-The optional GitHub, GitLab, Gitea, and Forgejo (Codeberg) integration only activates when you explicitly enable them and provide your own token.
+```bash
+npx wrangler secret bulk app.secrets.json
+```
 
-## Infrastructure & Self-Hosting
+`https://api.example.com/health` 應回報 `"configured": true`。
 
-TeXlyre uses open source signaling servers for WebRTC connections:
+**d. 用你的 API 網址重新建置前端**，回到專案根目錄：
 
-- **[Y-WebRTC Signaling](https://github.com/TeXlyre/y-webrtc-server)**: Based on [y-webrtc](https://github.com/yjs/y-webrtc)
-- **[PeerJS Signaling](https://github.com/TeXlyre/peerjs-server)**: Based on [PeerJS Server](https://github.com/peers/peerjs-server)
-- **[FilePizza Server](https://github.com/TeXlyre/filepizza-server)**: Based on [FilePizza](https://github.com/kern/filepizza) which relies on PeerJS (built-in TURN containers are not deployed on TeXlyre servers)
-- **[TeX Live 2020 Download Server](https://github.com/TeXlyre/texlive-ondemand-server)**: Based on [SwiftLaTeX Texlive On-Demand Server](https://github.com/SwiftLaTeX/Texlive-Ondemand)
-- **[TeX Live 2026 Download Server](https://github.com/TeXlyre/texlyre-busytex-build/tree/main/texlive-server)**: Custom server for providing TeX Live packages
-- **[Git Repository Proxy Server](https://github.com/TeXlyre/repository-proxy-server)**: Custom server for downloading repositories from GitHub, GitLab, and Codeberg
+```bash
+VITE_LAB_API_URL=https://api.example.com node scripts/build-vocaldive.mjs
+```
 
-All servers are hosted locally and made publicly available with [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/).
+**e. 改掉原始碼連結。** 把 `src/components/lab/AboutAztex.tsx` 裡的 GitHub 連結換成你的儲存庫（見下方「授權」）。
 
-You can run your own signaling servers by following the setup instructions in our [infrastructure repository](https://github.com/texlyre/texlyre-infrastructure).
+每位使用者第一次備份時，會在站內被引導安裝你的 GitHub App 到他自己的儲存庫。
 
-## Acknowledgments
+### 3. 引擎主機（可不做）
 
-TeXlyre builds upon several key technologies:
+為了加快下載，引擎檔切塊放在另一個靜態主機，預設是維護者的公開主機。瀏覽器抓不到切塊時會改用你網站上的副本；但建置過程中的 `scripts/fetch-made-engine.mjs` 目前需要從這個主機取回兩類自製檔案（即時預覽引擎與精簡 TeX 資料）。
 
-### Core Technologies
-- **[SwiftLaTeX](https://github.com/SwiftLaTeX/SwiftLaTeX)** - WASM-based LaTeX compilation engine
-- **[BusyTeX](https://github.com/busytex/busytex)** - WASM-based LaTeX compilation engine
-- **[typst.ts](https://github.com/Myriad-Dreamin/typst.ts)** - WASM-based Typst compilation engine
-- **[Yjs](https://github.com/yjs/yjs)** - Conflict-free collaborative editing with CRDTs
-- **[CodeMirror](https://codemirror.net/)** - Extensible code editor
-- **[PDF.js](https://github.com/mozilla/pdf.js)** - PDF rendering in JavaScript
-- **[FilePizza](https://github.com/kern/filepizza)** - Secure peer-to-peer file transfers
+要改用自己的主機：修改 `cloud/engine/host.json` 與 `cloud/engine/wrangler.jsonc`，接著依序執行 `scripts/build-live-engine.mjs`、`scripts/patch-busytex.mjs`、`scripts/publish-engine.mjs --deploy`，再執行一次 `patch-busytex.mjs`，並提交更新後的 `cloud/engine/*.json`。
 
-### Editor Extensions
-- **[codemirror-vim](https://github.com/replit/codemirror-vim)** - Vim keybindings for CodeMirror
-- **[codemirror-helix](https://gitlab.com/_rvidal/codemirror-helix)** - Helix keybindings for CodeMirror
-- **[codemirror-emacs](https://github.com/replit/codemirror-emacs)** - Emacs keybindings for CodeMirror
-- **[codemirror-lang-typst](https://github.com/kxxt/codemirror-lang-typst)** - Typst language support for CodeMirror
-- **[uiw/codemirror-themes-all](https://github.com/uiwjs/react-codemirror/tree/master/themes/all)** - Collection of themes for CodeMirror
-- **[Milkdown](https://github.com/Milkdown/milkdown)** - A markdown editor built on top of [ProseMirror](https://prosemirror.net/) and [remark](https://github.com/remarkjs/remark)
+### 仍依賴的外部服務
 
-### LaTeX Tools
-- **[tex-fmt](https://github.com/WGUNDERWOOD/tex-fmt)** - LaTeX code formatter
-- **[TeXcount](https://app.uio.no/ifi/texcount/)** - Word counter for LaTeX documents
-- **[BibTeX-Tidy](https://github.com/FlamingTempura/bibtex-tidy)** - BibTeX file cleaner and formatter
+| 服務 | 用途 |
+|---|---|
+| `texlive2026.texlyre.org` | 預載資料沒有的 LaTeX 套件 |
+| `ywebrtc.texlyre.org`、`filepizza.texlyre.org` | `texlyre.config.ts` 保留的上游共編與檔案傳送預設值，可改成自己的 |
+| `stun.l.google.com` | 語音通話的連線探測 |
+| 引擎靜態主機 | 見上一節 |
 
-### Typst Tools
-- **[typstyle](https://github.com/typstyle-rs/typstyle)** - Typst code formatter
-- **[typst-wordometer](https://github.com/Jollywatt/typst-wordometer)** - Word counter for Typst documents
+### 部署驗證到什麼程度
 
-### Diagram & Visualization
-- **[Draw.io](https://github.com/jgraph/drawio)** - Diagramming tool for collaborative diagram editing
-- **[TikZ Editor](https://github.com/DominikPeters/tikz-editor)** - WYSIWYG editor for TikZ diagrams in LaTeX with collaborative editing support
-- **[MathLive](https://github.com/arnog/mathlive)** - Math rendering and full editing with built-in symbol and expression keyboard
-- **[Detypify](https://github.com/QuarticCat/detypify)** - Handwritten symbol recognition powered by a client-side ONNX model, used for draw-to-insert symbol search
+第 1 步由本儲存庫的正式部署在乾淨環境中執行。第 2 步是線上版本使用的設定，但**還沒有人照這份說明在另一個網域從頭部署過**；第 3 步的自建主機流程也一樣。遇到問題歡迎開 issue。
 
-### Runtime
-- **[WebPerl](https://github.com/haukex/webperl)** - Perl interpreter compiled to WebAssembly
-- **[wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen)** - Rust/Wasm interoperability
+## 開發與測試
 
-Third-party logo and icon attributions: http://texlyre.org/docs/attributions.
+安裝相依套件後，啟動開發伺服器：
 
-### Generative AI
+```bash
+pnpm run generate:configs && pnpm run generate:plugins
+```
 
-Generative AI has been used for selected development and maintenance tasks, including scoped code changes, adaptation of existing integrations, debugging, refactoring, tests, and project configuration.
+```bash
+pnpm dev
+```
 
-The tools, interaction summaries, and AI-assisted development areas are documented in [`genai/`](genai/README.md).
+正式版的 API 只接受正式網站的來源，所以本機無法用它登入。要試 GitHub 相關流程，先建置，再啟動模擬的 GitHub 與登入服務（資料只在記憶體裡）：
 
+```bash
+node scripts/dev/mock-github.mjs 4190
+```
 
-## Contributing 
-[Get started with TeXlyre](https://texlyre.org/texlyre/) 
-**or** 
-[contribute to the project with bug fixes, new features, plugins, and translations](CONTRIBUTING.md).
+測試：
 
-## License
+```bash
+pnpm exec tsc --noEmit
+```
 
-TeXlyre is licensed under the GNU Affero General Public License v3.0 (AGPL-3.0).
-See [LICENSE](LICENSE) for the complete license text.
+```bash
+pnpm exec jest
+```
 
-## Funding & Sponsorship
+後端測試在 `cloud/` 裡執行 `npm test`。已驗證與尚未驗證的項目見 [docs/VALIDATION.md](docs/VALIDATION.md)，進度見 [docs/PROGRESS.md](docs/PROGRESS.md)。
 
-[TeXlyre is funded by NLnet](https://nlnet.nl/project/Texlyre/) through the NGI0 Commons Fund, which is supported by the European Commission's Next Generation Internet programme.
+## 授權
 
-<p align="center">
-  <a href="https://nlnet.nl/project/Texlyre/">
-    <img src="showcase/sponsors_banner.svg"
-         alt="Funding agencies" width="100%">
-  </a>
-</p>
+[AGPL-3.0-or-later](LICENSE)。Aztex 修改自 TeXlyre，上游的著作權聲明保留在原始碼中。如果你把修改過的版本架在網路上給別人用，必須讓使用者取得你那個版本的原始碼；建置會附上 `dist/source.zip`，也請把站內的 GitHub 連結指到你自己的儲存庫。
 
-Hosting sponsored by [Simafri](https://www.simafri.com/en/managed-vps/) (managed VPS)
-
-<p align="center">
-  <a href="https://www.simafri.com/en/managed-vps/" rel="sponsored">
-    <img src="https://github.com/user-attachments/assets/2e9f483b-995d-4b40-afa4-86c0e7a3bb31"
-         alt="Hosting sponsorship" width="15%">
-  </a>
-</p>
-
----
+範本和字型各有自己的授權，說明在 `templates/` 各資料夾內。物理實驗報告範本是一份實際報告的去識別化版本，引用的圖片版權屬於原作者，**不在本專案的授權範圍內**。

@@ -173,7 +173,6 @@
   "Dismiss": "關閉",
   "Document settings · click to edit": "文件設定 · 點選編輯",
   "Download Mac assistant": "下載 Mac 助手",
-  "Download corresponding source": "下載對應原始碼",
   "Download the extension": "下載擴充",
   "Downloading report files": "下載報告檔案",
   "Downloading report template": "下載報告範本",
@@ -373,7 +372,6 @@
   "Private on your GitHub": "存於你的私人 GitHub",
   "Private report": "私人報告",
   "Private reports": "私人報告",
-  "Project and support": "專案與支援",
   "Project changed while preparing compiler files.": "準備編譯檔案時工作區已切換，請回到原報告後重試。",
   "Proposed combined result": "預計套用的整合結果",
   "Read report files and save Git commits to the repositories you authorize. Creating a report also needs repository creation permission.": "讀取你授權的報告檔案，並將修改提交至 Git 備份。新建報告另需建立儲存庫的權限。",
@@ -1045,5 +1043,6 @@
   "for a complete TeX system on a Mac, used with an editor of your choice.": "適合想在 Mac 上安裝完整 TeX，並自己選編輯器的人。",
   "0.3 s": "0.3 秒",
   "1 s": "1 秒",
-  "Getting LaTeX ready…": "正在準備 LaTeX…"
+  "Getting LaTeX ready…": "正在準備 LaTeX…",
+  "Source on GitHub": "開源GitHub"
 }
