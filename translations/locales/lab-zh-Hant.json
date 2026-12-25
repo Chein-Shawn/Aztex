@@ -166,7 +166,6 @@
   "Delete cached bundle": "刪除套件快取",
   "Diagram": "繪圖",
   "Diagram export did not finish. Retry or download the source diagram.": "圖表匯出未完成。請重試，或下載原始圖檔。",
-  "Diagram source and PNG are saved with the report for later editing. Versions are checked before replacing a diagram.": "圖表原始檔與 PNG 會保存在報告內，之後可重新編輯。多人同改圖表時會先檢查版本。",
   "Direct voice connection failed. Retry or use another calling tool.": "語音直連失敗；可重試或改用其他通話工具。",
   "Discard": "捨棄",
   "Disconnect Aztex from this helper": "中斷 Aztex 與助手的連接",
@@ -1044,5 +1043,7 @@
   "0.3 s": "0.3 秒",
   "1 s": "1 秒",
   "Getting LaTeX ready…": "正在準備 LaTeX…",
-  "Source on GitHub": "開源GitHub"
+  "Source on GitHub": "開源GitHub",
+  "The diagram and a vector PDF of it are saved with the report: it stays sharp at any size and can be edited later.": "圖表和它的向量 PDF 會一起存進報告：放大不會模糊，之後也能再編輯。",
+  "Inserted as a high-resolution image, because this could not be kept as a vector: {{what}}": "這張圖有向量格式無法保留的內容（{{what}}），已改插入高解析度圖片。"
 }

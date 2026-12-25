@@ -11,6 +11,13 @@ export default function VisualTools({viewRef,disabled,projectId}:{viewRef:RefObj
   const [diagram,setDiagram]=useState(false);
   const [visual,setVisual]=useState(()=>localStorage.getItem('aztex-editor-mode')!=='source');
   const insert=(before:string,after='',placeholder=t("Text"))=>{const view=viewRef.current;if(!view||disabled)return;const {from,to}=view.state.selection.main;view.dispatch({...visualInsertion(view.state.doc.toString(),from,to,before,after,placeholder,visual),userEvent:'input'});view.focus();};
+  // A diagram saved again keeps its place; an older PNG of it gives way to the PDF.
+  function placeDiagram(path:string){
+    const view=viewRef.current,stem=path.replace(/\.\w+$/,'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const found=view&&!disabled?[...view.state.doc.toString().matchAll(new RegExp(`\\{${stem}\\.(?:png|pdf)\\}`,'g'))]:[];
+    if(view&&found.length)view.dispatch({changes:found.map(match=>({from:match.index,to:match.index+match[0].length,insert:`{${path}}`})),userEvent:'input'});
+    else insert('\n\\includegraphics[width=0.8\\linewidth]{'+path+'}\n','','');
+  }
   function mode(){const next=!visual;setVisual(next);localStorage.setItem('aztex-editor-mode',next?'visual':'source');const view=viewRef.current;if(view){const preamble=next?visualRanges(view.state.doc.toString()).find(r=>r.kind==='preamble'):undefined;view.dispatch({effects:visualModeEffect.of(next),...(preamble&&view.state.selection.main.head<=preamble.to?{selection:{anchor:Math.min(view.state.doc.length,preamble.to+1)},scrollIntoView:true}:{})});}}
   return <><div className='az-visual-tools' role='toolbar' aria-label={t("LaTeX editing tools")}>
     <button type='button' onClick={mode} aria-pressed={visual}>{visual?t("Visual"):t("Source")} ▾</button>
@@ -28,5 +35,5 @@ export default function VisualTools({viewRef,disabled,projectId}:{viewRef:RefObj
     </div></WorkspaceMenu>
     <button type='button' title={t('Undo')} aria-label={t('Undo')} disabled={disabled} onClick={()=>{const view=viewRef.current;if(view){if(view.state.facet(ySyncFacet))yUndoManagerKeymap[0].run?.(view);else undo(view);}}}>↶</button><button type='button' title={t('Redo')} aria-label={t('Redo')} disabled={disabled} onClick={()=>{const view=viewRef.current;if(view){if(view.state.facet(ySyncFacet))yUndoManagerKeymap[1].run?.(view);else redo(view);}}}>↷</button>
 <span>{t("Partial preview · Full layout in PDF")}</span>
-  </div>{diagram&&<DiagramEditor projectId={projectId} onClose={()=>setDiagram(false)} onInsert={path=>insert('\n\\includegraphics[width=0.8\\linewidth]{'+path+'}\n','','')}/>}</>;
+  </div>{diagram&&<DiagramEditor projectId={projectId} onClose={()=>setDiagram(false)} onInsert={placeDiagram}/>}</>;
 }

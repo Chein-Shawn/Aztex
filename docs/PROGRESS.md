@@ -1,5 +1,13 @@
 # 最新進度
 
+## 2026-12-25：draw.io 圖表改用向量 PDF 插入
+
+- 「插入 → 圖表」現在存 `.drawio` 加向量 `.pdf`，不再是 PNG。轉換在瀏覽器完成（`src/utils/vectorFigure/`）：讀 draw.io 匯出的 SVG，文字用範本附的 Noto Sans TC 轉成外框。
+- 舊圖：打開既有圖表再存一次，內文的 `.png` 引用會換成 `.pdf`，重複儲存不會多插一次。
+- 轉不了向量的內容（字型沒有的字元如 emoji、公式、重複使用的符號、圖樣填色、遮罩）會改插 4 倍解析度 PNG，並說明原因，不會默默漏掉。
+- 中文字形固定為 Noto Sans TC，和 draw.io 畫面上的字型略有不同；粗體與斜體由同一字重合成。
+- 驗證：Chrome 實際用內建 draw.io 繪圖、儲存、pdfLaTeX 編譯；用 macOS 的 PDF 算圖比對瀏覽器原圖。未在 Safari、Firefox 測試，未測 XeLaTeX 插入。
+
 ## 2026-12-25：文字游標顏色
 
 - 深色與高對比主題看不到文字游標：編輯器原本沒有指定顏色。每個主題現在各有一個游標色（`themes.css` 的 `--az-caret`），`themes.test.ts` 檢查它在各種底色上的對比至少 3:1。
