@@ -1,5 +1,7 @@
 // GitHub access tokens live only in the direct API client's memory, never browser storage.
-export const LAB_API=(import.meta.env?.VITE_LAB_API_URL||'https://lab-api.vocaldive.com').replace(/\/$/,'');
+// 'none' builds the single-machine edition: no GitHub features and no back end to call.
+const api=import.meta.env?.VITE_LAB_API_URL;
+export const LAB_API=api==='none'?'':(api||'https://lab-api.vocaldive.com').replace(/\/$/,'');
 export const cloudRuntime:{user:null|{id:string;login:string;appSlug:string};projects:Set<string>}={user:null,projects:new Set()};
 export const cloudProject=(docUrl:string)=>cloudRuntime.projects.has(docUrl.replace(/^yjs:/,''));
 export const cloudWebsocket=()=>LAB_API.replace(/^http/,'ws');

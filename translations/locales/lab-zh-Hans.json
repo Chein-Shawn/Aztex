@@ -396,6 +396,7 @@
   "File removed": "文件已删除",
   "FilePizza": "FilePizza",
   "Files remain on your disk; collaboration, Git and AI come from your chosen editor.": "文件在本机磁碟；协同编辑、Git、AI 由搭配的编辑器提供。",
+  "Files stay on this device.": "文件只保存在此设备。",
   "Files stay on this device. Connect GitHub when you want backup or collaboration.": "文件先保存在此设备，需要备份或协同编辑时再连接 GitHub。",
   "Fill in the missing field if you know it. The PDF is still complete.": "知道的话可以补上。PDF 内容仍然完整。",
   "Finish signing in and allow Aztex in the new window. Your report stays open.": "请在新窗口登录并授权，报告会留在此页。",

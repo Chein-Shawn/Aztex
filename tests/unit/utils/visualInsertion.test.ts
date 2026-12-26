@@ -10,3 +10,9 @@ test('source-mode selections remain exact and unknown preamble macros are preser
   const input='\\custom{abc}\n'+source,start=input.indexOf('Body');const change=visualInsertion(input,start,start+4,'\\textbf{','}','text',false);
   const result=EditorState.create({doc:input}).update(change).state.doc.toString();expect(result).toBe(input.replace('Body','\\textbf{Body}'));
 });
+test('a commented-out package or body start does not count',()=>{
+  const input='\\documentclass{article}\n% \\usepackage{graphicx}\n% \\begin{document}\n\\newcommand{\\half}{50\\%}\n\\begin{document}\nBody\n\\end{document}';
+  const at=input.indexOf('Body');
+  const text=EditorState.create({doc:input}).update(visualInsertion(input,at,at,'\\includegraphics{','}\n','figure.png',true)).state.doc.toString();
+  expect(text).toContain('50\\%}\n\\usepackage{graphicx}\n\\begin{document}\n\\includegraphics{figure.png}');
+});

@@ -1,0 +1,11 @@
+# Plain HTTP for use on the same computer. Other computers need HTTPS.
+{
+	admin off
+	auto_https off
+}
+:80 {
+	root * /srv
+	redir / /AzTex/
+	redir /AzTex /AzTex/
+	file_server
+}

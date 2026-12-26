@@ -68,6 +68,9 @@ const START='/* aztex-engine-mirror:start */',END='/* aztex-engine-mirror:end */
 let worker=await fs.readFile(workerPath,'utf8');
 if(worker.startsWith(START))worker=worker.slice(worker.indexOf(END)+END.length);
 const manifest=JSON.parse(await fs.readFile('cloud/engine/manifest.json','utf8'));
+// A self-hosted build serves everything itself: the engine whole, and the package
+// bundles from the site's own engine/ folder (seen from the worker's folder).
+if(process.env.VITE_AZTEX_SELF_HOSTED==='1'){manifest.base='../../engine';manifest.files={};}
 // Pieces from another engine version would make the first compile fail oddly.
 // Files made by our own scripts may be missing here; then they are not offered.
 const MADE=new Set(['busytex-live.wasm','texlive-core.js','texlive-core.data']);

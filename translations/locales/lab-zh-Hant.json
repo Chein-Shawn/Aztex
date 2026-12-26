@@ -193,6 +193,7 @@
   "File exceeds the 25 MiB report limit.": "單一檔案超過 25 MiB 上限。",
   "File removed": "檔案已刪除",
   "Files remain on your disk; collaboration, Git and AI come from your chosen editor.": "檔案在本機磁碟；共編、Git、AI 由搭配的編輯器提供。",
+  "Files stay on this device.": "檔案只保存在此裝置。",
   "Files stay on this device. Connect GitHub when you want backup or collaboration.": "檔案先保存在此裝置，需要備份或共編時再連接 GitHub。",
   "First GitHub backup": "首次 GitHub 備份",
   "First GitHub backup pending": "等待首次 GitHub 備份",

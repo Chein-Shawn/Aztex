@@ -1,0 +1,26 @@
+# Aztex, single-machine edition: editor and LaTeX in the browser, no GitHub features.
+#   docker build -f docker/Dockerfile.web -t aztex .
+#   docker run -d --name aztex -p 127.0.0.1:8080:80 aztex
+#   open http://localhost:8080/AzTex/
+
+# Stage 1 builds the site. Nothing from this stage ships except dist/.
+FROM node:24-bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+WORKDIR /src
+RUN corepack enable
+# Dependencies first: this layer is reused until the lock file changes.
+COPY package.json pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+# About 1 GB from GitHub releases. Its own layer, so that changing the app
+# does not download it all again.
+COPY scripts/download-core-assets.cjs scripts/
+RUN node scripts/download-core-assets.cjs
+COPY . .
+# Serve every file from this image, and call no back end.
+ENV VITE_AZTEX_SELF_HOSTED=1 VITE_LAB_API_URL=none
+RUN node scripts/build-vocaldive.mjs
+
+# Stage 2 is what people run: a small web server and the built files.
+FROM caddy:2-alpine
+COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /src/dist /srv/AzTex

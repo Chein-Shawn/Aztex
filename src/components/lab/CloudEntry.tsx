@@ -61,7 +61,7 @@ export default function CloudEntry() {
       const cachedLocal=location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1];
       if(cachedLocal&&isLocalWorkspace(cachedLocal)&&!join){await authService.cacheLocalIdentity();setState('ready');return;}
       try {
-        const health=await cloudJSON('/health').catch(()=>({configured:false,mode:'peer'}));setConfigured(health.configured);
+        const health=LAB_API?await cloudJSON('/health').catch(()=>({configured:false,mode:'peer'})):{configured:false,mode:'peer'};setConfigured(health.configured);
         if(localFlow.current)return;
         if(!health.configured){await authService.cacheLocalIdentity();if(location.hash.match(/^#yjs:([0-9a-f-]{36})/)?.[1]&&isLocalWorkspace(location.hash.slice(5).split('&')[0]))setState('ready');else setState('login');return;}
         if(health.mode!=='peer')throw new Error('This deployment does not support browser-owned report storage.');

@@ -26,7 +26,7 @@ export async function waitForLocalStorage<T>(task:Promise<T>,timeoutMs=30000):Pr
 
 // Large templates come from the faster host first; the site's own copy is the fallback.
 export async function fetchTemplate(template:string,onProgress?:ReportProgressListener):Promise<Uint8Array>{
-  const expected=(published as Record<string,string>)[template];
+  const expected=import.meta.env?.VITE_AZTEX_SELF_HOSTED==='1'?undefined:(published as Record<string,string>)[template];
   if(expected)try{
     const bytes=await downloadTemplate(`${engine.base}/tpl/${expected}.zip`,onProgress,20000);
     const hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes as Uint8Array<ArrayBuffer>))].map(value=>value.toString(16).padStart(2,'0')).join('');

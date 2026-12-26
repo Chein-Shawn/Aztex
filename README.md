@@ -70,6 +70,22 @@ flowchart LR
 
 ## 部署
 
+### 最簡單：用 Docker 在自己的電腦上跑
+
+只需要 Docker。可以用範本、上傳、編輯、排版和繪圖；沒有 GitHub 登入、備份、分享和共編。
+
+```bash
+docker build -f docker/Dockerfile.web -t aztex .
+```
+
+```bash
+docker run -d --name aztex -p 127.0.0.1:8080:80 aztex
+```
+
+打開 <http://localhost:8080/AzTex/>。第一次建置要下載約 1 GB。細節、實測和限制見 [docs/DOCKER.md](docs/DOCKER.md)。
+
+以下是不用 Docker、並包含 GitHub 功能的部署方式。
+
 需要 Node 24.13.1 以上（內含 Corepack，使用 pnpm 10.20.0）。建置時會從 GitHub Releases 下載約 1 GB 的引擎與字型素材，`dist/` 約 900 MB。
 
 ### 1. 建置前端

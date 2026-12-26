@@ -16,9 +16,13 @@ run(['--import','tsx','scripts/generate-plugins-index.js']);
 run(['scripts/package-template.mjs']);
 run(['scripts/setup-assets.cjs']);
 run(['scripts/fetch-made-engine.mjs']);
+const selfHosted=process.env.VITE_AZTEX_SELF_HOSTED==='1';
+// Make the package bundles here, so that a self-hosted site depends on no engine host.
+if(selfHosted){run(['scripts/pack-packages.mjs']);run(['scripts/pack-core.mjs','--publish']);}
 run(['scripts/patch-busytex.mjs']);
 run(['node_modules/typescript/bin/tsc','--noEmit']);
 run(['node_modules/vite/bin/vite.js','build']);
+if(selfHosted)await fs.cp(path.join(root,'cloud/engine/public/pkg'),path.join(root,'dist','engine','pkg'),{recursive:true});
 // These standalone graphical editors are not enabled in the Lab plugin config.
 // Keep all TeX engines/packages, including TikZ support inside LaTeX itself.
 for (const name of ['tikz-editor']) {

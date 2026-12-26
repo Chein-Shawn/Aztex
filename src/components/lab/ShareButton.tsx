@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {useTranslation} from 'react-i18next';
 import Modal from '../common/Modal';
 import {ShareIcon} from '../common/Icons';
-import {cloudJSON} from './cloudRuntime';
+import {cloudJSON,LAB_API} from './cloudRuntime';
 import {connectDraft} from './connectDraft';
 import {peerReport} from './peerRepository';
 import ShareReport from './ShareReport';
@@ -13,6 +13,8 @@ export default function ShareButton({id,local}:{id:string;local:boolean}) {
   const {t}=useTranslation(),[open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
   const report=local?undefined:peerReport(id);
   async function connect(){setBusy(true);setError('');try{await connectDraft(id);}catch(e){setError((e as Error).message);setBusy(false);}}
+  // Sharing needs GitHub, which the single-machine edition does not have.
+  if(!LAB_API)return null;
   return <>
     <button type='button' className='button az-share-trigger' title={t('Share this report')} aria-label={t('Share this report')} onClick={()=>setOpen(true)}><ShareIcon/><span>{t('Share')}</span></button>
     {open&&report&&<ShareReport repo={report.repo.full_name} title={report.title} owner={report.repo.permissions?.admin!==false} prepare={async()=>{if(report.status().pending)await cloudJSON(`/projects/${id}/backup`,{});await report.backupPreview();}} onClose={()=>setOpen(false)}/>}

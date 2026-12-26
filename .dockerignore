@@ -1,0 +1,38 @@
+# Kept out of "docker build". Unlike git, Docker copies everything not listed here,
+# so secrets must be listed. Never drop the first block.
+**/*.secrets.json
+**/.env
+**/.env.*
+**/*.local
+
+**/node_modules
+**/*.log
+**/.DS_Store
+coverage
+dist
+
+# Downloaded or generated while building. Tracked folders, such as
+# public/core/swiftlatex, must stay in.
+public/core/busytex
+public/core/detypify
+public/core/drawio-embed
+public/core/oniguruma
+public/core/perl
+public/core/tikz-editor
+public/core/texfmt
+public/core/typst-ts-renderer
+public/core/typst-ts-web-compiler
+public/core/webperl
+public/assets/cmaps
+public/assets/grammars
+public/assets/fonts
+public/assets/math-fonts
+public/templates
+public/__qa
+src/__qa
+cloud/.test-build
+src/plugins/*
+!src/plugins/PluginInterface.ts
+!src/plugins/PluginRegistry.ts
+public/userdata*.json
+cloud/engine/public

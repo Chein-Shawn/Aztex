@@ -6,6 +6,7 @@ import HomeDesk,{ReportCards} from './HomeDesk';
 import GitHubPermissionHelp from './GitHubPermissionHelp';
 import {localWorkspaces} from './localWorkspaceIndex';
 import {useReportPages} from './homePages';
+import {LAB_API} from './cloudRuntime';
 
 /** The home page before signing in: sign in, go on with a draft, or start a report. */
 export default function VisitorHome({signIn,error,children,onPrepared,onOpenDraft}:{/** Address of the GitHub sign-in, when it is available. */signIn?:string;error?:string;children?:ReactNode;onPrepared:()=>void|Promise<void>;onOpenDraft:(id:string)=>void}) {
@@ -19,7 +20,7 @@ export default function VisitorHome({signIn,error,children,onPrepared,onOpenDraf
         {drafts.length?<ReportCards items={items} busy={false} moving={ready} onOpen={index=>onOpenDraft(drafts[index].id)}/>:<StartReport look='desk' moving onPrepared={onPrepared}/>}
       </HomeDesk>
       {drafts.length>0&&<div className='az-home-section'><h2>{t('Start a new report')}</h2><StartReport onPrepared={onPrepared}/></div>}
-      <p className='az-home-note'>{t('Files stay on this device. Connect GitHub when you want backup or collaboration.')}</p>
+      <p className='az-home-note'>{t(LAB_API?'Files stay on this device. Connect GitHub when you want backup or collaboration.':'Files stay on this device.')}</p>
     </main>
   </WorkspaceChrome>;
 }
