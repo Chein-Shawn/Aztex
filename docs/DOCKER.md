@@ -4,7 +4,17 @@
 
 ## 單機版怎麼用
 
-在原始碼資料夾執行：
+請用 `git clone` 下載。GitHub 網頁上的「Download ZIP」沒有 Git 資料，建置會在最後一步（打包對應原始碼）失敗。
+
+```bash
+git clone https://github.com/Chein-Shawn/Aztex.git
+```
+
+```bash
+cd Aztex
+```
+
+接著在這個資料夾執行：
 
 ```bash
 docker build -f docker/Dockerfile.web -t aztex .
