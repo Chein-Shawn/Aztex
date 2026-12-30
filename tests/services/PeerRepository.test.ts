@@ -6,10 +6,15 @@ import {cloudRuntime,CloudError} from '../../src/components/lab/cloudRuntime';
 import * as runtimeModule from '../../src/components/lab/cloudRuntime';
 import type {FileNode} from '../../src/types/files';
 import {OpeningCancelled} from '../../src/components/lab/reportProgress';
+import {readLastPdf,sourceFingerprint} from '../../src/services/LastPdfService';
+import {savePreview} from '../../src/components/lab/previewBackup';
+
+jest.mock('../../src/services/LastPdfService',()=>({...jest.requireActual('../../src/services/LastPdfService'),readLastPdf:jest.fn()}));
+jest.mock('../../src/components/lab/previewBackup',()=>({...jest.requireActual('../../src/components/lab/previewBackup'),savePreview:jest.fn()}));
 
 const mockFiles=new Map<string,FileNode>();
 const mockDocs=new Map<string,Y.Doc>();
-jest.mock('../../src/services/FileStoreService',()=>({fileStoreService:{initialize:jest.fn(),getAllFiles:async()=>[...mockFiles.values()],replaceUnlinkedTexts:async(_id:string,edits:any[])=>{for(const e of edits){const file=mockFiles.get(e.path);if(!file||file.content!==e.base)throw new Error("changed");}for(const e of edits)mockFiles.set(e.path,{...mockFiles.get(e.path)!,content:e.content});},getFileByPath:async(p:string)=>mockFiles.get(p),createDirectoryPath:jest.fn(),storeFile:async(f:FileNode)=>{mockFiles.set(f.path,f);},deleteFile:async(id:string)=>{for(const f of mockFiles.values())if(f.id===id)f.isDeleted=true;}},fileStorageEventEmitter:{onChange:()=>()=>{}}}));
+jest.mock('../../src/services/FileStoreService',()=>({fileStoreService:{getCurrentProjectId:()=>id,initialize:jest.fn(),getAllFiles:async()=>[...mockFiles.values()],replaceUnlinkedTexts:async(_id:string,edits:any[])=>{for(const e of edits){const file=mockFiles.get(e.path);if(!file||file.content!==e.base)throw new Error("changed");}for(const e of edits)mockFiles.set(e.path,{...mockFiles.get(e.path)!,content:e.content});},getFileByPath:async(p:string)=>mockFiles.get(p),createDirectoryPath:jest.fn(),storeFile:async(f:FileNode)=>{mockFiles.set(f.path,f);},deleteFile:async(id:string)=>{for(const f of mockFiles.values())if(f.id===id)f.isDeleted=true;}},fileStorageEventEmitter:{onChange:()=>()=>{}}}));
 // The device's own copies of Git objects, kept in memory so each test starts empty.
 const mockKept={blobs:new Map<string,Uint8Array>(),trees:new Map<string,any>()};
 jest.mock('../../src/components/lab/blobStore',()=>({readBlob:async(sha:string)=>mockKept.blobs.get(sha),keepBlob:async(sha:string,bytes:Uint8Array)=>{mockKept.blobs.set(sha,bytes);},readTree:async(sha:string)=>mockKept.trees.get(sha),keepTree:async(sha:string,id:string,tree:any)=>{mockKept.trees.set(sha,{id,tree:{...tree}});},trimBlobs:async()=>{}}));
@@ -46,6 +51,8 @@ async function fakeGithub(path:string,body?:any,method=body===undefined?'GET':'P
 }
 beforeEach(async()=>{
   jest.clearAllMocks();
+  (readLastPdf as jest.Mock).mockResolvedValue(null);
+  (savePreview as jest.Mock).mockResolvedValue(true);
   Object.defineProperty(globalThis,'crypto',{value:webcrypto,configurable:true});
   counter=0;blobs=new Map();trees=new Map();commits=new Map();mockFiles.clear();mockDocs.clear();mockKept.blobs.clear();mockKept.trees.clear();localStorage.clear();
   // This environment cannot read back the binary updates of an earlier test.
@@ -253,4 +260,28 @@ test('unopened plain text merges disjoint local and GitHub changes without linki
   mockFiles.get('/notes.tex')!.content='local first\nmiddle\nlast';
   branch=commit({...trees.get(commits.get(branch)!.tree)!,['notes.tex']:blob(encode('first\nmiddle\nremote last'))});
   const status=await report.backup();expect(status.conflict).toBeNull();expect(mockFiles.get('/notes.tex')!.content).toBe('local first\nmiddle\nremote last');expect(await report.text('notes.tex')).toBe('local first\nmiddle\nremote last');expect(mockFiles.get('/notes.tex')!.documentId).toBeUndefined();
+});
+
+async function matchingPdf(){
+  const nodes=await Promise.all([...mockFiles.values()].filter(file=>!file.isDeleted).map(async file=>({...file,content:file.documentId?await peerReport(id).text(file.path.replace(/^\//,'')):file.content})));
+  return {main:'/main.tex',pdf:'/main.pdf',bytes:3,fingerprint:await sourceFingerprint('/main.tex',nodes),engine:'busytex-xetex',automatic:true,day:new Date().toDateString(),content:new Uint8Array([1,2,3])};
+}
+test('share preparation binds the checked PDF to the backed-up source commit',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();
+  const pdf=await matchingPdf();(readLastPdf as jest.Mock).mockResolvedValue(pdf);
+  expect(await report.prepareShare()).toBe(branch);
+  expect(savePreview).toHaveBeenCalledWith('/repos/student/report',branch,expect.any(Function),pdf);
+});
+test('share preparation rejects a PDF containing a deleted passage',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();
+  const pdf=await matchingPdf();(readLastPdf as jest.Mock).mockResolvedValue(pdf);
+  mockDocs.get(`yjs_${docId}`)!.getText('codemirror').delete(0,5);
+  await expect(report.prepareShare()).rejects.toThrow('Compile the latest version');
+  expect(savePreview).not.toHaveBeenCalled();
+});
+test('an edit during PDF upload prevents sharing an unchecked report version',async()=>{
+  await openPeerProject(repo.full_name);const report=peerReport(id);await report.backup();
+  (readLastPdf as jest.Mock).mockResolvedValue(await matchingPdf());
+  (savePreview as jest.Mock).mockImplementationOnce(async()=>{mockDocs.get(`yjs_${docId}`)!.getText('codemirror').insert(0,'changed ');return false;});
+  await expect(report.prepareShare()).rejects.toThrow('changed while preparing');
 });

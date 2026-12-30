@@ -1301,5 +1301,12 @@
   "⚠️": "⚠️",
   "💡": "💡",
   "📄": "📄",
-  "🔄": "🔄"
+  "🔄": "🔄",
+  "A view link keeps this version of the report and its matching PDF. Create a new link to share later changes. Links expire after 1 day; you can turn them off sooner. People who joined with an edit link keep their access.": "只读链接保留这次的报告与对应 PDF；后续修改请建立新链接。链接 1 天后到期，也可提早停用。已通过编辑链接加入的人仍保有权限。",
+  "Archive contains too many entries.": "压缩文件的文件数量超过限制。",
+  "Archive exceeds its expanded file or total size limit.": "解压后的单个文件或总大小超过限制。",
+  "Back up the latest changes before sharing.": "请先备份最新修改，再建立分享链接。",
+  "Compile the latest version before sharing its PDF.": "请先编译最新版本，再分享 PDF。",
+  "The PDF backup reference is already used by other data.": "PDF 备份位置已有其他数据，已停止写入以保护原有内容。",
+  "The report changed while preparing the share link. Retry.": "建立链接期间报告有新修改，请重试。"
 }

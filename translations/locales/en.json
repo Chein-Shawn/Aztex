@@ -3223,5 +3223,12 @@
   "The AI service returned no suggested changes. Try again.": "The AI service returned no suggested changes. Try again.",
   "Browser AI needs a shorter excerpt. Select the part near the error.": "Browser AI needs a shorter excerpt. Select the part near the error.",
   "This report is too long for browser AI. Use free cloud AI or a local tool.": "This report is too long for browser AI. Use free cloud AI or a local tool.",
-  "What you need to do yourself": "Additional notes"
+  "What you need to do yourself": "Additional notes",
+  "A view link keeps this version of the report and its matching PDF. Create a new link to share later changes. Links expire after 1 day; you can turn them off sooner. People who joined with an edit link keep their access.": "A view link keeps this version of the report and its matching PDF. Create a new link to share later changes. Links expire after 1 day; you can turn them off sooner. People who joined with an edit link keep their access.",
+  "Archive contains too many entries.": "Archive contains too many entries.",
+  "Archive exceeds its expanded file or total size limit.": "Archive exceeds its expanded file or total size limit.",
+  "Back up the latest changes before sharing.": "Back up the latest changes before sharing.",
+  "Compile the latest version before sharing its PDF.": "Compile the latest version before sharing its PDF.",
+  "The PDF backup reference is already used by other data.": "The PDF backup reference is already used by other data.",
+  "The report changed while preparing the share link. Retry.": "The report changed while preparing the share link. Retry."
 }

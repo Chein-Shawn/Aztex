@@ -1046,5 +1046,12 @@
   "Getting LaTeX ready…": "正在準備 LaTeX…",
   "Source on GitHub": "開源GitHub",
   "The diagram and a vector PDF of it are saved with the report: it stays sharp at any size and can be edited later.": "圖表和它的向量 PDF 會一起存進報告：放大不會模糊，之後也能再編輯。",
-  "Inserted as a high-resolution image, because this could not be kept as a vector: {{what}}": "這張圖有向量格式無法保留的內容（{{what}}），已改插入高解析度圖片。"
+  "Inserted as a high-resolution image, because this could not be kept as a vector: {{what}}": "這張圖有向量格式無法保留的內容（{{what}}），已改插入高解析度圖片。",
+  "A view link keeps this version of the report and its matching PDF. Create a new link to share later changes. Links expire after 1 day; you can turn them off sooner. People who joined with an edit link keep their access.": "唯讀連結保留這次的報告與對應 PDF；後續修改請建立新連結。連結 1 天後到期，也可提早停用。已透過編輯連結加入的人仍保有權限。",
+  "Archive contains too many entries.": "壓縮檔的檔案數量超過限制。",
+  "Archive exceeds its expanded file or total size limit.": "解壓後的單一檔案或總大小超過限制。",
+  "Back up the latest changes before sharing.": "請先備份最新修改，再建立分享連結。",
+  "Compile the latest version before sharing its PDF.": "請先編譯最新版本，再分享 PDF。",
+  "The PDF backup reference is already used by other data.": "PDF 備份位置已有其他資料，已停止寫入以保護原有內容。",
+  "The report changed while preparing the share link. Retry.": "建立連結期間報告有新修改，請重試。"
 }

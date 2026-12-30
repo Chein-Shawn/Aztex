@@ -8,6 +8,14 @@ The existing VocalDive homepage and native app remain unchanged. A Pages workflo
 
 **Current documentation checkpoint (2026-12-23):** the last verified live release is editor `b540262`, site `6df0441` from 2026-12-21. The 2026-12-23 work aligns documentation only; no new deployment or browser test is claimed. Anonymous editing comes before GitHub sign-in; GitHub is connected for private backup and collaboration. Actual Chrome on-device and user-approved OpenRouter free-model repairs passed reviewed apply through successful browser PDF compilation on synthetic LaTeX. Gemini/Groq free options were researched and origin-preflighted, but have no shipped direct connection or real inference validation. See the dated sections below for historical checkpoints and [AI validation details](https://github.com/Chein-Shawn/Aztex/blob/main/docs/AI_CONNECTIONS_2026-12-21.md).
 
+## 2026-12-30 security boundary update
+
+View links now reference a dedicated immutable Git snapshot with an allowlist from the checked report manifest. Cloudflare checks the signed commit against its revocable share ref, reads only regular blobs from that snapshot, and streams them to readers. A later branch update cannot broaden an existing link. Legacy view tokens are rejected; owners must create new links. Edit invitations continue to use GitHub membership.
+
+Before sharing, the browser saves source and compares its latest PDF fingerprint against live source, attachments and the compilation date. A stale PDF or concurrent edit stops preparation. Matching PDFs use `refs/aztex/preview-v2`, with parented commits and non-forced updates; existing `heads/aztex-preview` is untouched. PDF history and share snapshots consume the report owner's GitHub storage, not an Aztex database. Existing legacy previews are not restored until a new compilation saves a checked PDF.
+
+ZIP metadata and files share a bounded decompression budget in the browser. Public source packaging reads committed Git objects rather than local working-copy files. C4 review: existing containers remain, but the view-share read boundary is now the pinned snapshot. Localization review: English and Aztex Traditional/Simplified Chinese share notices and ZIP errors updated; no native app or website locale changes.
+
 ## C4 review
 
 - People: report initiator and collaborators, each using GitHub sign-in and private-repository write permission.

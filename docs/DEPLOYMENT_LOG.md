@@ -10,6 +10,14 @@
 4. 確認 <https://www.vocaldive.com/AzTex/version.json> 的 `sourceCommit`。
 5. 詳細紀錄寫在這份文件。
 
+## 2026-12-30 — Five security findings
+
+- View links now pin an allowlisted report snapshot, reject symbolic links and legacy view tokens, and never expose files added afterward. Sharing stops on backup failure, stale PDF or concurrent source edits.
+- Preview backups use the separate `refs/aztex/preview-v2` namespace with parented, non-forced Git updates. Existing branches are untouched. This retains more PDF history in users' GitHub storage.
+- Source ZIP uses committed Git objects only, excluding symlinks and untracked/working-copy data. Both report ZIP metadata and explorer ZIP extraction enforce entry, path and actual expanded-size limits.
+- C4 review: view reads use the fixed snapshot; existing Cloudflare/GitHub/browser resource ownership is unchanged. Localization review: matching English and Aztex Traditional/Simplified Chinese notices. No website or native-app strings changed.
+- Verification before release: 1,861 frontend tests passed (16 upstream skips), 29 Worker tests passed, frontend/Worker type checks passed, source-archive privacy test passed. CI now includes the new sharing, ZIP and packaging regressions. Synthetic fixtures only; no private user report accessed. Production deployment is pending.
+
 ## 2026-12-27 — Aztex single-machine Docker edition
 
 - Released `a78d76b`. The editor can now be built as one container that serves the editor, TeX engine and packages for use on a person's own computer, without GitHub sign-in, backup or sharing; the hosted build is unchanged apart from the fix below. A commented-out `\begin{document}` or `graphicx` line no longer misleads figure insertion.

@@ -17,6 +17,7 @@ import {OpeningCancelled,ReportSetupError,waitForLocalStorage,type ReportProgres
 import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
 import {threeWayMerge,computeReplacementChange} from '../../utils/textDiffUtils';
 import {restorePreview,savePreview} from './previewBackup';
+import {readLastPdf,sourceFingerprint} from '../../services/LastPdfService';
 import {isReportPath,isStateName,projectId,remoteChanges,assertReviewFresh,type Tree} from './gitProtocol';
 
 interface Repo{id:number;full_name:string;name?:string;description?:string|null;default_branch:string;private:boolean;permissions?:{push?:boolean;admin?:boolean};}
@@ -352,10 +353,31 @@ export class PeerReport{
   }
   private previewTask?:Promise<unknown>;
   get title(){return (this.metadata.getMap<any>('data').get('projectMetadata')?.name as string)||reportTitle(this.repo);}
-  backupPreview():Promise<unknown>{
+  backupPreview(strict=false):Promise<unknown>{
     if(this.previewTask)return this.previewTask;
     if(this.closed||fileStoreService.getCurrentProjectId()!==this.id)return Promise.resolve();
-    return this.previewTask=savePreview(this.base).catch(error=>console.warn('The PDF was not backed up.',error)).finally(()=>{this.previewTask=undefined;});
+    const task=(async()=>{
+      const head=this.head,generation=this.generation;
+      if(!head||!this.manifest||this.pending||this.conflict)return false;
+      const last=await readLastPdf();if(!last)return false;
+      const stored=await fileStoreService.getAllFiles(false,false,true);
+      const nodes=await Promise.all(stored.filter(file=>!file.isDeleted).map(async file=>({...file,content:file.documentId?await this.text(file.path.replace(/^\//,'')):file.content})));
+      if(last.fingerprint!==await sourceFingerprint(last.main,nodes)||last.day!==new Date().toDateString()){
+        if(strict)throw new Error('Compile the latest version before sharing its PDF.');
+        return false;
+      }
+      return savePreview(this.base,head,()=>!this.closed&&this.head===head&&this.generation===generation&&fileStoreService.getCurrentProjectId()===this.id,last);
+    })();
+    this.previewTask=task.finally(()=>{this.previewTask=undefined;});
+    return this.previewTask;
+  }
+  async prepareShare():Promise<string>{
+    if(this.previewTask)await this.previewTask;
+    await this.backup();await this.refreshPending();
+    if(this.pending||this.conflict||!this.head)throw new Error('Back up the latest changes before sharing.');
+    await this.backupPreview(true);await this.refreshPending();
+    if(this.pending||this.conflict||this.closed)throw new Error('The report changed while preparing the share link. Retry.');
+    return this.head!;
   }
   private async backupWithRetry(initial:boolean,message:string):Promise<CloudStatus>{
     for(let attempt=0;attempt<3;attempt++){
@@ -509,7 +531,7 @@ export function startPeerSession(id:string){
   const unsubscribe=fileStorageEventEmitter.onChange(()=>{if(!report.syncing){report.pending=true;report.emit();changed();}});
   const receive=()=>{document.dispatchEvent(new CustomEvent('aztex-source-changed',{detail:{projectId:id}}));void report.downloadFiles().then(()=>report.refreshPending()).catch(e=>report.fail(e));};
   report.files.observe(receive);
-  const tick=setInterval(()=>{void (async()=>{await scan();if(report.pending&&report.leader&&!report.conflict&&!report.saving&&Date.now()-lastBackup>60000){lastBackup=Date.now();try{await report.backup();}catch{}}if(!report.pending&&!report.saving&&report.leader&&Date.now()-lastPreview>60000){lastPreview=Date.now();void report.backupPreview();}})()},5000);
+  const tick=setInterval(()=>{void (async()=>{await scan();if(report.pending&&report.leader&&!report.conflict&&!report.saving&&Date.now()-lastBackup>60000){lastBackup=Date.now();try{await report.backup();}catch{}}if(!report.pending&&!report.saving&&report.leader&&Date.now()-lastPreview>60000){lastPreview=Date.now();void report.backupPreview().catch(error=>console.warn('The PDF was not backed up.',error));}})()},5000);
   const unload=(event:BeforeUnloadEvent)=>{if(report.pending||report.saving){event.preventDefault();event.returnValue='';}};
   window.addEventListener('beforeunload',unload);
   void scan();report.emit();

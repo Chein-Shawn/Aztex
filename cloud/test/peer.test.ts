@@ -7,7 +7,12 @@ import {Miniflare,convertV4MiniflareOptions} from 'miniflare';
 
 test('thin service authenticates peers and forwards notifications without a report/user database',async t=>{
   const secret=randomBytes(32),repo={id:42,full_name:'student/report',private:true,default_branch:'main',permissions:{push:true}};
-  let canWrite=true,isAdmin=true,marks=new Set<string>(),grantsAdmin=true;const asked:{path:string;auth:string|null;body:any}[]=[];
+  let canWrite=true,isAdmin=true,marks=new Map<string,string>(),grantsAdmin=true;const asked:{path:string;auth:string|null;body:any}[]=[];
+  const head='c'.repeat(40),snapshots=new Map<string,any[]>(),trees=new Map<string,any[]>();
+  let previewSourceCommit=head;
+  const entry=(path:string,sha:string,size=9)=>({type:'blob',mode:'100644',path,sha,size});
+  const files=[entry('main.tex','main'),entry('img/圖.png','picture',4)];
+  const source=[...files,entry('.vocaldive/project.json','manifest'),entry('private-notes.txt','secret')];
   const outbound=async(request:Request)=>{
     const path=new URL(request.url).pathname;
     if(path==='/login/oauth/access_token')return Response.json({access_token:'user-token',expires_in:3600,refresh_token:'refresh-test',refresh_token_expires_in:86400});
@@ -21,13 +26,22 @@ test('thin service authenticates peers and forwards notifications without a repo
     if(path==='/user/installations/1/repositories')return Response.json({repositories:[repo]});
     const auth=request.headers.get('Authorization'),sent=request.method==='POST'||request.method==='PUT'?await request.json().catch(()=>null) as any:null;asked.push({path,auth,body:sent});
     if(path==='/app/installations/1/access_tokens')return sent.permissions.administration&&!grantsAdmin?Response.json({},{status:422}):Response.json({token:`app-${Object.entries(sent.permissions).flat().join('-')}`});
-    if(path==='/repos/student/report/git/ref/heads/main')return Response.json({ref:'refs/heads/main',object:{sha:'c'.repeat(40)}});
-    if(path==='/repos/student/report/git/refs'){marks.add(sent.ref);return Response.json({ref:sent.ref},{status:201});}
-    if(path.startsWith('/repos/student/report/git/ref/aztex/share/')){const ref=path.replace('/repos/student/report/git/ref/','refs/');return marks.has(ref)?Response.json({ref}):Response.json({},{status:404});}
+    if(path==='/repos/student/report/git/ref/heads/main')return Response.json({ref:'refs/heads/main',object:{sha:head}});
+    if(path==='/repos/student/report/git/refs'){marks.set(sent.ref,sent.sha);return Response.json({ref:sent.ref},{status:201});}
+    if(path.startsWith('/repos/student/report/git/ref/aztex/share/')){const ref=path.replace('/repos/student/report/git/ref/','refs/');return marks.has(ref)?Response.json({ref,object:{sha:marks.get(ref)}}):Response.json({},{status:404});}
+    if(path==='/repos/student/report/git/ref/aztex/preview-v2')return Response.json({object:{sha:'preview-head'}});
+    if(path==='/repos/student/report/git/trees'&&request.method==='POST'){const sha='t'+trees.size;trees.set(sha,sent.tree);return Response.json({sha});}
+    if(path==='/repos/student/report/git/commits'&&request.method==='POST'){const sha=String(snapshots.size+1).padStart(40,'0');snapshots.set(sha,trees.get(sent.tree)!);return Response.json({sha});}
     const role=path.match(/^\/repos\/student\/report\/collaborators\/([^/]+)\/permission$/);if(role)return Response.json({permission:'read'});
-    if(path==='/repos/student/report/git/trees/main')return Response.json({sha:'tree',tree:[{type:'blob',path:'main.tex',size:9},{type:'blob',path:'.vocaldive/project.json',size:5},{type:'tree',path:'img'},{type:'blob',path:'img/圖.png',size:4}]});
-    if(path==='/repos/student/report/git/trees/aztex-preview')return Response.json({tree:[{type:'blob',path:'preview.pdf',size:7},{type:'blob',path:'other.txt',size:1}]});
-    if(path.startsWith('/repos/student/report/contents/'))return new Response(`${decodeURIComponent(path.split('/contents/')[1])}@${new URL(request.url).searchParams.get('ref')}`);
+    if(path===`/repos/student/report/git/trees/${head}`)return Response.json({sha:'tree',tree:source});
+    if(path==='/repos/student/report/git/trees/preview-head')return Response.json({tree:[entry('preview.pdf','pdf',7),entry('preview.json','preview-record'),entry('other.txt','other',1)]});
+    if(path.startsWith('/repos/student/report/git/trees/'))return Response.json({tree:snapshots.get(path.split('/').pop()!)});
+    if(path.startsWith('/repos/student/report/git/blobs/')){
+      const sha=path.split('/').pop()!;
+      if(request.headers.get('Accept')?.includes('.raw'))return new Response(sha==='picture'?'img/圖.png@frozen':sha==='pdf'?'preview.pdf@frozen':sha);
+      const data=sha==='manifest'?{schema:2,files:files.map(({path,sha})=>({path,sha}))}:{schema:2,kind:'aztex-preview',sourceCommit:previewSourceCommit};
+      return Response.json({encoding:'base64',content:Buffer.from(JSON.stringify(data)).toString('base64')});
+    }
     throw new Error(`Unexpected outbound request ${path}`);
   };
   const key=generateKeyPairSync('rsa',{modulusLength:2048}).privateKey.export({format:'pem',type:'pkcs8'}).toString();
@@ -85,13 +99,27 @@ test('thin service authenticates peers and forwards notifications without a repo
       const view=await made.json() as any;assert.ok(view.expires-Date.now()<=86400000&&view.expires-Date.now()>86000000);assert.ok(!view.token.includes('student'));
       // The invitation shows who and what, and never where it is stored.
       const seen=await (await visitor('/shared',{token:view.token})).json() as any;assert.deepEqual(seen,{kind:'view',title:'期末報告',inviter:'student',expires:view.expires});
-      const list=await (await visitor('/shared/files',{token:view.token})).json() as any;assert.deepEqual(list.files.map((f:any)=>f.path),['main.tex','img/圖.png']);assert.deepEqual(list.preview.map((f:any)=>f.path),['preview.pdf']);
-      const file=await visitor('/shared/file',{token:view.token,path:'img/圖.png'});assert.equal(await file.text(),'img/圖.png@main');assert.equal(file.headers.get('Cache-Control'),'no-store');
-      assert.equal(await (await visitor('/shared/file',{token:view.token,path:'preview.pdf',preview:true})).text(),'preview.pdf@aztex-preview');
+      const list=await (await visitor('/shared/files',{token:view.token})).json() as any;assert.deepEqual(list.files.map((f:any)=>f.path),['main.tex','img/圖.png']);assert.deepEqual(list.preview.map((f:any)=>f.path),['preview.pdf','preview.json']);
+      const file=await visitor('/shared/file',{token:view.token,path:'img/圖.png'});assert.equal(await file.text(),'img/圖.png@frozen');assert.equal(file.headers.get('Cache-Control'),'no-store');
+      assert.equal(await (await visitor('/shared/file',{token:view.token,path:'preview.pdf',preview:true})).text(),'preview.pdf@frozen');
+      source.push(entry('added-later.txt','later'));
+      assert.equal((await visitor('/shared/file',{token:view.token,path:'private-notes.txt'})).status,404);
+      assert.equal((await visitor('/shared/file',{token:view.token,path:'added-later.txt'})).status,404);
+      const mode=files[0].mode;files[0].mode='120000';
+      assert.equal((await post('/share',{repo:'student/report',kind:'view'})).status,409);files[0].mode=mode;
+      assert.equal((await post('/share',{repo:'student/report',kind:'view',commit:'older'})).status,409);
+      previewSourceCommit='older';
+      const withoutPdf=await (await post('/share',{repo:'student/report',kind:'view'})).json() as any;
+      assert.deepEqual((await (await visitor('/shared/files',{token:withoutPdf.token})).json() as any).preview,[]);
+      assert.equal((await visitor('/shared/file',{token:withoutPdf.token,path:'preview.pdf',preview:true})).status,404);
+      previewSourceCommit=head;
+      const shareKey=new Uint8Array(await crypto.subtle.digest('SHA-256',Buffer.concat([Buffer.from('aztex-share-v1:'),secret])));
+      const oldLink=await new EncryptJWT({kind:'view',expires:Date.now()+60000}).setProtectedHeader({alg:'dir',enc:'A256GCM'}).setExpirationTime('1h').encrypt(shareKey);
+      assert.equal((await visitor('/shared/files',{token:oldLink})).status,410);
       for(const path of ['.vocaldive/project.json','../secret','.github/workflows/a.yml',''])assert.ok((await visitor('/shared/file',{token:view.token,path})).status>=400,path);
       assert.equal((await visitor('/shared/file',{token:view.token,path:'other.txt',preview:true})).status,404);
       // Only a read-only pass for this one repository was used to show it.
-      assert.ok(asked.filter(a=>a.path.includes('/contents/')).every(a=>a.auth==='Bearer app-contents-read'));
+      assert.ok(asked.filter(a=>a.path.includes('/git/blobs/')&&a.auth?.startsWith('Bearer app-')).every(a=>a.auth==='Bearer app-contents-read'));
       assert.deepEqual(asked.find(a=>a.body?.permissions?.contents)!.body.repository_ids,[42]);
       assert.equal((await post('/shared/join',{token:view.token})).status,403);
       const edit=await (await post('/share',{repo:'student/report',kind:'edit'})).json() as any;

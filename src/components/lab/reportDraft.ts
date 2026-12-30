@@ -2,6 +2,7 @@ import {openDB} from 'idb';
 import JSZip from 'jszip';
 import {isReportPath} from './gitProtocol';
 import {isWorkspaceArchive,reportsInArchive} from './workspaceArchive';
+import {readBoundedZip,validateZip} from '../../utils/boundedZip';
 import {chooseMainTexFile} from '../../services/AutomaticLaTeXCompiler';
 import type {ReportProgressListener} from './reportProgress';
 export interface DraftFile {path:string;content:string|ArrayBuffer;}
@@ -35,12 +36,13 @@ export async function readUpload(files:File[],choice?:number):Promise<Upload>{
   const entries:{path:string;content:Uint8Array}[]=[];
   if(files.length===1&&/\.zip$/i.test(files[0].name)){
     if(files[0].size>100*1048576)throw new Error('Upload limit: 100 MiB.');
-    const zip=await JSZip.loadAsync(await files[0].arrayBuffer()),all=Object.values(zip.files).filter(f=>!f.dir);
+    const zip=await JSZip.loadAsync(await files[0].arrayBuffer()),all=Object.values(zip.files).filter(f=>!f.dir),budget={expanded:0};
+    validateZip(zip);
     // Checked before anything is set aside, so a hidden name cannot hide an unsafe path.
     if(all.some(f=>f.unsafeOriginalName&&f.unsafeOriginalName!==f.name||TRAVERSAL.test(f.name)||f.name.startsWith('/')||f.name.includes('\\')))throw new Error('Archive contains an unsafe file path.');
     let renamed:Map<string,string>|undefined,items=all.filter(f=>!CLUTTER.test(f.name));
     if(isWorkspaceArchive(zip)){
-      const reports=await reportsInArchive(zip);
+      const reports=await reportsInArchive(zip,budget);
       if(!reports.length)throw new Error('This Aztex export has no LaTeX report in it.');
       if(reports.length>1&&choice===undefined)throw new SeveralReports(reports.map((report,index)=>report.name||`#${index+1}`));
       const report=reports[choice??0];if(!report)throw new Error('Choose one of the reports in the archive.');
@@ -48,18 +50,11 @@ export async function readUpload(files:File[],choice?:number):Promise<Upload>{
     }
     if(items.length>500||items.reduce((sum,f)=>sum+((f as any)._data?.uncompressedSize||0),0)>100*1048576)throw new Error('Report limit: 500 files and 100 MiB.');
     const prefix=!renamed&&items.length&&items.every(f=>f.name.startsWith(items[0].name.split('/')[0]+'/'))?items[0].name.split('/')[0]+'/':'';
-    let expanded=0;
     for(const entry of items){const path=renamed?.get(entry.name)??entry.name.slice(prefix.length);
       // Validate traversal even for files we discard, then skip compiler output.
       if(!isReportPath(path.replace(/\.(aux|log|synctex(?:\.gz)?|fls|fdb_latexmk|xdv|toc|bbl|blg)$/i,'.tex')))throw new Error('Archive contains an unsafe file path.');
       if(/\.(aux|log|synctex(?:\.gz)?|fls|fdb_latexmk|xdv|toc|bbl|blg)$/i.test(path))continue;
-      const content=await new Promise<Uint8Array>((resolve,reject)=>{
-        let size=0;const chunks:Uint8Array[]=[];
-        // JSZip exposes this browser stream API at runtime but omits it from JSZipObject's TS declaration.
-        const stream=(entry as unknown as {internalStream(type:'uint8array'):{on(name:string,listener:(value:any)=>void):void;pause():void;resume():void}}).internalStream('uint8array');
-        stream.on('data',(chunk:Uint8Array)=>{size+=chunk.length;expanded+=chunk.length;if(size>25*1048576||expanded>100*1048576){stream.pause();reject(new Error('Report limit: 100 MiB total and 25 MiB per file.'));return;}chunks.push(chunk);});
-        stream.on('error',reject);stream.on('end',()=>{const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}resolve(bytes);});stream.resume();
-      });entries.push({path,content});}
+      const content=await readBoundedZip(entry,budget);entries.push({path,content});}
   }else {
     if(files.length>500||files.some(file=>file.size>25*1048576)||files.reduce((sum,file)=>sum+file.size,0)>100*1048576)throw new Error('Report limit: 500 files, 100 MiB total and 25 MiB per file.');
     for(const file of files.filter(file=>!CLUTTER.test(file.webkitRelativePath||file.name)))entries.push({path:(file.webkitRelativePath||file.name),content:new Uint8Array(await file.arrayBuffer())});

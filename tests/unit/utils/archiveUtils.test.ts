@@ -2,6 +2,15 @@ import { File as NodeFile } from 'node:buffer';
 
 import { batchExtractArchive } from '@src/utils/archiveUtils';
 import JSZip from 'jszip';
+import {readArchiveEntries} from '@src/utils/archiveUtils';
+
+test('file explorer ZIP intake limits actual expansion and rejects escaping paths',async()=>{
+    const zip=new JSZip();zip.file('large.txt','0'.repeat(25*1024*1024+1));
+    const bytes=await zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
+    await expect(readArchiveEntries(new NodeFile([bytes],'large.zip') as unknown as File)).rejects.toThrow(/size limit/);
+    const bad=new JSZip();bad.file('../secret.txt','x');
+    await expect(readArchiveEntries(new NodeFile([await bad.generateAsync({type:'uint8array'})],'bad.zip') as unknown as File)).rejects.toThrow(/unsafe/);
+});
 
 describe('Archive Utils', () => {
     const createZipFile = async (

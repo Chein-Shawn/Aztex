@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import {readBoundedZip,validateZip,ZIP_TOTAL_LIMIT} from './boundedZip';
 import { createTar, createTarGzip, parseTar, parseTarGzip } from 'nanotar';
 import { nanoid } from 'nanoid';
 
@@ -134,17 +135,18 @@ const detectArchiveReader = async (blob: Blob): Promise<ArchiveReaderType> => {
 };
 
 const readZipEntries = async (blob: Blob): Promise<ArchiveEntry[]> => {
+	if (blob.size > ZIP_TOTAL_LIMIT) throw new Error('Upload limit: 100 MiB.');
 	const data = new Uint8Array(await blob.arrayBuffer());
 
 	const zip = await JSZip.loadAsync(data);
-
-	return Promise.all(
-		Object.values(zip.files).map(async (entry) => ({
-			path: normalizeArchivePath(entry.name),
-			data: entry.dir ? new Uint8Array() : await entry.async('uint8array'),
-			isDirectory: entry.dir,
-		})),
-	).then((entries) => entries.filter((entry) => entry.path));
+	validateZip(zip, 1000);
+	const budget = {expanded: 0}, entries: ArchiveEntry[] = [];
+	for (const entry of Object.values(zip.files)) {
+		const path = normalizeArchivePath(entry.name);
+		const data = entry.dir ? new Uint8Array() : await readBoundedZip(entry, budget);
+		if (path) entries.push({path, data, isDirectory: entry.dir});
+	}
+	return entries;
 };
 
 const readTarEntries = async (

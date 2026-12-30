@@ -17,8 +17,8 @@ export function parseMark(ref:string):ShareLink|undefined{
   const match=ref.match(/^refs\/(aztex\/share\/(edit|view)-(\d{13})-[0-9a-f]{16})$/);
   return match?{mark:match[1],kind:match[2] as ShareKind,expires:Number(match[3])}:undefined;
 }
-export async function createLink(repo:string,kind:ShareKind,title:string):Promise<ShareLink&{address:string}>{
-  const result=await cloudJSON<{token:string;mark:string;expires:number}>('/share',{repo,kind,title});
+export async function createLink(repo:string,kind:ShareKind,title:string,commit?:string):Promise<ShareLink&{address:string}>{
+  const result=await cloudJSON<{token:string;mark:string;expires:number}>('/share',{repo,kind,title,...(commit?{commit}:{})});
   return {kind,mark:result.mark,expires:result.expires,address:shareAddress(result.token)};
 }
 export const turnOffLink=(repo:string,mark:string)=>github(`/repos/${repo}/git/refs/${mark}`,undefined,'DELETE');

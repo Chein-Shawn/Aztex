@@ -59,3 +59,8 @@ test('files that computers add are left out, while escaping paths are still refu
   const bad=new JSZip();bad.file('main.tex','\\documentclass{article}');bad.file('.git/../../escape.tex','x');
   await expect(readUpload([new File([await bad.generateAsync({type:'uint8array'}) as BlobPart],'r.zip')])).rejects.toThrow(/unsafe/);
 });
+test('workspace metadata expansion is bounded before reading the project list',async()=>{
+  const zip=new JSZip();zip.file('manifest.json','{}');zip.file('projects.json',' '.repeat(1024*1024+1)+'[]');
+  const bytes=await zip.generateAsync({type:'uint8array',compression:'DEFLATE'});
+  await expect(readUpload([new File([bytes as BlobPart],'workspace.zip')])).rejects.toThrow(/size limit/);
+});

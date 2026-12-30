@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import JSZip from 'jszip';
+import {sourceArchive} from './source-archive.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 function run(args) {
@@ -33,15 +33,7 @@ await fs.rm(path.join(root,'dist','__qa'), {recursive:true,force:true});
 for (const name of ['texlive-extra.data','texlive-extra.js','texlive-extra.js.providespackage.txt','texlive-extra.profile','texlive-extra.txt']) {
   await fs.rm(path.join(root,'dist','core','busytex',name),{force:true});
 }
-const zip = new JSZip();
-const tracked = spawnSync('git',['ls-files','--cached','--others','--exclude-standard','-z'], {cwd:root,encoding:'utf8'});
-if (tracked.status !== 0) throw new Error('Cannot enumerate corresponding source');
-for (const name of tracked.stdout.split('\0').filter(Boolean)) {
-  if (name.startsWith('../') || name.startsWith('dist/') || name.startsWith('public/templates/') || name.startsWith('public/demo/')) continue;
-  const full = path.join(root,name);
-  if ((await fs.stat(full)).isFile()) zip.file(name,await fs.readFile(full));
-}
-await fs.writeFile(path.join(root,'dist','source.zip'), await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE'}));
+await fs.writeFile(path.join(root,'dist','source.zip'), await sourceArchive(root));
 const sourceCommit=spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).stdout.trim();
 await fs.writeFile(path.join(root,'dist','version.json'),JSON.stringify({sourceCommit,builtAt:new Date().toISOString(),storage:'user-owned',aiInference:'user-owned'},null,2)+'\n');
 console.log('Aztex ready in dist/ (corresponding source included).');
